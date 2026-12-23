@@ -57,30 +57,35 @@ public class AtomicForge {
             "scalding_water", () -> new FluidType(FluidType.Properties.create()
                     .descriptionId("fluid.atomicforge.scalding_water").density(950).viscosity(700).temperature(358)));
 
-    public static final DeferredHolder<Fluid, BaseFlowingFluid.Source> COLD_WATER = FLUIDS.register(
-            "cold_water", () -> new BaseFlowingFluid.Source(new BaseFlowingFluid.Properties(
-                    COLD_WATER_TYPE, () -> AtomicForge.COLD_WATER.get(), () -> AtomicForge.COLD_WATER_FLOWING.get())
-                    .bucket(() -> AtomicForge.COLD_WATER_BUCKET.get()).block(() -> AtomicForge.COLD_WATER_BLOCK.get())));
-    public static final DeferredHolder<Fluid, BaseFlowingFluid.Flowing> COLD_WATER_FLOWING = FLUIDS.register(
-            "flowing_cold_water", () -> new BaseFlowingFluid.Flowing(new BaseFlowingFluid.Properties(
-                    COLD_WATER_TYPE, () -> AtomicForge.COLD_WATER.get(), () -> AtomicForge.COLD_WATER_FLOWING.get())
-                    .bucket(() -> AtomicForge.COLD_WATER_BUCKET.get()).block(() -> AtomicForge.COLD_WATER_BLOCK.get())));
-    public static final DeferredHolder<Fluid, BaseFlowingFluid.Source> ICE_WATER = FLUIDS.register(
-            "ice_water", () -> new BaseFlowingFluid.Source(new BaseFlowingFluid.Properties(
-                    ICE_WATER_TYPE, () -> AtomicForge.ICE_WATER.get(), () -> AtomicForge.ICE_WATER_FLOWING.get())
-                    .bucket(() -> AtomicForge.ICE_WATER_BUCKET.get()).block(() -> AtomicForge.ICE_WATER_BLOCK.get())));
-    public static final DeferredHolder<Fluid, BaseFlowingFluid.Flowing> ICE_WATER_FLOWING = FLUIDS.register(
-            "flowing_ice_water", () -> new BaseFlowingFluid.Flowing(new BaseFlowingFluid.Properties(
-                    ICE_WATER_TYPE, () -> AtomicForge.ICE_WATER.get(), () -> AtomicForge.ICE_WATER_FLOWING.get())
-                    .bucket(() -> AtomicForge.ICE_WATER_BUCKET.get()).block(() -> AtomicForge.ICE_WATER_BLOCK.get())));
-    public static final DeferredHolder<Fluid, BaseFlowingFluid.Source> SCALDING_WATER = FLUIDS.register(
-            "scalding_water", () -> new BaseFlowingFluid.Source(new BaseFlowingFluid.Properties(
-                    SCALDING_WATER_TYPE, () -> AtomicForge.SCALDING_WATER.get(), () -> AtomicForge.SCALDING_WATER_FLOWING.get())
-                    .bucket(() -> AtomicForge.SCALDING_WATER_BUCKET.get()).block(() -> AtomicForge.SCALDING_WATER_BLOCK.get())));
-    public static final DeferredHolder<Fluid, BaseFlowingFluid.Flowing> SCALDING_WATER_FLOWING = FLUIDS.register(
-            "flowing_scalding_water", () -> new BaseFlowingFluid.Flowing(new BaseFlowingFluid.Properties(
-                    SCALDING_WATER_TYPE, () -> AtomicForge.SCALDING_WATER.get(), () -> AtomicForge.SCALDING_WATER_FLOWING.get())
-                    .bucket(() -> AtomicForge.SCALDING_WATER_BUCKET.get()).block(() -> AtomicForge.SCALDING_WATER_BLOCK.get())));
+    // One shared Properties per fluid for Source + Flowing (canonical NeoForge
+    // pattern). BaseFlowingFluid.Flowing defines LEVEL + FALLING state
+    // properties; Source is the still state. Suppliers are lazy, so the
+    // holder fields below are read only after registration completes.
+    private static final BaseFlowingFluid.Properties COLD_PROPS = new BaseFlowingFluid.Properties(
+            COLD_WATER_TYPE, () -> AtomicForge.COLD_WATER.get(), () -> AtomicForge.COLD_WATER_FLOWING.get())
+            .bucket(() -> AtomicForge.COLD_WATER_BUCKET.get()).block(() -> AtomicForge.COLD_WATER_BLOCK.get())
+            .slopeFindDistance(4).levelDecreasePerBlock(1).tickRate(5).explosionResistance(100f);
+    private static final BaseFlowingFluid.Properties ICE_PROPS = new BaseFlowingFluid.Properties(
+            ICE_WATER_TYPE, () -> AtomicForge.ICE_WATER.get(), () -> AtomicForge.ICE_WATER_FLOWING.get())
+            .bucket(() -> AtomicForge.ICE_WATER_BUCKET.get()).block(() -> AtomicForge.ICE_WATER_BLOCK.get())
+            .slopeFindDistance(4).levelDecreasePerBlock(1).tickRate(5).explosionResistance(100f);
+    private static final BaseFlowingFluid.Properties SCALDING_PROPS = new BaseFlowingFluid.Properties(
+            SCALDING_WATER_TYPE, () -> AtomicForge.SCALDING_WATER.get(), () -> AtomicForge.SCALDING_WATER_FLOWING.get())
+            .bucket(() -> AtomicForge.SCALDING_WATER_BUCKET.get()).block(() -> AtomicForge.SCALDING_WATER_BLOCK.get())
+            .slopeFindDistance(4).levelDecreasePerBlock(1).tickRate(5).explosionResistance(100f);
+
+    public static final DeferredHolder<Fluid, BaseFlowingFluid.Source> COLD_WATER =
+            FLUIDS.register("cold_water", () -> new BaseFlowingFluid.Source(COLD_PROPS));
+    public static final DeferredHolder<Fluid, BaseFlowingFluid.Flowing> COLD_WATER_FLOWING =
+            FLUIDS.register("flowing_cold_water", () -> new BaseFlowingFluid.Flowing(COLD_PROPS));
+    public static final DeferredHolder<Fluid, BaseFlowingFluid.Source> ICE_WATER =
+            FLUIDS.register("ice_water", () -> new BaseFlowingFluid.Source(ICE_PROPS));
+    public static final DeferredHolder<Fluid, BaseFlowingFluid.Flowing> ICE_WATER_FLOWING =
+            FLUIDS.register("flowing_ice_water", () -> new BaseFlowingFluid.Flowing(ICE_PROPS));
+    public static final DeferredHolder<Fluid, BaseFlowingFluid.Source> SCALDING_WATER =
+            FLUIDS.register("scalding_water", () -> new BaseFlowingFluid.Source(SCALDING_PROPS));
+    public static final DeferredHolder<Fluid, BaseFlowingFluid.Flowing> SCALDING_WATER_FLOWING =
+            FLUIDS.register("flowing_scalding_water", () -> new BaseFlowingFluid.Flowing(SCALDING_PROPS));
 
     private static BlockBehaviour.Properties machineProps() {
         return BlockBehaviour.Properties.of()
