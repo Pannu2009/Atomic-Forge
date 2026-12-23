@@ -1,7 +1,9 @@
 package com.arzh.atomicforge.client;
 import com.arzh.atomiccore.api.MachineStatus;
 import com.arzh.atomiccore.client.GuiHelpers;
+import com.arzh.atomicforge.machine.GuiEncoding;
 import com.arzh.atomicforge.menu.AcceleratorMenu;
+import com.arzh.atomicforge.recipe.AcceleratorRecipe;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
@@ -10,7 +12,7 @@ import net.minecraft.world.entity.player.Inventory;
 public class AcceleratorScreen extends AbstractContainerScreen<AcceleratorMenu> {
     public AcceleratorScreen(AcceleratorMenu menu, Inventory inv, Component title) {
         super(menu, inv, title);
-        imageWidth = 200; imageHeight = 150;
+        imageWidth = 220; imageHeight = 170;
     }
     @Override protected void renderBg(GuiGraphics g, float partial, int mx, int my) {
         GuiHelpers.panel(g, leftPos, topPos, imageWidth, imageHeight);
@@ -26,15 +28,26 @@ public class AcceleratorScreen extends AbstractContainerScreen<AcceleratorMenu> 
             + " (" + d.get(15) + "%)", x, y + 14);
         line(g, "Status: " + MachineStatus.values()[
             Math.min(d.get(5), MachineStatus.values().length - 1)], x, y + 28);
+        int energy = GuiEncoding.decodeEnergy(d.get(0), d.get(19));
+        int cap = GuiEncoding.decodeEnergy(d.get(1), 0);
         GuiHelpers.gauge(g, x, y + 46, 10, 40,
-            d.get(1) == 0 ? 0 : (double) d.get(0) / d.get(1), 0xFF22D3EE);
-        line(g, GuiHelpers.energyText(d.get(0), d.get(1)).getString(), x + 16, y + 46);
+            cap == 0 ? 0 : (double) energy / cap, 0xFF22D3EE);
+        line(g, GuiHelpers.energyText(energy, cap).getString(), x + 16, y + 46);
         line(g, "Pressure: " + GuiHelpers.pressureText(d.get(2) / 10.0).getString(),
             x + 16, y + 60);
         line(g, "Temperature: " + GuiHelpers.temperatureText(d.get(3) / 10.0).getString(),
             x + 16, y + 74);
-        line(g, "Fluid in: " + GuiHelpers.fluidText(d.get(12), d.get(13)).getString()
-            + "  out: " + d.get(14) + " mB", x + 16, y + 88);
+        line(g, "Fluid in: " + GuiHelpers.fluidText(
+                GuiEncoding.decodeFluid(d.get(12)),
+                GuiEncoding.decodeFluid(d.get(13))).getString()
+            + "  out: " + GuiHelpers.fluidText(
+                GuiEncoding.decodeFluid(d.get(14)),
+                GuiEncoding.decodeFluid(d.get(18))).getString(), x + 16, y + 88);
+        String recipe = d.get(17) >= 1 && d.get(17) <= AcceleratorRecipe.ALL.size()
+            ? AcceleratorRecipe.ALL.get(d.get(17) - 1).id() : "none";
+        line(g, "Recipe: " + recipe + "  Progress: " + d.get(16) + "%", x, y + 132);
+        g.fill(x, y + 146, x + 176, y + 152, 0xFF1E293B);
+        g.fill(x, y + 146, x + 176 * Math.min(100, d.get(16)) / 100, y + 152, 0xFF22D3EE);
         line(g, "Ports  energy:" + d.get(7) + " item-in:" + d.get(8)
             + " item-out:" + d.get(9), x, y + 106);
         line(g, "         fluid-in:" + d.get(10) + " fluid-out:" + d.get(11),

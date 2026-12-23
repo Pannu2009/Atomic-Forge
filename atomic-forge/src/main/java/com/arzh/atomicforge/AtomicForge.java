@@ -2,7 +2,9 @@ package com.arzh.atomicforge;
 import com.arzh.atomicforge.blockentity.AcceleratorComponentBlockEntity;
 import com.arzh.atomicforge.blockentity.AcceleratorControllerBlockEntity;
 import com.arzh.atomicforge.machine.PortHandlers;
+import com.arzh.atomicforge.recipe.AcceleratorRecipe;
 import com.arzh.atomicforge.registry.ModRegistries;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
@@ -11,7 +13,7 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 /**
  * Atomic Forge: standalone tech mod built on Atomic Core.
- * Phase 2: particle accelerator multiblock foundation.
+ * Phase 3: functional 7x7 accelerator (ports, processing, recipes).
  */
 @Mod(AtomicForge.ID)
 public class AtomicForge {
@@ -42,7 +44,9 @@ public class AtomicForge {
                 AcceleratorControllerBlockEntity c = formed(be);
                 if (c == null) return null;
                 return switch (be.kind()) {
-                    case ITEM_INPUT_PORT -> PortHandlers.insertOnly(c.inventory, 0, 2);
+                    case ITEM_INPUT_PORT -> PortHandlers.insertOnly(c.inventory, 0, 2,
+                        stack -> AcceleratorRecipe.validInputItems().contains(
+                            BuiltInRegistries.ITEM.getKey(stack.getItem()).toString()));
                     case ITEM_OUTPUT_PORT -> PortHandlers.extractOnly(c.inventory, 2, 4);
                     default -> null;
                 };

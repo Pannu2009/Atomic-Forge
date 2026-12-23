@@ -8,12 +8,14 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 /** Direction-restricted capability views over the controller's shared state. */
 public final class PortHandlers {
     private PortHandlers() {}
-    /** Insert-only view of inventory slots [from,to). */
-    public static IItemHandler insertOnly(ItemStackHandler inv, int from, int to) {
+    /** Insert-only view of inventory slots [from,to), valid items only. */
+    public static IItemHandler insertOnly(ItemStackHandler inv, int from, int to,
+            java.util.function.Predicate<ItemStack> valid) {
         return new IItemHandler() {
             public int getSlots() { return to - from; }
             public ItemStack getStackInSlot(int s) { return inv.getStackInSlot(from + s); }
             public ItemStack insertItem(int s, ItemStack stack, boolean sim) {
+                if (!valid.test(stack)) return stack;
                 return inv.insertItem(from + s, stack, sim);
             }
             public ItemStack extractItem(int s, int amount, boolean sim) {
@@ -21,7 +23,7 @@ public final class PortHandlers {
             }
             public int getSlotLimit(int s) { return inv.getSlotLimit(from + s); }
             public boolean isItemValid(int s, ItemStack stack) {
-                return inv.isItemValid(from + s, stack);
+                return valid.test(stack) && inv.isItemValid(from + s, stack);
             }
         };
     }
