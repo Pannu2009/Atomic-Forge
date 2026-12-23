@@ -47,9 +47,9 @@ public final class ExampleBlocks {
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
     }
-    public static class Component extends BaseEntityBlock {
-        public static final MapCodec<Component> CODEC=simpleCodec(Component::new);
-        public Component(Properties p){super(p);}
+    public static class Part extends BaseEntityBlock {
+        public static final MapCodec<Part> CODEC=simpleCodec(Part::new);
+        public Part(Properties p){super(p);}
         @Override protected MapCodec<? extends BaseEntityBlock> codec(){return CODEC;}
         @Nullable @Override public BlockEntity newBlockEntity(BlockPos pos,BlockState bs){
             return new ExampleComponentBlockEntity(pos,bs);}

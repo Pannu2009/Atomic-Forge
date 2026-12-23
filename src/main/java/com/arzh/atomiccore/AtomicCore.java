@@ -41,7 +41,7 @@ public class AtomicCore {
     public static final DeferredBlock<Block> EXAMPLE_CONTROLLER=
         BLOCKS.register("example_controller",()->new ExampleBlocks.Controller(props()));
     public static final DeferredBlock<Block> EXAMPLE_COMPONENT=
-        BLOCKS.register("example_component",()->new ExampleBlocks.Component(props()));
+        BLOCKS.register("example_component",()->new ExampleBlocks.Part(props()));
     public static final DeferredItem<BlockItem> EXAMPLE_CONTROLLER_ITEM=
         ITEMS.registerSimpleBlockItem(EXAMPLE_CONTROLLER);
     public static final DeferredItem<BlockItem> EXAMPLE_COMPONENT_ITEM=
