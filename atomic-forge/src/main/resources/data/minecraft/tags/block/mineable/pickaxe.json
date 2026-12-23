@@ -1,6 +1,13 @@
 {
   "replace": false,
   "values": [
-    "atomicforge:accelerator_controller"
+    "atomicforge:accelerator_controller",
+    "atomicforge:accelerator_coil",
+    "atomicforge:structural_frame",
+    "atomicforge:energy_port",
+    "atomicforge:item_input_port",
+    "atomicforge:item_output_port",
+    "atomicforge:fluid_input_port",
+    "atomicforge:fluid_output_port"
   ]
 }

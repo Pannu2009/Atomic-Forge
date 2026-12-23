@@ -1,0 +1,69 @@
+package com.arzh.atomicforge.block;
+import com.arzh.atomicforge.blockentity.AcceleratorComponentBlockEntity;
+import com.arzh.atomicforge.blockentity.AcceleratorControllerBlockEntity;
+import com.arzh.atomicforge.multiblock.ComponentKind;
+import com.arzh.atomicforge.registry.ModRegistries;
+import com.mojang.serialization.MapCodec;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.phys.BlockHitResult;
+import org.jetbrains.annotations.Nullable;
+/** Coil / frame / port block. Formed state swaps to the energised model. */
+public class AcceleratorComponentBlock extends BaseEntityBlock {
+    public static final BooleanProperty FORMED = BooleanProperty.create("formed");
+    private final ComponentKind kind;
+    public AcceleratorComponentBlock(ComponentKind kind, Properties props) {
+        super(props);
+        this.kind = kind;
+        registerDefaultState(stateDefinition.any()
+            .setValue(HorizontalDirectionalBlock.FACING, Direction.NORTH)
+            .setValue(FORMED, false));
+    }
+    public ComponentKind kind() { return kind; }
+    @Override protected MapCodec<? extends BaseEntityBlock> codec() {
+        return simpleCodec(p -> new AcceleratorComponentBlock(kind, p));
+    }
+    @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> b) {
+        b.add(HorizontalDirectionalBlock.FACING, FORMED);
+    }
+    @Nullable @Override public BlockState getStateForPlacement(BlockPlaceContext ctx) {
+        return defaultBlockState().setValue(HorizontalDirectionalBlock.FACING,
+            ctx.getHorizontalDirection().getOpposite());
+    }
+    @Override public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new AcceleratorComponentBlockEntity(pos, state);
+    }
+    @Override protected RenderShape getRenderShape(BlockState state) {
+        return RenderShape.MODEL;
+    }
+    @Override protected InteractionResult useWithoutItem(BlockState state, Level level,
+            BlockPos pos, Player player, BlockHitResult hit) {
+        if (!level.isClientSide
+                && level.getBlockEntity(pos) instanceof AcceleratorComponentBlockEntity be) {
+            AcceleratorControllerBlockEntity c = be.linkedController();
+            if (c != null) c.openGui(player);
+        }
+        return InteractionResult.SUCCESS;
+    }
+    @Override protected void onRemove(BlockState state, Level level, BlockPos pos,
+            BlockState newState, boolean moved) {
+        if (!state.is(newState.getBlock())
+                && level.getBlockEntity(pos) instanceof AcceleratorComponentBlockEntity be) {
+            AcceleratorControllerBlockEntity c = be.linkedController();
+            if (c != null) c.requestRevalidate();
+        }
+        super.onRemove(state, level, pos, newState, moved);
+    }
+}

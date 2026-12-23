@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "atomicforge:block/machine_casing",
+    "down": "atomicforge:block/machine_casing",
+    "up": "atomicforge:block/machine_casing",
+    "north": "atomicforge:block/accelerator_controller_front_formed",
+    "south": "atomicforge:block/machine_casing",
+    "west": "atomicforge:block/machine_casing",
+    "east": "atomicforge:block/machine_casing"
+  }
+}

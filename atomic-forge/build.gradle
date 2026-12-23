@@ -2,7 +2,7 @@ plugins {
     id 'java-library'
     id 'net.neoforged.moddev' version '2.0.148'
 }
-version = '0.1.0'
+version = '0.2.0'
 group = 'com.arzh.atomicforge'
 base { archivesName = 'atomicforge' }
 java { toolchain.languageVersion = JavaLanguageVersion.of(21); withSourcesJar() }
@@ -24,3 +24,8 @@ dependencies {
     runtimeOnly files('libs/atomiccore-1.0.0.jar')
 }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+dependencies {
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+tasks.named('test') { useJUnitPlatform() }

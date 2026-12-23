@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "FIF",
+    "IRI",
+    "FBF"
+  ],
+  "key": {
+    "F": {
+      "item": "atomicforge:structural_frame"
+    },
+    "B": {
+      "item": "minecraft:bucket"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    }
+  },
+  "result": {
+    "id": "atomicforge:fluid_output_port",
+    "count": 1
+  }
+}

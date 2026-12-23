@@ -1,17 +1,24 @@
 package com.arzh.atomicforge.registry;
 import com.arzh.atomicforge.AtomicForge;
+import com.arzh.atomicforge.block.AcceleratorComponentBlock;
 import com.arzh.atomicforge.block.AcceleratorControllerBlock;
+import com.arzh.atomicforge.blockentity.AcceleratorComponentBlockEntity;
 import com.arzh.atomicforge.blockentity.AcceleratorControllerBlockEntity;
+import com.arzh.atomicforge.menu.AcceleratorMenu;
+import com.arzh.atomicforge.multiblock.ComponentKind;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
@@ -24,28 +31,92 @@ public final class ModRegistries {
         DeferredRegister.createItems(AtomicForge.ID);
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
         DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, AtomicForge.ID);
+    public static final DeferredRegister<MenuType<?>> MENUS =
+        DeferredRegister.create(Registries.MENU, AtomicForge.ID);
     public static final DeferredRegister<CreativeModeTab> TABS =
         DeferredRegister.create(Registries.CREATIVE_MODE_TAB, AtomicForge.ID);
+    private static BlockBehaviour.Properties props() {
+        return BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+            .strength(3.5f, 6f).sound(SoundType.METAL).requiresCorrectToolForDrops();
+    }
     public static final DeferredBlock<AcceleratorControllerBlock> CONTROLLER =
-        BLOCKS.register("accelerator_controller", () -> new AcceleratorControllerBlock(
-            BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
-                .strength(3.5f, 6f).sound(SoundType.METAL).requiresCorrectToolForDrops()));
+        BLOCKS.register("accelerator_controller",
+            () -> new AcceleratorControllerBlock(props().lightLevel(s ->
+                s.getValue(AcceleratorControllerBlock.FORMED) ? 7 : 0)));
+    private static DeferredBlock<AcceleratorComponentBlock> component(
+            String name, ComponentKind kind, int formedLight) {
+        return BLOCKS.register(name, () -> new AcceleratorComponentBlock(kind,
+            props().lightLevel(s ->
+                s.getValue(AcceleratorComponentBlock.FORMED) ? formedLight : 0)));
+    }
+    public static final DeferredBlock<AcceleratorComponentBlock> COIL =
+        component("accelerator_coil", ComponentKind.COIL, 9);
+    public static final DeferredBlock<AcceleratorComponentBlock> STRUCTURAL_FRAME =
+        component("structural_frame", ComponentKind.FRAME, 3);
+    public static final DeferredBlock<AcceleratorComponentBlock> ENERGY_PORT =
+        component("energy_port", ComponentKind.ENERGY_PORT, 5);
+    public static final DeferredBlock<AcceleratorComponentBlock> ITEM_INPUT_PORT =
+        component("item_input_port", ComponentKind.ITEM_INPUT_PORT, 5);
+    public static final DeferredBlock<AcceleratorComponentBlock> ITEM_OUTPUT_PORT =
+        component("item_output_port", ComponentKind.ITEM_OUTPUT_PORT, 5);
+    public static final DeferredBlock<AcceleratorComponentBlock> FLUID_INPUT_PORT =
+        component("fluid_input_port", ComponentKind.FLUID_INPUT_PORT, 5);
+    public static final DeferredBlock<AcceleratorComponentBlock> FLUID_OUTPUT_PORT =
+        component("fluid_output_port", ComponentKind.FLUID_OUTPUT_PORT, 5);
     public static final DeferredItem<BlockItem> CONTROLLER_ITEM =
         ITEMS.registerSimpleBlockItem(CONTROLLER);
+    public static final DeferredItem<BlockItem> COIL_ITEM =
+        ITEMS.registerSimpleBlockItem(COIL);
+    public static final DeferredItem<BlockItem> STRUCTURAL_FRAME_ITEM =
+        ITEMS.registerSimpleBlockItem(STRUCTURAL_FRAME);
+    public static final DeferredItem<BlockItem> ENERGY_PORT_ITEM =
+        ITEMS.registerSimpleBlockItem(ENERGY_PORT);
+    public static final DeferredItem<BlockItem> ITEM_INPUT_PORT_ITEM =
+        ITEMS.registerSimpleBlockItem(ITEM_INPUT_PORT);
+    public static final DeferredItem<BlockItem> ITEM_OUTPUT_PORT_ITEM =
+        ITEMS.registerSimpleBlockItem(ITEM_OUTPUT_PORT);
+    public static final DeferredItem<BlockItem> FLUID_INPUT_PORT_ITEM =
+        ITEMS.registerSimpleBlockItem(FLUID_INPUT_PORT);
+    public static final DeferredItem<BlockItem> FLUID_OUTPUT_PORT_ITEM =
+        ITEMS.registerSimpleBlockItem(FLUID_OUTPUT_PORT);
     public static final DeferredHolder<BlockEntityType<?>,
         BlockEntityType<AcceleratorControllerBlockEntity>> CONTROLLER_BE =
         BLOCK_ENTITIES.register("accelerator_controller", () ->
             BlockEntityType.Builder.of(AcceleratorControllerBlockEntity::new,
                 CONTROLLER.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>,
+        BlockEntityType<AcceleratorComponentBlockEntity>> COMPONENT_BE =
+        BLOCK_ENTITIES.register("accelerator_component", () ->
+            BlockEntityType.Builder.of(AcceleratorComponentBlockEntity::new,
+                COIL.get(), STRUCTURAL_FRAME.get(), ENERGY_PORT.get(),
+                ITEM_INPUT_PORT.get(), ITEM_OUTPUT_PORT.get(),
+                FLUID_INPUT_PORT.get(), FLUID_OUTPUT_PORT.get()).build(null));
+    public static final DeferredHolder<MenuType<?>, MenuType<AcceleratorMenu>>
+        ACCELERATOR_MENU = MENUS.register("accelerator", () ->
+            IMenuTypeExtension.create((id, inv, buf) ->
+                new AcceleratorMenu(id, inv, buf.readBlockPos())));
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> TAB =
         TABS.register("main", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.atomicforge"))
             .icon(() -> new ItemStack(CONTROLLER_ITEM.get()))
-            .displayItems((p, out) -> out.accept(CONTROLLER_ITEM.get()))
-            .build());
+            .displayItems((p, out) -> {
+                out.accept(CONTROLLER_ITEM.get());
+                out.accept(COIL_ITEM.get());
+                out.accept(STRUCTURAL_FRAME_ITEM.get());
+                out.accept(ENERGY_PORT_ITEM.get());
+                out.accept(ITEM_INPUT_PORT_ITEM.get());
+                out.accept(ITEM_OUTPUT_PORT_ITEM.get());
+                out.accept(FLUID_INPUT_PORT_ITEM.get());
+                out.accept(FLUID_OUTPUT_PORT_ITEM.get());
+            }).build());
+    /** Coil or any port block (non-corner perimeter requirement). */
+    public static boolean isCoilOrPort(BlockState state) {
+        return state.getBlock() instanceof AcceleratorComponentBlock b
+            && (b.kind() == ComponentKind.COIL || b.kind().isPort());
+    }
     public static void register(IEventBus bus) {
         BLOCKS.register(bus); ITEMS.register(bus);
-        BLOCK_ENTITIES.register(bus); TABS.register(bus);
+        BLOCK_ENTITIES.register(bus); MENUS.register(bus); TABS.register(bus);
     }
     private ModRegistries() {}
 }

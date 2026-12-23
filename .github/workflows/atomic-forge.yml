@@ -50,5 +50,5 @@ jobs:
         run: |
           JAR=$(ls build/libs/atomicforge-*.jar | grep -v sources | head -1)
           TAG="atomicforge-${{ github.run_number }}"
-          gh release create "$TAG" "$JAR" build/libs/*-sources.jar --repo "${{ github.repository }}" --title "Atomic Forge $TAG" --notes "Atomic Forge 0.1.0 Phase 1 foundation. Requires Atomic Core 1.0.0 (separate jar). NeoForge 1.21.1. Not boot-tested." || gh release upload "$TAG" "$JAR" --repo "${{ github.repository }}" --clobber
-          for old in $(gh release list --repo "${{ github.repository }}" --limit 100 --json tagName -q '.[].tagName' | grep '^atomicforge-' | grep -v "^$TAG$"); do gh release delete "$old" --repo "${{ github.repository }}" --yes --cleanup-tag; done
+          zip -qr atomicforge-source.zip . -x "build/*" ".gradle/*" "libs/*"
+          gh release create "$TAG" "$JAR" build/libs/*-sources.jar atomicforge-source.zip BUILD-REPORT.md --repo "${{ github.repository }}" --title "Atomic Forge $TAG" --notes "Atomic Forge 0.2.0 Phase 2 accelerator multiblock. Requires Atomic Core 1.0.0 (separate jar). NeoForge 1.21.1. Not boot-tested." || gh release upload "$TAG" "$JAR" atomicforge-source.zip BUILD-REPORT.md --repo "${{ github.repository }}" --clobber

@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "FRF",
+    "RGR",
+    "FRF"
+  ],
+  "key": {
+    "F": {
+      "item": "atomicforge:structural_frame"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "G": {
+      "item": "minecraft:gold_ingot"
+    }
+  },
+  "result": {
+    "id": "atomicforge:energy_port",
+    "count": 1
+  }
+}

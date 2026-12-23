@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "FIF",
+    "IRI",
+    "FHF"
+  ],
+  "key": {
+    "F": {
+      "item": "atomicforge:structural_frame"
+    },
+    "H": {
+      "item": "minecraft:hopper"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    }
+  },
+  "result": {
+    "id": "atomicforge:item_output_port",
+    "count": 1
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "variants": {
+    "facing=north,formed=false": {
+      "model": "atomicforge:block/accelerator_coil",
+      "y": 0
+    },
+    "facing=north,formed=true": {
+      "model": "atomicforge:block/accelerator_coil_formed",
+      "y": 0
+    },
+    "facing=east,formed=false": {
+      "model": "atomicforge:block/accelerator_coil",
+      "y": 90
+    },
+    "facing=east,formed=true": {
+      "model": "atomicforge:block/accelerator_coil_formed",
+      "y": 90
+    },
+    "facing=south,formed=false": {
+      "model": "atomicforge:block/accelerator_coil",
+      "y": 180
+    },
+    "facing=south,formed=true": {
+      "model": "atomicforge:block/accelerator_coil_formed",
+      "y": 180
+    },
+    "facing=west,formed=false": {
+      "model": "atomicforge:block/accelerator_coil",
+      "y": 270
+    },
+    "facing=west,formed=true": {
+      "model": "atomicforge:block/accelerator_coil_formed",
+      "y": 270
+    }
+  }
+}

@@ -1,4 +1,11 @@
 {
   "itemGroup.atomicforge": "Atomic Forge",
-  "block.atomicforge.accelerator_controller": "Accelerator Controller"
+  "block.atomicforge.accelerator_controller": "Accelerator Controller",
+  "block.atomicforge.accelerator_coil": "Accelerator Coil",
+  "block.atomicforge.structural_frame": "Structural Frame",
+  "block.atomicforge.energy_port": "Energy Port",
+  "block.atomicforge.item_input_port": "Item Input Port",
+  "block.atomicforge.item_output_port": "Item Output Port",
+  "block.atomicforge.fluid_input_port": "Fluid Input Port",
+  "block.atomicforge.fluid_output_port": "Fluid Output Port"
 }

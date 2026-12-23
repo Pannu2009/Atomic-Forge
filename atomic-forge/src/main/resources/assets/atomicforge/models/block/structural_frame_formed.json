@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "atomicforge:block/structural_frame",
+    "down": "atomicforge:block/structural_frame",
+    "up": "atomicforge:block/structural_frame",
+    "north": "atomicforge:block/structural_frame_formed",
+    "south": "atomicforge:block/structural_frame",
+    "west": "atomicforge:block/structural_frame",
+    "east": "atomicforge:block/structural_frame"
+  }
+}

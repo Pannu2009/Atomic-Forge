@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "atomicforge:block/port_side",
+    "down": "atomicforge:block/port_side",
+    "up": "atomicforge:block/port_side",
+    "north": "atomicforge:block/energy_port_formed",
+    "south": "atomicforge:block/port_side",
+    "west": "atomicforge:block/port_side",
+    "east": "atomicforge:block/port_side"
+  }
+}

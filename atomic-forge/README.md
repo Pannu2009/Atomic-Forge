@@ -1,10 +1,18 @@
 # Atomic Forge
 
-Standalone NeoForge 1.21.1 technology mod. Foundation library: Atomic Core
-(`com.arzh.atomiccore:atomiccore:1.0.0`, required dependency, not bundled).
+Standalone NeoForge 1.21.1 technology mod built on Atomic Core 1.0.0
+(separate required jar, never bundled).
 
-Phase 1: project foundation only - placeholder controller block, creative tab,
-config, clean packages. Accelerator comes in a later phase.
+Phase 2: Particle Accelerator multiblock foundation.
+- Sizes: 7x7 Experimental, 11x11 Industrial, 16x16 Advanced (full outside footprint)
+- Controller sits on the ring perimeter, front facing out, ring behind it
+- Corners: Structural Frame. Other perimeter cells: Accelerator Coil, or any
+  port (Energy / Item Input / Item Output / Fluid Input / Fluid Output),
+  anywhere, multiple ports allowed
+- Interior: empty central chamber (future animated energy orb)
+- Formed structure links every component to the controller's shared
+  Atomic Core state (energy, pressure, temperature, fluids, status)
+- Right-click controller (or any linked component) for the info GUI
 
-Build: put `atomiccore-1.0.0.jar` in `libs/`, then `./gradlew build`.
-CI (`.github/workflows/atomic-forge.yml`) builds Atomic Core first, then this.
+Not yet: transmutation recipes, processing, boiler, coolant, waste, animation.
+Build: GitHub Actions `atomic-forge.yml` (builds Atomic Core first into libs/).
