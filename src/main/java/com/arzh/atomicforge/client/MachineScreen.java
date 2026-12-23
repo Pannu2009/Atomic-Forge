@@ -236,8 +236,9 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
         String pct = menu.progress() > 0
                 ? "Working " + (menu.progress() * 100 / menu.maxProgress()) + "%" : "Idle";
         graphics.drawString(font, pct, 20, 152, ACCENT, false);
-        String ports = "Max ring ports: "
-                + (menu.ringSize() >= 7 ? Math.max(0, menu.ringSize() - 5) : 2);
+        String ports = "Ports " + menu.ports() + " / "
+                + (menu.ringSize() >= 7 ? 4 * (menu.ringSize() - 2) : 20)
+                + " anywhere";
         graphics.drawString(font, ports,
                 imageWidth - 20 - font.width(ports), 152, MUTED, false);
         String feed = "Feed via ring ports / pipes";

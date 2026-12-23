@@ -73,3 +73,22 @@ Not boot-tested yet.
   energy pipes connect through the FE capability.
 - Blueprint HUD near a core (wrench/book in hand, within 32 blocks),
   perimeter count fixed (16x16 = 60 perimeter, 62 total).
+
+## v0.0.7 (build 18 - shared machine system audit)
+- Capability roles for every machine: pipes insert only into input
+  slots, extract only from output slots / empty buckets, fill only
+  input tanks, drain only output tanks (drain returns the output
+  fluid first). FE: generator only gives, pump only takes, cable both.
+- Steam is a real fluid now, so Pipez/Mekanism fluid pipes can move
+  steam. Steam Pipe modes fixed: input-only = entry pipe, output-only
+  = exit pipe, auto = both; pipe runs equalise downhill.
+- Ports anywhere on ring sides, many at once: every non-corner side
+  block can be a port (7x7 up to 20, 16x16 up to 56). Input Port also
+  takes coolant fluid in; Output Port also gives scalding water out.
+- Sync fixes: tanks mark dirty on capability transfers, GUI data
+  syncs every value to the client, block entities sync to clients,
+  Jade tooltip shows actual stored steam/fluids/FE/ring/ports/mode.
+- Wrench side config now honoured by pipes and neighbouring machines.
+- Jobs pause instead of resetting when blocked (paid steam/coolant/
+  water is not lost). Heat Generator no longer eats a lava bucket
+  while its FE storage is full.

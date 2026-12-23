@@ -87,6 +87,21 @@ public class AtomicForge {
     public static final DeferredHolder<Fluid, BaseFlowingFluid.Flowing> SCALDING_WATER_FLOWING =
             FLUIDS.register("flowing_scalding_water", () -> new BaseFlowingFluid.Flowing(SCALDING_PROPS));
 
+    // Steam is a real fluid (no block, no bucket) so fluid pipes from
+    // Pipez / Mekanism can move it between boiler, pipes and machines.
+    // Machines store it as an int and expose it through the fluid
+    // capability as this fluid.
+    public static final DeferredHolder<FluidType, FluidType> STEAM_TYPE = FLUID_TYPES.register(
+            "steam", () -> new FluidType(FluidType.Properties.create()
+                    .descriptionId("fluid.atomicforge.steam").density(-100).viscosity(200).temperature(373)));
+    private static final BaseFlowingFluid.Properties STEAM_PROPS = new BaseFlowingFluid.Properties(
+            STEAM_TYPE, () -> AtomicForge.STEAM.get(), () -> AtomicForge.STEAM_FLOWING.get())
+            .slopeFindDistance(4).levelDecreasePerBlock(1).tickRate(5).explosionResistance(100f);
+    public static final DeferredHolder<Fluid, BaseFlowingFluid.Source> STEAM =
+            FLUIDS.register("steam", () -> new BaseFlowingFluid.Source(STEAM_PROPS));
+    public static final DeferredHolder<Fluid, BaseFlowingFluid.Flowing> STEAM_FLOWING =
+            FLUIDS.register("flowing_steam", () -> new BaseFlowingFluid.Flowing(STEAM_PROPS));
+
     private static BlockBehaviour.Properties machineProps() {
         return BlockBehaviour.Properties.of()
                 .mapColor(MapColor.METAL)
@@ -213,26 +228,31 @@ public class AtomicForge {
     }
 
     private void registerCapabilities(RegisterCapabilitiesEvent event) {
+        // Only blocks that actually have the capability get it, and the
+        // wrench side config is honoured: a machine set to "north only"
+        // does not connect to pipes on other sides.
         event.registerBlock(Capabilities.ItemHandler.BLOCK,
                 (level, pos, state, be, side) ->
-                        be instanceof MachineBlockEntity machine ? machine.itemHandler() : null,
-                STEAM_BOILER.get(), STEAM_PIPE.get(), ACCELERATOR_CONTROLLER.get(), CHILLER.get(),
+                        be instanceof MachineBlockEntity machine
+                                && machine.capabilitySideAllowed(side)
+                                ? machine.itemHandler() : null,
+                STEAM_BOILER.get(), ACCELERATOR_CONTROLLER.get(), CHILLER.get(),
                 WASTE_BIN.get(), INPUT_PORT.get(), OUTPUT_PORT.get(),
                 CRUSHER.get(), COOLING_TANK.get(), FLUID_OUTPUT_PORT.get(), WATER_PUMP.get(),
-                HEAT_GENERATOR.get(), FE_CABLE.get());
+                HEAT_GENERATOR.get());
         event.registerBlock(Capabilities.FluidHandler.BLOCK,
                 (level, pos, state, be, side) ->
-                        be instanceof MachineBlockEntity machine ? machine.fluidHandler() : null,
+                        be instanceof MachineBlockEntity machine
+                                && machine.capabilitySideAllowed(side)
+                                ? machine.fluidHandler() : null,
                 STEAM_BOILER.get(), STEAM_PIPE.get(), ACCELERATOR_CONTROLLER.get(), CHILLER.get(),
-                WASTE_BIN.get(), INPUT_PORT.get(), OUTPUT_PORT.get(),
-                CRUSHER.get(), COOLING_TANK.get(), FLUID_OUTPUT_PORT.get(), WATER_PUMP.get(),
-                HEAT_GENERATOR.get(), FE_CABLE.get());
+                INPUT_PORT.get(), OUTPUT_PORT.get(),
+                COOLING_TANK.get(), FLUID_OUTPUT_PORT.get(), WATER_PUMP.get());
         event.registerBlock(Capabilities.EnergyStorage.BLOCK,
                 (level, pos, state, be, side) ->
-                        be instanceof MachineBlockEntity machine ? machine.energyHandler() : null,
-                STEAM_BOILER.get(), STEAM_PIPE.get(), ACCELERATOR_CONTROLLER.get(), CHILLER.get(),
-                WASTE_BIN.get(), INPUT_PORT.get(), OUTPUT_PORT.get(),
-                CRUSHER.get(), COOLING_TANK.get(), FLUID_OUTPUT_PORT.get(), WATER_PUMP.get(),
-                HEAT_GENERATOR.get(), FE_CABLE.get());
+                        be instanceof MachineBlockEntity machine
+                                && machine.capabilitySideAllowed(side)
+                                ? machine.energyHandler() : null,
+                WATER_PUMP.get(), HEAT_GENERATOR.get(), FE_CABLE.get());
     }
 }

@@ -20,7 +20,7 @@ public class MachineMenu extends AbstractContainerMenu {
     public MachineMenu(int id, Inventory inv, BlockPos pos) {
         super(AtomicForge.MACHINE_MENU.get(), id);
         this.machine = inv.player.level().getBlockEntity(pos) instanceof MachineBlockEntity m ? m : null;
-        this.data = machine != null ? machine.data : new SimpleContainerData(14);
+        this.data = machine != null ? machine.data : new SimpleContainerData(16);
         // Controller GUI is info-only: no item slots, no player inventory.
         // Items move through ring ports / pipes instead.
         this.machineSlots = machine != null && machine.kind != MachineKind.CONTROLLER
@@ -92,6 +92,8 @@ public class MachineMenu extends AbstractContainerMenu {
     public int charge() { return data.get(11); }
     public int energy() { return data.get(12); }
     public int energyCap() { return Math.max(1, data.get(13)); }
+    public int storageCode() { return data.get(14); }
+    public int ports() { return data.get(15); }
 
     @Override
     public ItemStack quickMoveStack(Player player, int index) {

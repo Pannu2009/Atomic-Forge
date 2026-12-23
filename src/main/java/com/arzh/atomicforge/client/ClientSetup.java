@@ -33,5 +33,6 @@ public class ClientSetup {
         event.registerFluidType(tinted(0xFF7FD4FF), AtomicForge.COLD_WATER_TYPE.get());
         event.registerFluidType(tinted(0xFFBFEFFF), AtomicForge.ICE_WATER_TYPE.get());
         event.registerFluidType(tinted(0xFFFF9A3C), AtomicForge.SCALDING_WATER_TYPE.get());
+        event.registerFluidType(tinted(0xFFE8F2F8), AtomicForge.STEAM_TYPE.get());
     }
 }

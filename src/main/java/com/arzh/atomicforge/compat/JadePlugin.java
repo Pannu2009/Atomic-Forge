@@ -38,45 +38,84 @@ public class JadePlugin implements IWailaPlugin {
         @Override
         public void appendServerData(CompoundTag data, BlockAccessor accessor) {
             if (!(accessor.getBlockEntity() instanceof MachineBlockEntity machine)) return;
+            // Actual stored values straight from the block entity.
+            data.putString("kind", machine.kind.name());
             data.putInt("steam", machine.steam);
             data.putInt("steamCap", machine.kind.steamCap);
             data.putInt("progress", machine.progress);
             data.putInt("maxProgress", machine.maxProgress);
             data.putInt("ring", machine.ringSize);
+            data.putInt("ports", machine.ringPorts.size());
+            data.putInt("maxPorts", machine.ringSize >= 7
+                    ? MachineBlockEntity.maxPorts(machine.ringSize) : 0);
             data.putInt("coolant", machine.coolantTank.getFluidAmount());
             data.putInt("coolantCode", MachineBlockEntity.fluidCode(machine.coolantTank));
             data.putInt("water", machine.waterTank.getFluidAmount());
             data.putInt("scalding", machine.scaldingTank.getFluidAmount());
             data.putInt("storage", machine.storageTank.getFluidAmount());
             data.putInt("storageCap", machine.storageTank.getCapacity());
+            data.putInt("storageCode", MachineBlockEntity.fluidCode(machine.storageTank));
+            data.putInt("energy", machine.energy);
+            data.putInt("energyCap", machine.energyCap());
+            data.putInt("charge", machine.coolantCharge);
+            data.putInt("fuel", machine.fuel);
+            data.putString("mode", machine.modeName());
+        }
+
+        private static String fluidName(int code) {
+            return switch (code) {
+                case 1 -> "Cold Water";
+                case 2 -> "Ice Water";
+                case 3 -> "Scalding Water";
+                case 4 -> "Water";
+                case 5 -> "Steam";
+                default -> "Fluid";
+            };
         }
 
         @Override
         public void appendTooltip(ITooltip tooltip, BlockAccessor accessor, IPluginConfig config) {
             CompoundTag data = accessor.getServerData();
             if (data.isEmpty()) return;
+            String kind = data.getString("kind");
             if (data.getInt("steamCap") > 0) {
                 tooltip.add(Component.literal("Steam: " + data.getInt("steam")
                         + " / " + data.getInt("steamCap")));
             }
-            if (data.getInt("ring") > 0) {
-                tooltip.add(Component.literal("Ring: " + data.getInt("ring")
-                        + "x" + data.getInt("ring")));
+            if (kind.equals("CONTROLLER")) {
+                tooltip.add(Component.literal(data.getInt("ring") >= 7
+                        ? "Ring: " + data.getInt("ring") + "x" + data.getInt("ring")
+                                + "  Ports: " + data.getInt("ports")
+                                + " / " + data.getInt("maxPorts")
+                        : "No ring formed"));
             }
-            int coolant = data.getInt("coolant");
-            if (coolant > 0) {
-                String name = data.getInt("coolantCode") == 2 ? "Ice Water" : "Cold Water";
-                tooltip.add(Component.literal(name + ": " + coolant + " mB"));
-            }
-            if (data.getInt("water") > 0) {
+            if (kind.equals("BOILER") || kind.equals("CHILLER") || kind.equals("WATER_PUMP")) {
                 tooltip.add(Component.literal("Water: " + data.getInt("water") + " mB"));
             }
-            if (data.getInt("scalding") > 0) {
-                tooltip.add(Component.literal("Scalding Water: " + data.getInt("scalding") + " mB"));
+            if (kind.equals("CONTROLLER") || kind.equals("CHILLER") || kind.equals("INPUT_PORT")) {
+                tooltip.add(Component.literal(fluidName(data.getInt("coolantCode"))
+                        + ": " + data.getInt("coolant") + " mB"));
             }
-            if (data.getInt("storage") > 0) {
-                tooltip.add(Component.literal("Stored: " + data.getInt("storage")
-                        + " / " + data.getInt("storageCap") + " mB"));
+            if (kind.equals("CONTROLLER") || kind.equals("FLUID_OUTPUT_PORT")
+                    || kind.equals("OUTPUT_PORT")) {
+                tooltip.add(Component.literal("Scalding Water: "
+                        + data.getInt("scalding") + " mB"));
+            }
+            if (kind.equals("COOLING_TANK")) {
+                tooltip.add(Component.literal(fluidName(data.getInt("storageCode")) + ": "
+                        + data.getInt("storage") + " / " + data.getInt("storageCap") + " mB"));
+            }
+            if (data.getInt("energyCap") > 0) {
+                tooltip.add(Component.literal("FE: " + data.getInt("energy")
+                        + " / " + data.getInt("energyCap")));
+            }
+            if (kind.equals("CHILLER") && data.getInt("charge") > 0) {
+                tooltip.add(Component.literal("Coolant charge: " + data.getInt("charge")));
+            }
+            if (!kind.equals("PIPE")) {
+                tooltip.add(Component.literal("Works on: " + data.getString("mode")));
+            } else {
+                tooltip.add(Component.literal("Mode: " + data.getString("mode")));
             }
             int progress = data.getInt("progress");
             int max = data.getInt("maxProgress");

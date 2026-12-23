@@ -1,6 +1,10 @@
 package com.arzh.atomicforge;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -34,15 +38,20 @@ public class MachineBlockEntity extends BlockEntity {
 
     public final MachineKind kind;
     public final ItemStackHandler inventory;
+    // Every tank marks its owner dirty on any fill/drain, including
+    // capability (Pipez/Mekanism) transfers - otherwise fluid changes
+    // were never saved or synced.
+    private FluidTank tank(java.util.function.Predicate<FluidStack> valid) {
+        return new FluidTank(TANK_BASE_CAP, valid) {
+            @Override protected void onContentsChanged() { setChanged(); }
+        };
+    }
     // Water 20C in, cold 4C / ice -15C coolant, scalding 85C out, generic storage.
-    public final FluidTank waterTank = new FluidTank(TANK_BASE_CAP,
-            stack -> stack.getFluid() == Fluids.WATER);
-    public final FluidTank coolantTank = new FluidTank(TANK_BASE_CAP,
-            stack -> stack.getFluid() == AtomicForge.COLD_WATER.get()
+    public final FluidTank waterTank = tank(stack -> stack.getFluid() == Fluids.WATER);
+    public final FluidTank coolantTank = tank(stack -> stack.getFluid() == AtomicForge.COLD_WATER.get()
                     || stack.getFluid() == AtomicForge.ICE_WATER.get());
-    public final FluidTank scaldingTank = new FluidTank(TANK_BASE_CAP,
-            stack -> stack.getFluid() == AtomicForge.SCALDING_WATER.get());
-    public final FluidTank storageTank = new FluidTank(TANK_BASE_CAP);
+    public final FluidTank scaldingTank = tank(stack -> stack.getFluid() == AtomicForge.SCALDING_WATER.get());
+    public final FluidTank storageTank = tank(stack -> true);
 
     public int steam;
     public int fuel;
@@ -67,8 +76,17 @@ public class MachineBlockEntity extends BlockEntity {
     public BlockPos corePos;
     public final List<BlockPos> ringPorts = new ArrayList<>();
 
+    // Client-side cache for menu data: ContainerData.set() is how the
+    // server syncs values to the GUI. Every index must be stored, or
+    // gauges freeze at zero in multiplayer.
+    private final int[] syncCache = new int[16];
+    private boolean isClient() {
+        return level != null && level.isClientSide;
+    }
+
     public final ContainerData data = new ContainerData() {
         @Override public int get(int index) {
+            if (isClient()) return syncCache[index];
             return switch (index) {
                 case 0 -> steam;
                 case 1 -> progress;
@@ -84,10 +102,13 @@ public class MachineBlockEntity extends BlockEntity {
                 case 11 -> coolantCharge;
                 case 12 -> energy;
                 case 13 -> energyCap();
+                case 14 -> fluidCode(storageTank);
+                case 15 -> ringPorts.size();
                 default -> 0;
             };
         }
         @Override public void set(int index, int value) {
+            if (index >= 0 && index < syncCache.length) syncCache[index] = value;
             switch (index) {
                 case 0 -> steam = value;
                 case 1 -> progress = value;
@@ -99,7 +120,7 @@ public class MachineBlockEntity extends BlockEntity {
                 default -> { }
             }
         }
-        @Override public int getCount() { return 14; }
+        @Override public int getCount() { return 16; }
     };
 
     public MachineBlockEntity(BlockPos pos, BlockState state) {
@@ -115,54 +136,208 @@ public class MachineBlockEntity extends BlockEntity {
         };
     }
 
-    public IItemHandler itemHandler() {
-        return inventory;
+    // ---- Shared capability handlers (items / fluids / FE) ----
+    // One cached handler per machine, with per-slot and per-tank roles:
+    // pipes can only insert into input slots, only extract from output
+    // slots (or empty buckets), only fill input tanks and only drain
+    // output tanks. That stops Pipez pulling coal out of a boiler,
+    // draining a chiller's water instead of its coolant, or filling a
+    // heat generator with FE.
+
+    private IItemHandler cachedItemHandler;
+    private IFluidHandler cachedFluidHandler;
+    private boolean fluidHandlerBuilt;
+    private IEnergyStorage cachedEnergyHandler;
+
+    public boolean capabilitySideAllowed(Direction side) {
+        if (side == null || kind == MachineKind.PIPE) return true;
+        return mode == 0 || mode - 1 == side.ordinal();
     }
 
-    // Combined handler so Pipez / other fluid pipes can fill and drain
-    // every tank a machine has (e.g. chiller water in + coolant out).
-    public IFluidHandler fluidHandler() {
-        FluidTank[] tanks = switch (kind) {
-            case BOILER -> new FluidTank[]{waterTank};
-            case CHILLER -> new FluidTank[]{waterTank, coolantTank};
-            case CONTROLLER -> new FluidTank[]{coolantTank, scaldingTank};
-            case COOLING_TANK -> new FluidTank[]{storageTank};
-            case FLUID_OUTPUT_PORT -> new FluidTank[]{scaldingTank};
-            case WATER_PUMP -> new FluidTank[]{waterTank};
-            default -> new FluidTank[0];
+    private boolean insertableSlot(int slot, ItemStack stack) {
+        if (kind == MachineKind.OUTPUT_PORT) return false;
+        if (kind == MachineKind.INPUT_PORT) return true;
+        return validSlot(kind, slot, stack) && !outputSlot(slot);
+    }
+
+    private boolean outputSlot(int slot) {
+        return switch (kind) {
+            case CONTROLLER -> slot >= 2;
+            case CHILLER -> slot == 3;
+            case CRUSHER -> slot >= 1;
+            case COOLING_TANK -> slot == 1;
+            case FLUID_OUTPUT_PORT, WATER_PUMP -> slot == 1;
+            default -> false;
         };
-        if (tanks.length == 0) return null;
-        return new IFluidHandler() {
-            @Override public int getTanks() { return tanks.length; }
-            @Override public FluidStack getFluidInTank(int tank) { return tanks[tank].getFluid(); }
-            @Override public int getTankCapacity(int tank) { return tanks[tank].getCapacity(); }
+    }
+
+    private boolean extractableSlot(int slot, ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        if (kind == MachineKind.INPUT_PORT) return false;
+        if (kind == MachineKind.OUTPUT_PORT || kind == MachineKind.WASTE_BIN) return true;
+        if (outputSlot(slot)) return true;
+        // Empty buckets left behind by bucket-fed inputs can be pulled out.
+        if (stack.is(Items.BUCKET)) {
+            return switch (kind) {
+                case BOILER -> slot == 1;
+                case CONTROLLER, CHILLER -> slot == 1;
+                case HEAT_GENERATOR -> slot == 0;
+                default -> false;
+            };
+        }
+        return kind == MachineKind.COOLING_TANK && slot == 2;
+    }
+
+    public IItemHandler itemHandler() {
+        if (kind.slots == 0) return null;
+        if (cachedItemHandler != null) return cachedItemHandler;
+        cachedItemHandler = new IItemHandler() {
+            @Override public int getSlots() { return inventory.getSlots(); }
+            @Override public ItemStack getStackInSlot(int slot) {
+                return inventory.getStackInSlot(slot);
+            }
+            @Override public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+                if (!insertableSlot(slot, stack)) return stack;
+                return inventory.insertItem(slot, stack, simulate);
+            }
+            @Override public ItemStack extractItem(int slot, int amount, boolean simulate) {
+                if (!extractableSlot(slot, inventory.getStackInSlot(slot))) return ItemStack.EMPTY;
+                return inventory.extractItem(slot, amount, simulate);
+            }
+            @Override public int getSlotLimit(int slot) { return inventory.getSlotLimit(slot); }
+            @Override public boolean isItemValid(int slot, ItemStack stack) {
+                return insertableSlot(slot, stack);
+            }
+        };
+        return cachedItemHandler;
+    }
+
+    // tank == null means the virtual steam tank backed by the steam int,
+    // so fluid pipes (Pipez/Mekanism) can move real steam fluid.
+    private record TankRole(FluidTank tank, boolean canFill, boolean canDrain) { }
+
+    private List<TankRole> tankRoles() {
+        // Listed in drain-priority order: drain(max) must return the
+        // machine's output fluid, never its input.
+        return switch (kind) {
+            case BOILER -> List.of(
+                    new TankRole(null, false, true),
+                    new TankRole(waterTank, true, false));
+            case PIPE -> List.of(new TankRole(null, true, true));
+            case CONTROLLER -> List.of(
+                    new TankRole(scaldingTank, false, true),
+                    new TankRole(coolantTank, true, false),
+                    new TankRole(null, true, false));
+            case CHILLER -> List.of(
+                    new TankRole(coolantTank, false, true),
+                    new TankRole(waterTank, true, false),
+                    new TankRole(null, true, false));
+            case COOLING_TANK -> List.of(new TankRole(storageTank, true, true));
+            case FLUID_OUTPUT_PORT -> List.of(new TankRole(scaldingTank, true, true));
+            case WATER_PUMP -> List.of(new TankRole(waterTank, false, true));
+            case INPUT_PORT -> List.of(new TankRole(coolantTank, true, true));
+            case OUTPUT_PORT -> List.of(new TankRole(scaldingTank, false, true));
+            default -> List.of();
+        };
+    }
+
+    private boolean steamFillAllowed() {
+        return kind != MachineKind.PIPE || mode != 2; // output-only pipe: no fill
+    }
+
+    private boolean steamDrainAllowed() {
+        return kind != MachineKind.PIPE || mode != 1; // input-only pipe: no drain
+    }
+
+    public IFluidHandler fluidHandler() {
+        if (fluidHandlerBuilt) return cachedFluidHandler;
+        fluidHandlerBuilt = true;
+        List<TankRole> roles = tankRoles();
+        if (roles.isEmpty()) return null;
+        cachedFluidHandler = new IFluidHandler() {
+            @Override public int getTanks() { return roles.size(); }
+            @Override public FluidStack getFluidInTank(int tank) {
+                TankRole role = roles.get(tank);
+                if (role.tank() == null) {
+                    return steam > 0 ? new FluidStack(AtomicForge.STEAM.get(), steam)
+                            : FluidStack.EMPTY;
+                }
+                return role.tank().getFluid().copy();
+            }
+            @Override public int getTankCapacity(int tank) {
+                TankRole role = roles.get(tank);
+                return role.tank() == null ? kind.steamCap : role.tank().getCapacity();
+            }
             @Override public boolean isFluidValid(int tank, FluidStack stack) {
-                return tanks[tank].isFluidValid(stack);
+                TankRole role = roles.get(tank);
+                if (!role.canFill()) return false;
+                if (role.tank() == null) {
+                    return stack.getFluid() == AtomicForge.STEAM.get() && steamFillAllowed();
+                }
+                return role.tank().isFluidValid(stack);
             }
             @Override public int fill(FluidStack resource, FluidAction action) {
-                int best = 0; FluidTank bestTank = null;
-                for (FluidTank tank : tanks) {
-                    int accepted = tank.fill(resource, FluidAction.SIMULATE);
-                    if (accepted > best) { best = accepted; bestTank = tank; }
+                if (resource.isEmpty() || resource.getAmount() <= 0) return 0;
+                int best = 0;
+                TankRole bestRole = null;
+                for (TankRole role : roles) {
+                    if (!role.canFill()) continue;
+                    int accepted;
+                    if (role.tank() == null) {
+                        if (resource.getFluid() != AtomicForge.STEAM.get()
+                                || !steamFillAllowed()) continue;
+                        accepted = Math.min(resource.getAmount(), kind.steamCap - steam);
+                    } else {
+                        accepted = role.tank().fill(resource, FluidAction.SIMULATE);
+                    }
+                    if (accepted > best) { best = accepted; bestRole = role; }
                 }
-                if (bestTank == null || best == 0) return 0;
-                return action.execute() ? bestTank.fill(resource, action) : best;
+                if (bestRole == null || best <= 0) return 0;
+                if (action.execute()) {
+                    if (bestRole.tank() == null) {
+                        steam += best;
+                        setChanged();
+                    } else {
+                        best = bestRole.tank().fill(
+                                new FluidStack(resource.getFluid(), best), action);
+                    }
+                }
+                return best;
             }
             @Override public FluidStack drain(FluidStack resource, FluidAction action) {
-                for (FluidTank tank : tanks) {
-                    if (!tank.isEmpty() && tank.getFluid().getFluid() == resource.getFluid()) {
-                        return tank.drain(resource, action);
+                if (resource.isEmpty() || resource.getAmount() <= 0) return FluidStack.EMPTY;
+                for (TankRole role : roles) {
+                    if (!role.canDrain()) continue;
+                    if (role.tank() == null) {
+                        if (resource.getFluid() != AtomicForge.STEAM.get()
+                                || !steamDrainAllowed() || steam <= 0) continue;
+                        int taken = Math.min(resource.getAmount(), steam);
+                        if (action.execute()) { steam -= taken; setChanged(); }
+                        return new FluidStack(AtomicForge.STEAM.get(), taken);
+                    }
+                    if (!role.tank().isEmpty()
+                            && role.tank().getFluid().getFluid() == resource.getFluid()) {
+                        return role.tank().drain(resource, action);
                     }
                 }
                 return FluidStack.EMPTY;
             }
             @Override public FluidStack drain(int maxDrain, FluidAction action) {
-                for (FluidTank tank : tanks) {
-                    if (!tank.isEmpty()) return tank.drain(maxDrain, action);
+                if (maxDrain <= 0) return FluidStack.EMPTY;
+                for (TankRole role : roles) {
+                    if (!role.canDrain()) continue;
+                    if (role.tank() == null) {
+                        if (!steamDrainAllowed() || steam <= 0) continue;
+                        int taken = Math.min(maxDrain, steam);
+                        if (action.execute()) { steam -= taken; setChanged(); }
+                        return new FluidStack(AtomicForge.STEAM.get(), taken);
+                    }
+                    if (!role.tank().isEmpty()) return role.tank().drain(maxDrain, action);
                 }
                 return FluidStack.EMPTY;
             }
         };
+        return cachedFluidHandler;
     }
 
     public int energyCap() {
@@ -176,39 +351,48 @@ public class MachineBlockEntity extends BlockEntity {
 
     public IEnergyStorage energyHandler() {
         if (energyCap() == 0) return null;
-        return new IEnergyStorage() {
+        if (cachedEnergyHandler != null) return cachedEnergyHandler;
+        cachedEnergyHandler = new IEnergyStorage() {
             @Override public int receiveEnergy(int amount, boolean simulate) {
+                if (amount <= 0 || !canReceive()) return 0;
                 int accepted = Math.min(amount, energyCap() - energy);
                 if (!simulate && accepted > 0) { energy += accepted; setChanged(); }
-                return accepted;
+                return Math.max(0, accepted);
             }
             @Override public int extractEnergy(int amount, boolean simulate) {
+                if (amount <= 0 || !canExtract()) return 0;
                 int taken = Math.min(amount, energy);
                 if (!simulate && taken > 0) { energy -= taken; setChanged(); }
                 return taken;
             }
             @Override public int getEnergyStored() { return energy; }
             @Override public int getMaxEnergyStored() { return energyCap(); }
-            @Override public boolean canExtract() { return true; }
-            @Override public boolean canReceive() { return true; }
+            // Generator only gives, pump only takes, cable does both.
+            @Override public boolean canExtract() { return kind != MachineKind.WATER_PUMP; }
+            @Override public boolean canReceive() { return kind != MachineKind.HEAT_GENERATOR; }
         };
+        return cachedEnergyHandler;
     }
 
-    private void pushEnergy(int amount) {
+    private void pushEnergy(int budget) {
         if (level == null) return;
+        int left = budget;
         for (Direction dir : Direction.values()) {
-            if (energy <= 0) return;
+            if (energy <= 0 || left <= 0) return;
             if (!sideAllowed(dir)) continue;
             BlockPos pos = worldPosition.relative(dir);
+            if (level.getBlockEntity(pos) instanceof MachineBlockEntity m) {
+                if (m.kind == MachineKind.HEAT_GENERATOR) continue;
+                // Cables balance instead of draining each other dry.
+                if (m.kind == MachineKind.FE_CABLE && m.energy >= energy) continue;
+            }
             IEnergyStorage other = level.getCapability(
                     Capabilities.EnergyStorage.BLOCK, pos, dir.getOpposite());
             if (other == null || !other.canReceive()) continue;
-            // Cables balance instead of draining each other dry.
-            if (level.getBlockEntity(pos) instanceof MachineBlockEntity m
-                    && m.kind == MachineKind.FE_CABLE && m.energy >= energy) continue;
-            int accepted = other.receiveEnergy(Math.min(amount, energy), false);
+            int accepted = other.receiveEnergy(Math.min(left, energy), false);
             if (accepted > 0) {
                 energy -= accepted;
+                left -= accepted;
                 setChanged();
             }
         }
@@ -221,6 +405,7 @@ public class MachineBlockEntity extends BlockEntity {
         if (fluid == AtomicForge.ICE_WATER.get()) return 2;
         if (fluid == AtomicForge.SCALDING_WATER.get()) return 3;
         if (fluid == Fluids.WATER) return 4;
+        if (fluid == AtomicForge.STEAM.get()) return 5;
         return 0;
     }
 
@@ -356,6 +541,45 @@ public class MachineBlockEntity extends BlockEntity {
             case OUTPUT_PORT -> { if (tickCount % 10 == 0) tickOutputPort(); }
             case WASTE_BIN -> { }
         }
+        if (tickCount % 10 == 0 && level instanceof net.minecraft.server.level.ServerLevel) {
+            BlockState state = getBlockState();
+            level.sendBlockUpdated(worldPosition, state, state, 3);
+        }
+    }
+
+    // Client sync: scalars + tanks (not inventory - menus sync slots).
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider provider) {
+        CompoundTag tag = new CompoundTag();
+        tag.put("waterTank", waterTank.writeToNBT(provider, new CompoundTag()));
+        tag.put("coolantTank", coolantTank.writeToNBT(provider, new CompoundTag()));
+        tag.put("scaldingTank", scaldingTank.writeToNBT(provider, new CompoundTag()));
+        tag.put("storageTank", storageTank.writeToNBT(provider, new CompoundTag()));
+        tag.putInt("steam", steam);
+        tag.putInt("fuel", fuel);
+        tag.putInt("progress", progress);
+        tag.putInt("ring", ringSize);
+        tag.putInt("mode", mode);
+        tag.putInt("charge", coolantCharge);
+        tag.putInt("chargeType", coolantType);
+        tag.putInt("jobUnit", jobUnit);
+        tag.putInt("jobTime", jobTime);
+        tag.putInt("jobSteam", jobSteamCost);
+        tag.putBoolean("ringManualOff", ringManualOff);
+        tag.putInt("energy", energy);
+        tag.putInt("burnTicks", burnTicks);
+        return tag;
+    }
+
+    @Override
+    public Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
+    public void onDataPacket(Connection net, ClientboundBlockEntityDataPacket pkt,
+                             HolderLookup.Provider provider) {
+        loadAdditional(pkt.getTag(), provider);
     }
 
     private MachineBlockEntity neighbor(Direction dir) {
@@ -368,20 +592,37 @@ public class MachineBlockEntity extends BlockEntity {
         return mode == 0 || mode - 1 == dir.ordinal();
     }
 
-    private void pushSteam(int amount, boolean toMachinesOnly) {
+    // Steam network: boiler -> pipes -> controller/chiller, plus direct
+    // adjacency. Pipe modes: auto = both ways; input only = entry pipe
+    // (accepts steam, passes to pipes, does not deliver to machines);
+    // output only = exit pipe (fed by pipes, not straight from a
+    // boiler, delivers to machines). Pipe-to-pipe flow equalises
+    // downhill so a long run cannot oscillate or deadlock.
+    private void pushSteam(int budget, boolean toMachinesOnly) {
+        int left = budget;
         for (Direction dir : Direction.values()) {
-            if (steam <= 0) return;
+            if (steam <= 0 || left <= 0) return;
             if (kind == MachineKind.BOILER && !sideAllowed(dir)) continue;
             MachineBlockEntity other = neighbor(dir);
             if (other == null || other.kind.steamCap == 0 || other.kind == MachineKind.BOILER) continue;
-            if (toMachinesOnly && other.kind != MachineKind.CONTROLLER
-                    && other.kind != MachineKind.CHILLER
-                    && !(other.kind == MachineKind.PIPE && other.steam < steam - 50)) continue;
-            if (other.kind == MachineKind.PIPE && other.mode == 2) continue;
-            int move = Math.min(amount, Math.min(steam, other.kind.steamCap - other.steam));
+            boolean otherIsPipe = other.kind == MachineKind.PIPE;
+            if (toMachinesOnly && !otherIsPipe
+                    && other.kind != MachineKind.CONTROLLER
+                    && other.kind != MachineKind.CHILLER) continue;
+            if (otherIsPipe && other.mode == 2 && kind == MachineKind.BOILER) continue;
+            if (kind == MachineKind.PIPE && mode == 1 && !otherIsPipe) continue;
+            int room = other.kind.steamCap - other.steam;
+            if (room <= 0) continue;
+            int move = Math.min(left, Math.min(steam, room));
+            if (otherIsPipe && kind == MachineKind.PIPE) {
+                int diff = steam - other.steam;
+                if (diff <= 0) continue;
+                move = Math.min(move, (diff + 1) / 2);
+            }
             if (move > 0) {
                 steam -= move;
                 other.steam += move;
+                left -= move;
                 other.setChanged();
                 setChanged();
             }
@@ -408,14 +649,15 @@ public class MachineBlockEntity extends BlockEntity {
     }
 
     private void tickPipe() {
-        if (mode == 1) return;
         pushSteam(80, true);
     }
 
     public static int maxPorts(int size) {
-        // Port spaces on the ring sides scale with ring size:
-        // 7x7 -> 2 ports, 16x16 -> 11 ports.
-        return Math.max(0, size - 5);
+        // Ports can sit ANYWHERE on the ring sides (not only the
+        // middle) and there can be many: every non-corner perimeter
+        // block may be a port. Corners stay coil.
+        // 7x7 -> 20 ports, 16x16 -> 56 ports.
+        return Math.max(0, 4 * (size - 2));
     }
 
     private boolean isRingPort(BlockState state) {
@@ -613,7 +855,9 @@ public class MachineBlockEntity extends BlockEntity {
                     if (!stack.isEmpty()) {
                         ItemStack rest = ItemHandlerHelper.insertItem(inventory, stack.copy(), false);
                         port.inventory.setStackInSlot(0, rest);
+                        port.setChanged();
                     }
+                    transfer(port.coolantTank, coolantTank, 200);
                 }
                 case OUTPUT_PORT -> {
                     if (port.inventory.getStackInSlot(0).isEmpty()) {
@@ -629,6 +873,9 @@ public class MachineBlockEntity extends BlockEntity {
                 case FLUID_OUTPUT_PORT -> transfer(scaldingTank, port.scaldingTank, 200);
                 default -> { }
             }
+            if (port.kind == MachineKind.OUTPUT_PORT) {
+                transfer(scaldingTank, port.scaldingTank, 200);
+            }
         }
     }
 
@@ -638,14 +885,18 @@ public class MachineBlockEntity extends BlockEntity {
         fillTankFromBucket(1, coolantTank);
         // Pull coolant from an adjacent cooling tank, eject scalding water out.
         for (Direction dir : Direction.values()) {
+            if (!sideAllowed(dir)) continue;
             MachineBlockEntity other = neighbor(dir);
             if (other == null) continue;
             if (other.kind == MachineKind.COOLING_TANK) {
                 int code = fluidCode(other.storageTank);
                 if (code == 1 || code == 2) transfer(other.storageTank, coolantTank, 100);
-                transfer(scaldingTank, other.storageTank, 100);
-            } else if (other.kind == MachineKind.FLUID_OUTPUT_PORT) {
+                else transfer(scaldingTank, other.storageTank, 100);
+            } else if (other.kind == MachineKind.FLUID_OUTPUT_PORT
+                    || other.kind == MachineKind.OUTPUT_PORT) {
                 transfer(scaldingTank, other.scaldingTank, 100);
+            } else if (other.kind == MachineKind.INPUT_PORT) {
+                transfer(other.coolantTank, coolantTank, 100);
             }
         }
         TransmutationRecipes.Recipe recipe = currentRecipe();
@@ -653,10 +904,12 @@ public class MachineBlockEntity extends BlockEntity {
             int speed = ringSize >= 15 ? 200 : ringSize >= 11 ? 350 : 600;
             maxProgress = Math.max(20, recipe.baseTicks() * speed / 600);
         }
-        if (!canProcess(recipe)) {
+        if (recipe == null) {
             if (progress != 0) { progress = 0; craftCoolantPaid = 0; setChanged(); }
             return;
         }
+        // Pause, never reset: steam and coolant already paid stay paid.
+        if (!canProcess(recipe)) return;
         int drain = Math.max(1, recipe.steam() / maxProgress);
         if (steam < drain) return;
         steam -= drain;
@@ -682,6 +935,7 @@ public class MachineBlockEntity extends BlockEntity {
         ItemStack existing = inventory.getStackInSlot(slot);
         if (existing.isEmpty()) inventory.setStackInSlot(slot, stack);
         else existing.grow(stack.getCount());
+        setChanged();
     }
 
     private void loadCoolantCharge() {
@@ -706,10 +960,12 @@ public class MachineBlockEntity extends BlockEntity {
         drainTankToBucket(2, 3, coolantTank);
         // Push finished coolant to an adjacent cooling tank or controller.
         for (Direction dir : Direction.values()) {
+            if (!sideAllowed(dir)) continue;
             MachineBlockEntity other = neighbor(dir);
             if (other == null) continue;
             if (other.kind == MachineKind.COOLING_TANK) transfer(coolantTank, other.storageTank, 100);
             else if (other.kind == MachineKind.CONTROLLER) transfer(coolantTank, other.coolantTank, 100);
+            else if (other.kind == MachineKind.INPUT_PORT) transfer(coolantTank, other.coolantTank, 100);
         }
         loadCoolantCharge();
         maxProgress = jobTime;
@@ -721,10 +977,8 @@ public class MachineBlockEntity extends BlockEntity {
                 && outputOk
                 && coolantTank.getCapacity() - coolantTank.getFluidAmount() >= jobUnit
                 && steam >= jobSteamCost;
-        if (!ready) {
-            if (progress != 0) { progress = 0; setChanged(); }
-            return;
-        }
+        // Pause, never reset: water/steam paid at job start stay paid.
+        if (!ready) return;
         if (progress == 0) {
             steam -= jobSteamCost;
             waterTank.drain(jobUnit, IFluidHandler.FluidAction.EXECUTE);
@@ -755,10 +1009,7 @@ public class MachineBlockEntity extends BlockEntity {
             if (out.isEmpty()) space += 64;
             else if (out.is(AtomicForge.CRUSHED_ICE.get())) space += 64 - out.getCount();
         }
-        if (yield == 0 || space < yield) {
-            if (progress != 0) { progress = 0; setChanged(); }
-            return;
-        }
+        if (yield == 0 || space < yield) return; // pause, keep progress
         progress++;
         if (progress >= maxProgress) {
             progress = 0;
@@ -830,7 +1081,7 @@ public class MachineBlockEntity extends BlockEntity {
                 break;
             }
         }
-        if (burnTicks <= 0) {
+        if (burnTicks <= 0 && energy < energyCap()) {
             ItemStack stack = inventory.getStackInSlot(0);
             if (stack.is(Items.LAVA_BUCKET)) {
                 inventory.setStackInSlot(0, new ItemStack(Items.BUCKET));
@@ -839,7 +1090,7 @@ public class MachineBlockEntity extends BlockEntity {
             }
         }
         int rate = burnTicks > 0 ? 80 : besideLava ? 20 : 0;
-        if (burnTicks > 0) burnTicks--;
+        if (burnTicks > 0 && energy < energyCap()) burnTicks--;
         if (rate > 0 && energy < energyCap()) {
             energy = Math.min(energyCap(), energy + rate);
             if (tickCount % 20 == 0) setChanged();
@@ -855,7 +1106,9 @@ public class MachineBlockEntity extends BlockEntity {
             MachineBlockEntity other = neighbor(dir);
             if (other == null || other.kind == MachineKind.INPUT_PORT
                     || other.kind == MachineKind.OUTPUT_PORT || other.kind == MachineKind.PIPE) continue;
-            ItemStack remainder = ItemHandlerHelper.insertItem(other.inventory, stack.copy(), false);
+            IItemHandler handler = other.itemHandler();
+            if (handler == null) continue;
+            ItemStack remainder = ItemHandlerHelper.insertItem(handler, stack.copy(), false);
             inventory.setStackInSlot(0, remainder);
             if (remainder.isEmpty()) return;
             stack = remainder;
@@ -876,8 +1129,10 @@ public class MachineBlockEntity extends BlockEntity {
                 case WASTE_BIN -> new int[]{0, 1, 2, 3, 4, 5, 6, 7, 8};
                 default -> new int[0];
             };
+            IItemHandler handler = other.itemHandler();
+            if (handler == null) continue;
             for (int slot : slots) {
-                ItemStack pulled = other.inventory.extractItem(slot, 64, false);
+                ItemStack pulled = handler.extractItem(slot, 64, false);
                 if (!pulled.isEmpty()) {
                     inventory.setStackInSlot(0, pulled);
                     return;

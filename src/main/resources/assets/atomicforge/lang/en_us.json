@@ -26,5 +26,6 @@
   "jei.atomicforge.transmutation": "Atomic Transmutation",
   "block.atomicforge.water_pump": "Water Pump",
   "block.atomicforge.heat_generator": "Heat Generator",
-  "block.atomicforge.fe_cable": "FE Cable"
+  "block.atomicforge.fe_cable": "FE Cable",
+  "fluid.atomicforge.steam": "Steam"
 }
