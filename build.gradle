@@ -2,7 +2,7 @@ plugins {
     id 'java-library'
     id 'net.neoforged.moddev' version '2.0.148'
 }
-version = '0.0.6'
+version = '0.0.7'
 group = 'com.arzh'
 base { archivesName = 'atomic-forge' }
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
