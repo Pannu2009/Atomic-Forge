@@ -8,6 +8,9 @@
     "atomicforge:chiller",
     "atomicforge:waste_bin",
     "atomicforge:input_port",
-    "atomicforge:output_port"
+    "atomicforge:output_port",
+    "atomicforge:crusher",
+    "atomicforge:cooling_tank",
+    "atomicforge:fluid_output_port"
   ]
 }

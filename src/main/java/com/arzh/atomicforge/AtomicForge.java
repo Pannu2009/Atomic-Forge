@@ -4,23 +4,32 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.material.FlowingFluid;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.material.PushReaction;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
+import net.neoforged.neoforge.fluids.BaseFlowingFluid;
+import net.neoforged.neoforge.fluids.FluidType;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
 @Mod(AtomicForge.ID)
 public class AtomicForge {
@@ -33,6 +42,45 @@ public class AtomicForge {
     public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, ID);
     public static final DeferredRegister<CreativeModeTab> TABS =
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, ID);
+    public static final DeferredRegister<FluidType> FLUID_TYPES =
+            DeferredRegister.create(NeoForgeRegistries.Keys.FLUID_TYPES, ID);
+    public static final DeferredRegister<Fluid> FLUIDS = DeferredRegister.create(Registries.FLUID, ID);
+
+    // Temperatures in Kelvin: cold 4C=277, ice -15C=258, scalding 85C=358. Vanilla water is 20C.
+    public static final DeferredHolder<FluidType, FluidType> COLD_WATER_TYPE = FLUID_TYPES.register(
+            "cold_water", () -> new FluidType(FluidType.Properties.create()
+                    .descriptionId("fluid.atomicforge.cold_water").density(1000).viscosity(1000).temperature(277)));
+    public static final DeferredHolder<FluidType, FluidType> ICE_WATER_TYPE = FLUID_TYPES.register(
+            "ice_water", () -> new FluidType(FluidType.Properties.create()
+                    .descriptionId("fluid.atomicforge.ice_water").density(1000).viscosity(1200).temperature(258)));
+    public static final DeferredHolder<FluidType, FluidType> SCALDING_WATER_TYPE = FLUID_TYPES.register(
+            "scalding_water", () -> new FluidType(FluidType.Properties.create()
+                    .descriptionId("fluid.atomicforge.scalding_water").density(950).viscosity(700).temperature(358)));
+
+    public static final DeferredHolder<Fluid, BaseFlowingFluid.Source> COLD_WATER = FLUIDS.register(
+            "cold_water", () -> new BaseFlowingFluid.Source(new BaseFlowingFluid.Properties(
+                    COLD_WATER_TYPE, COLD_WATER, COLD_WATER_FLOWING)
+                    .bucket(COLD_WATER_BUCKET).block(COLD_WATER_BLOCK)));
+    public static final DeferredHolder<Fluid, BaseFlowingFluid.Flowing> COLD_WATER_FLOWING = FLUIDS.register(
+            "flowing_cold_water", () -> new BaseFlowingFluid.Flowing(new BaseFlowingFluid.Properties(
+                    COLD_WATER_TYPE, COLD_WATER, COLD_WATER_FLOWING)
+                    .bucket(COLD_WATER_BUCKET).block(COLD_WATER_BLOCK)));
+    public static final DeferredHolder<Fluid, BaseFlowingFluid.Source> ICE_WATER = FLUIDS.register(
+            "ice_water", () -> new BaseFlowingFluid.Source(new BaseFlowingFluid.Properties(
+                    ICE_WATER_TYPE, ICE_WATER, ICE_WATER_FLOWING)
+                    .bucket(ICE_WATER_BUCKET).block(ICE_WATER_BLOCK)));
+    public static final DeferredHolder<Fluid, BaseFlowingFluid.Flowing> ICE_WATER_FLOWING = FLUIDS.register(
+            "flowing_ice_water", () -> new BaseFlowingFluid.Flowing(new BaseFlowingFluid.Properties(
+                    ICE_WATER_TYPE, ICE_WATER, ICE_WATER_FLOWING)
+                    .bucket(ICE_WATER_BUCKET).block(ICE_WATER_BLOCK)));
+    public static final DeferredHolder<Fluid, BaseFlowingFluid.Source> SCALDING_WATER = FLUIDS.register(
+            "scalding_water", () -> new BaseFlowingFluid.Source(new BaseFlowingFluid.Properties(
+                    SCALDING_WATER_TYPE, SCALDING_WATER, SCALDING_WATER_FLOWING)
+                    .bucket(SCALDING_WATER_BUCKET).block(SCALDING_WATER_BLOCK)));
+    public static final DeferredHolder<Fluid, BaseFlowingFluid.Flowing> SCALDING_WATER_FLOWING = FLUIDS.register(
+            "flowing_scalding_water", () -> new BaseFlowingFluid.Flowing(new BaseFlowingFluid.Properties(
+                    SCALDING_WATER_TYPE, SCALDING_WATER, SCALDING_WATER_FLOWING)
+                    .bucket(SCALDING_WATER_BUCKET).block(SCALDING_WATER_BLOCK)));
 
     private static BlockBehaviour.Properties machineProps() {
         return BlockBehaviour.Properties.of()
@@ -42,6 +90,24 @@ public class AtomicForge {
                 .requiresCorrectToolForDrops()
                 .noOcclusion();
     }
+
+    private static BlockBehaviour.Properties fluidProps() {
+        return BlockBehaviour.Properties.of()
+                .mapColor(MapColor.WATER)
+                .replaceable()
+                .noCollision()
+                .strength(100.0f)
+                .pushReaction(PushReaction.DESTROY)
+                .noLootTable()
+                .liquid();
+    }
+
+    public static final DeferredBlock<LiquidBlock> COLD_WATER_BLOCK =
+            BLOCKS.register("cold_water", () -> new LiquidBlock((FlowingFluid) COLD_WATER.get(), fluidProps()));
+    public static final DeferredBlock<LiquidBlock> ICE_WATER_BLOCK =
+            BLOCKS.register("ice_water", () -> new LiquidBlock((FlowingFluid) ICE_WATER.get(), fluidProps()));
+    public static final DeferredBlock<LiquidBlock> SCALDING_WATER_BLOCK =
+            BLOCKS.register("scalding_water", () -> new LiquidBlock((FlowingFluid) SCALDING_WATER.get(), fluidProps()));
 
     public static final DeferredBlock<MachineBlock> STEAM_BOILER =
             BLOCKS.register("steam_boiler", () -> new MachineBlock(machineProps(), MachineKind.BOILER));
@@ -59,6 +125,12 @@ public class AtomicForge {
             BLOCKS.register("input_port", () -> new MachineBlock(machineProps(), MachineKind.INPUT_PORT));
     public static final DeferredBlock<MachineBlock> OUTPUT_PORT =
             BLOCKS.register("output_port", () -> new MachineBlock(machineProps(), MachineKind.OUTPUT_PORT));
+    public static final DeferredBlock<MachineBlock> CRUSHER =
+            BLOCKS.register("crusher", () -> new MachineBlock(machineProps(), MachineKind.CRUSHER));
+    public static final DeferredBlock<MachineBlock> COOLING_TANK =
+            BLOCKS.register("cooling_tank", () -> new MachineBlock(machineProps(), MachineKind.COOLING_TANK));
+    public static final DeferredBlock<MachineBlock> FLUID_OUTPUT_PORT =
+            BLOCKS.register("fluid_output_port", () -> new MachineBlock(machineProps(), MachineKind.FLUID_OUTPUT_PORT));
 
     public static final DeferredItem<BlockItem> STEAM_BOILER_ITEM = ITEMS.registerSimpleBlockItem(STEAM_BOILER);
     public static final DeferredItem<BlockItem> STEAM_PIPE_ITEM = ITEMS.registerSimpleBlockItem(STEAM_PIPE);
@@ -68,19 +140,34 @@ public class AtomicForge {
     public static final DeferredItem<BlockItem> WASTE_BIN_ITEM = ITEMS.registerSimpleBlockItem(WASTE_BIN);
     public static final DeferredItem<BlockItem> INPUT_PORT_ITEM = ITEMS.registerSimpleBlockItem(INPUT_PORT);
     public static final DeferredItem<BlockItem> OUTPUT_PORT_ITEM = ITEMS.registerSimpleBlockItem(OUTPUT_PORT);
+    public static final DeferredItem<BlockItem> CRUSHER_ITEM = ITEMS.registerSimpleBlockItem(CRUSHER);
+    public static final DeferredItem<BlockItem> COOLING_TANK_ITEM = ITEMS.registerSimpleBlockItem(COOLING_TANK);
+    public static final DeferredItem<BlockItem> FLUID_OUTPUT_PORT_ITEM = ITEMS.registerSimpleBlockItem(FLUID_OUTPUT_PORT);
 
     public static final DeferredItem<WrenchItem> WRENCH =
             ITEMS.register("wrench", () -> new WrenchItem(new Item.Properties().stacksTo(1)));
     public static final DeferredItem<Item> RADIOACTIVE_WASTE =
             ITEMS.registerSimpleItem("radioactive_waste");
-    public static final DeferredItem<Item> COLD_WATER_BUCKET =
-            ITEMS.register("cold_water_bucket", () -> new Item(new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<Item> CRUSHED_ICE =
+            ITEMS.registerSimpleItem("crushed_ice");
+    public static final DeferredItem<Item> TANK_UPGRADE =
+            ITEMS.registerSimpleItem("tank_upgrade");
+    public static final DeferredItem<BucketItem> COLD_WATER_BUCKET =
+            ITEMS.register("cold_water_bucket", () -> new BucketItem(COLD_WATER.get(),
+                    new Item.Properties().stacksTo(1).craftRemainder(Items.BUCKET)));
+    public static final DeferredItem<BucketItem> ICE_WATER_BUCKET =
+            ITEMS.register("ice_water_bucket", () -> new BucketItem(ICE_WATER.get(),
+                    new Item.Properties().stacksTo(1).craftRemainder(Items.BUCKET)));
+    public static final DeferredItem<BucketItem> SCALDING_WATER_BUCKET =
+            ITEMS.register("scalding_water_bucket", () -> new BucketItem(SCALDING_WATER.get(),
+                    new Item.Properties().stacksTo(1).craftRemainder(Items.BUCKET)));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MachineBlockEntity>> MACHINE_BE =
             BLOCK_ENTITIES.register("machine", () -> BlockEntityType.Builder.of(
                     MachineBlockEntity::new,
                     STEAM_BOILER.get(), STEAM_PIPE.get(), ACCELERATOR_CONTROLLER.get(),
-                    CHILLER.get(), WASTE_BIN.get(), INPUT_PORT.get(), OUTPUT_PORT.get()).build(null));
+                    CHILLER.get(), WASTE_BIN.get(), INPUT_PORT.get(), OUTPUT_PORT.get(),
+                    CRUSHER.get(), COOLING_TANK.get(), FLUID_OUTPUT_PORT.get()).build(null));
 
     public static final DeferredHolder<MenuType<?>, MenuType<MachineMenu>> MACHINE_MENU =
             MENUS.register("machine", () -> IMenuTypeExtension.create(
@@ -95,6 +182,8 @@ public class AtomicForge {
                     .build());
 
     public AtomicForge(IEventBus modBus) {
+        FLUID_TYPES.register(modBus);
+        FLUIDS.register(modBus);
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
         BLOCK_ENTITIES.register(modBus);
@@ -108,6 +197,12 @@ public class AtomicForge {
                 (level, pos, state, be, side) ->
                         be instanceof MachineBlockEntity machine ? machine.itemHandler() : null,
                 STEAM_BOILER.get(), ACCELERATOR_CONTROLLER.get(), CHILLER.get(),
-                WASTE_BIN.get(), INPUT_PORT.get(), OUTPUT_PORT.get());
+                WASTE_BIN.get(), INPUT_PORT.get(), OUTPUT_PORT.get(),
+                CRUSHER.get(), COOLING_TANK.get(), FLUID_OUTPUT_PORT.get());
+        event.registerBlock(Capabilities.FluidHandler.BLOCK,
+                (level, pos, state, be, side) ->
+                        be instanceof MachineBlockEntity machine ? machine.fluidHandler() : null,
+                STEAM_BOILER.get(), ACCELERATOR_CONTROLLER.get(), CHILLER.get(),
+                COOLING_TANK.get(), FLUID_OUTPUT_PORT.get());
     }
 }

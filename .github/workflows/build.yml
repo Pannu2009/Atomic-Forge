@@ -31,5 +31,5 @@ jobs:
           JAR=$(ls build/libs/atomic-forge-*.jar | grep -v sources | head -1)
           echo "jar=$JAR"
           TAG="build-${{ github.run_number }}"
-          gh release create "$TAG" "$JAR" --repo "${{ github.repository }}" --title "Atomic Forge $TAG" --notes "v0.0.1. Requires Patchouli 1.21.1-92 NeoForge. Not boot-tested." || gh release upload "$TAG" "$JAR" --repo "${{ github.repository }}" --clobber
+          gh release create "$TAG" "$JAR" --repo "${{ github.repository }}" --title "Atomic Forge $TAG" --notes "v0.0.2. Requires Patchouli 1.21.1-92 NeoForge. Not boot-tested." || gh release upload "$TAG" "$JAR" --repo "${{ github.repository }}" --clobber
           for old in $(gh release list --repo "${{ github.repository }}" --limit 100 --json tagName -q '.[].tagName' | grep -v "^$TAG$"); do gh release delete "$old" --repo "${{ github.repository }}" --yes --cleanup-tag; done

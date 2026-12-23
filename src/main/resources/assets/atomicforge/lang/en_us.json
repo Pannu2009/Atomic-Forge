@@ -10,5 +10,15 @@
   "block.atomicforge.output_port": "Output Port",
   "item.atomicforge.wrench": "Atomic Wrench",
   "item.atomicforge.radioactive_waste": "Radioactive Waste",
-  "item.atomicforge.cold_water_bucket": "Cold Water Bucket"
+  "item.atomicforge.cold_water_bucket": "Cold Water Bucket",
+  "block.atomicforge.crusher": "Ice Crusher",
+  "block.atomicforge.cooling_tank": "Cooling Tank",
+  "block.atomicforge.fluid_output_port": "Fluid Output Port",
+  "item.atomicforge.crushed_ice": "Crushed Ice",
+  "item.atomicforge.tank_upgrade": "Tank Upgrade",
+  "item.atomicforge.ice_water_bucket": "Ice Water Bucket",
+  "item.atomicforge.scalding_water_bucket": "Scalding Water Bucket",
+  "fluid.atomicforge.cold_water": "Cold Water (4C)",
+  "fluid.atomicforge.ice_water": "Ice Water (-15C)",
+  "fluid.atomicforge.scalding_water": "Scalding Water (85C)"
 }

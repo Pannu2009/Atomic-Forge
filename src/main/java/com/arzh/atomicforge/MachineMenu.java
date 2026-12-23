@@ -20,7 +20,7 @@ public class MachineMenu extends AbstractContainerMenu {
     public MachineMenu(int id, Inventory inv, BlockPos pos) {
         super(AtomicForge.MACHINE_MENU.get(), id);
         this.machine = inv.player.level().getBlockEntity(pos) instanceof MachineBlockEntity m ? m : null;
-        this.data = machine != null ? machine.data : new SimpleContainerData(6);
+        this.data = machine != null ? machine.data : new SimpleContainerData(12);
         this.machineSlots = machine != null ? machine.kind.slots : 0;
         addSlots(inv);
         addDataSlots(data);
@@ -58,6 +58,12 @@ public class MachineMenu extends AbstractContainerMenu {
     public int ringSize() { return data.get(3); }
     public int mode() { return data.get(4); }
     public int water() { return data.get(5); }
+    public int coolant() { return data.get(6); }
+    public int coolantCode() { return data.get(7); }
+    public int scalding() { return data.get(8); }
+    public int storage() { return data.get(9); }
+    public int storageCap() { return Math.max(1, data.get(10)); }
+    public int charge() { return data.get(11); }
 
     @Override
     public ItemStack quickMoveStack(Player player, int index) {

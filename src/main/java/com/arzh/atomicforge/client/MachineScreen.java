@@ -30,6 +30,27 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
         int progW = Math.min(120, menu.progress() * 120 / menu.maxProgress());
         graphics.fill(x + 28, y + 68, x + 148, y + 72, 0xFF0A0F14);
         graphics.fill(x + 28, y + 68, x + 28 + progW, y + 72, 0xFF2EE6C8);
+
+        MachineKind kind = menu.machine != null ? menu.machine.kind : null;
+        int fluidAmount = 0;
+        int fluidCap = 10000;
+        int fluidColor = 0xFF7FD4FF;
+        if (kind == MachineKind.CONTROLLER || kind == MachineKind.CHILLER) {
+            fluidAmount = menu.coolant();
+            fluidColor = menu.coolantCode() == 2 ? 0xFFBFEFFF : 0xFF7FD4FF;
+        } else if (kind == MachineKind.COOLING_TANK) {
+            fluidAmount = menu.storage();
+            fluidCap = menu.storageCap();
+        } else if (kind == MachineKind.FLUID_OUTPUT_PORT) {
+            fluidAmount = menu.scalding();
+            fluidColor = 0xFFFF9A3C;
+        } else if (kind == MachineKind.BOILER) {
+            fluidAmount = menu.water();
+            fluidColor = 0xFF3C7BD4;
+        }
+        int fluidW = Math.min(120, fluidAmount * 120 / Math.max(1, fluidCap));
+        graphics.fill(x + 28, y + 74, x + 148, y + 78, 0xFF0A0F14);
+        graphics.fill(x + 28, y + 74, x + 28 + fluidW, y + 78, fluidColor);
     }
 
     @Override
@@ -37,11 +58,16 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
         graphics.drawString(font, title, 8, 5, 0xFFE8FFF9, false);
         MachineKind kind = menu.machine != null ? menu.machine.kind : null;
         String line = switch (kind == null ? MachineKind.BOILER : kind) {
-            case BOILER -> "Steam " + menu.steam() + "  Water " + menu.water();
+            case BOILER -> "Steam " + menu.steam() + "  Water 20C " + menu.water() + "mb";
             case CONTROLLER -> menu.ringSize() >= 7
-                    ? "Ring " + menu.ringSize() + "x" + menu.ringSize() + "  Steam " + menu.steam()
+                    ? "Ring " + menu.ringSize() + "x" + menu.ringSize() + " coolant " + menu.coolant()
+                            + "mb scalding " + menu.scalding() + "mb"
                     : "No ring: build 7x7 coils around me";
-            case CHILLER -> "Ice + water bucket -> cold water";
+            case CHILLER -> "Water " + menu.water() + "mb coolant " + menu.coolant()
+                    + "mb charge " + menu.charge();
+            case CRUSHER -> "Ice -> 24 crushed ice (2s)";
+            case COOLING_TANK -> "Tank " + menu.storage() + "/" + menu.storageCap() + "mb";
+            case FLUID_OUTPUT_PORT -> "Scalding 85C " + menu.scalding() + "mb";
             case WASTE_BIN -> "Radioactive waste storage";
             case INPUT_PORT -> "Pushes items into machines";
             case OUTPUT_PORT -> "Pulls finished items out";
@@ -49,7 +75,9 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
         };
         graphics.drawString(font, line, 8, 22, 0xFFBFEFE4, false);
         if (kind == MachineKind.CONTROLLER) {
-            graphics.drawString(font, "8 coal + cold water + steam -> diamond", 8, 74, 0xFF8FA3B0, false);
+            graphics.drawString(font, menu.ringSize() >= 11
+                    ? "11x11+ needs ice water -15C" : "7-9 ring: cold water 4C is enough",
+                    8, 80, 0xFF8FA3B0, false);
         }
     }
 

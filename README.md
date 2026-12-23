@@ -29,3 +29,9 @@ Version rule: every build +0.0.1, ten builds = 0.1.0, a hundred = 1.0.0.
 Build: `./gradlew build` (Java 21). Jar in `build/libs/`.
 Requires Patchouli (guide book). Craft the guide: book + copper ingot.
 Not boot-tested yet.
+
+## v0.0.2 water system
+- Water 20C (1000mb/bucket), Cold Water 4C for 7x7-9x9 rings, Ice Water -15C for 11x11-16x16, Scalding Water 85C output.
+- Chiller catalyst: snowball 1000mb/4s + small steam; ice block cools 5 buckets at 2s each; packed ice 10; blue ice 5 buckets ice water; crushed ice 250mb/1.2s.
+- Ice Crusher: ice=24 crushed, packed=48, blue=96 (2s). Crushed route gives 6000mb per ice vs 5000mb direct.
+- Cooling Tank 10,000mb, +10,000mb per Tank Upgrade (max 50,000mb). Fluid Output Port drains scalding water to buckets.
