@@ -5,6 +5,7 @@ import com.arzh.atomicforge.MachineMenu;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 
 public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
@@ -18,9 +19,31 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
         int x = leftPos;
         int y = topPos;
-        graphics.fill(x, y, x + imageWidth, y + imageHeight, 0xFF1B2430);
-        graphics.fill(x, y, x + imageWidth, y + 18, 0xFF0E3A3F);
-        graphics.fill(x, y + 18, x + imageWidth, y + 19, 0xFF2EE6C8);
+        // Latest Chahat GUI background per machine kind (adapted to 176x166).
+        MachineKind bgKind = menu.machine != null ? menu.machine.kind : MachineKind.BOILER;
+        String bgName = switch (bgKind) {
+            case BOILER -> "steam_boiler";
+            case CONTROLLER -> "accelerator_controller";
+            case CHILLER -> "chiller";
+            case CRUSHER -> "crusher";
+            case COOLING_TANK -> "cooling_tank";
+            case WASTE_BIN -> "waste_bin";
+            case INPUT_PORT -> "input_port";
+            case OUTPUT_PORT -> "output_port";
+            case FLUID_OUTPUT_PORT -> "fluid_output_port";
+            case PIPE -> "steam_boiler";
+        };
+        graphics.blit(ResourceLocation.fromNamespaceAndPath("atomicforge", "textures/gui/" + bgName + ".png"),
+                x, y, 0, 0, imageWidth, imageHeight, imageWidth, imageHeight);
+        // Machine slot frames (menu slots sit at y=35, centred).
+        if (menu.machine != null) {
+            int slots = menu.machine.kind.slots;
+            int startX = 88 - slots * 9;
+            for (int i = 0; i < slots; i++) {
+                graphics.fill(x + startX + i * 18 - 1, y + 34, x + startX + i * 18 + 17, y + 52, 0xFF10161E);
+                graphics.renderOutline(x + startX + i * 18 - 1, y + 34, 18, 18, 0xFF6E8296);
+            }
+        }
 
         int steamCap = menu.machine != null ? Math.max(1, menu.machine.kind.steamCap) : 1;
         int steamW = Math.min(120, menu.steam() * 120 / steamCap);
@@ -55,7 +78,7 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
 
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
-        graphics.drawString(font, title, 8, 5, 0xFFE8FFF9, false);
+        
         MachineKind kind = menu.machine != null ? menu.machine.kind : null;
         String line = switch (kind == null ? MachineKind.BOILER : kind) {
             case BOILER -> "Steam " + menu.steam() + "  Water 20C " + menu.water() + "mb";
@@ -73,7 +96,7 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
             case OUTPUT_PORT -> "Pulls finished items out";
             case PIPE -> "Steam pipe";
         };
-        graphics.drawString(font, line, 8, 22, 0xFFBFEFE4, false);
+        graphics.drawString(font, line, 8, 22, 0xFFBFEFE4, true);
         if (kind == MachineKind.CONTROLLER) {
             graphics.drawString(font, menu.ringSize() >= 11
                     ? "11x11+ needs ice water -15C" : "7-9 ring: cold water 4C is enough",
