@@ -22,7 +22,7 @@ main = (ROOT / "src/main/java/com/arzh/atomicforge/AtomicForge.java").read_text(
 jade = (ROOT / "src/main/java/com/arzh/atomicforge/compat/JadePlugin.java").read_text()
 toml = (ROOT / "src/main/resources/META-INF/neoforge.mods.toml").read_text()
 
-check("version 0.0.7", 'version = "0.0.7"' in toml)
+check("version 0.0.8", 'version = "0.0.8"' in toml)
 check("tanks mark dirty", "onContentsChanged() { setChanged(); }" in be)
 check("menu data 16 + client cache", "syncCache" in be and "getCount() { return 16; }" in be)
 check("BE client sync packet", "getUpdatePacket" in be and "sendBlockUpdated" in be)

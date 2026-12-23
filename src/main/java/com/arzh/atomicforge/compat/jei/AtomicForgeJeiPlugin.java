@@ -35,5 +35,11 @@ public class AtomicForgeJeiPlugin implements IModPlugin {
                 new ItemStack(AtomicForge.CONTROLLER_ITEM.get()), TransmutationCategory.TYPE);
         registration.addRecipeCatalyst(
                 new ItemStack(AtomicForge.CORE_ITEM.get()), TransmutationCategory.TYPE);
+        registration.addRecipeCatalyst(
+                new ItemStack(AtomicForge.COIL_ITEM.get()), TransmutationCategory.TYPE);
+        registration.addRecipeCatalyst(
+                new ItemStack(AtomicForge.INPUT_PORT_ITEM.get()), TransmutationCategory.TYPE);
+        registration.addRecipeCatalyst(
+                new ItemStack(AtomicForge.OUTPUT_PORT_ITEM.get()), TransmutationCategory.TYPE);
     }
 }

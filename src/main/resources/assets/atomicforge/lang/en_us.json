@@ -27,5 +27,13 @@
   "block.atomicforge.water_pump": "Water Pump",
   "block.atomicforge.heat_generator": "Heat Generator",
   "block.atomicforge.fe_cable": "FE Cable",
-  "fluid.atomicforge.steam": "Steam"
+  "fluid.atomicforge.steam": "Steam",
+  "jei.atomicforge.input": "Input",
+  "jei.atomicforge.output": "Output",
+  "jei.atomicforge.steam": "Steam: %s",
+  "jei.atomicforge.coolant": "Coolant: %smb",
+  "jei.atomicforge.time": "Time: %ss",
+  "jei.atomicforge.ring": "Ring: %sx%s+",
+  "jei.atomicforge.cold_water": "Cold water 4C",
+  "jei.atomicforge.ice_water": "Ice water -15C"
 }

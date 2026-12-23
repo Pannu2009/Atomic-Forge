@@ -27,7 +27,7 @@ public class TransmutationCategory implements IRecipeCategory<TransmutationRecip
     private final IDrawable icon;
 
     public TransmutationCategory(IGuiHelper guiHelper) {
-        this.background = guiHelper.createBlankDrawable(150, 86);
+        this.background = guiHelper.createBlankDrawable(170, 96);
         this.icon = guiHelper.createDrawableItemStack(
                 new ItemStack(AtomicForge.CONTROLLER_ITEM.get()));
     }
@@ -36,6 +36,12 @@ public class TransmutationCategory implements IRecipeCategory<TransmutationRecip
     public RecipeType<TransmutationRecipes.Recipe> getRecipeType() {
         return TYPE;
     }
+
+    @Override
+    public int getWidth() { return 170; }
+
+    @Override
+    public int getHeight() { return 96; }
 
     @Override
     public Component getTitle() {
@@ -76,18 +82,20 @@ public class TransmutationCategory implements IRecipeCategory<TransmutationRecip
         graphics.fill(42, 20, 98, 24, 0xFF46586B);
         graphics.fill(98, 17, 106, 27, 0xFF3FD2C0);
         int color = 0xFF404040;
-        graphics.drawString(font, "Steam: " + recipe.steam(), 42, 34, color, false);
-        graphics.drawString(font, "Coolant: " + recipe.coolant() + "mb", 42, 45, color, false);
-        graphics.drawString(font, "Time: " + recipe.seconds() + "s", 12, 62, color, false);
-        graphics.drawString(font, "Ring: " + recipe.minRing() + "x" + recipe.minRing() + "+",
-                72, 62, color, false);
-        graphics.drawString(font, recipe.minRing() >= 11 ? "Ice water -15C" : "Cold water 4C",
+        graphics.drawString(font, Component.translatable("jei.atomicforge.input"), 12, 2, color, false);
+        graphics.drawString(font, Component.translatable("jei.atomicforge.output"), 112, 2, color, false);
+        graphics.drawString(font, Component.translatable("jei.atomicforge.steam", recipe.steam()), 42, 34, color, false);
+        graphics.drawString(font, Component.translatable("jei.atomicforge.coolant", recipe.coolant()), 42, 45, color, false);
+        graphics.drawString(font, Component.translatable("jei.atomicforge.time", recipe.seconds()), 12, 62, color, false);
+        graphics.drawString(font, Component.translatable("jei.atomicforge.ring", recipe.minRing(), recipe.minRing()), 84, 62, color, false);
+        graphics.drawString(font, Component.translatable(recipe.minRing() >= 11 ? "jei.atomicforge.ice_water" : "jei.atomicforge.cold_water"),
                 42, 73, color, false);
     }
 
     @Override
     public ResourceLocation getRegistryName(TransmutationRecipes.Recipe recipe) {
         return ResourceLocation.fromNamespaceAndPath(AtomicForge.ID,
-                "transmutation/" + recipe.output().toString().replace(':', '_'));
+                "transmutation/" + recipe.input().toString().replace(':', '_')
+                        + "_to_" + recipe.output().toString().replace(':', '_'));
     }
 }
