@@ -201,7 +201,7 @@ public class MachineBlockEntity extends BlockEntity {
             if (!sideAllowed(dir)) continue;
             BlockPos pos = worldPosition.relative(dir);
             IEnergyStorage other = level.getCapability(
-                    Capabilities.Energy.BLOCK, pos, dir.getOpposite());
+                    Capabilities.EnergyStorage.BLOCK, pos, dir.getOpposite());
             if (other == null || !other.canReceive()) continue;
             // Cables balance instead of draining each other dry.
             if (level.getBlockEntity(pos) instanceof MachineBlockEntity m

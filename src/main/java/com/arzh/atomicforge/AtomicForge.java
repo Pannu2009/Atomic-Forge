@@ -227,7 +227,7 @@ public class AtomicForge {
                 WASTE_BIN.get(), INPUT_PORT.get(), OUTPUT_PORT.get(),
                 CRUSHER.get(), COOLING_TANK.get(), FLUID_OUTPUT_PORT.get(), WATER_PUMP.get(),
                 HEAT_GENERATOR.get(), FE_CABLE.get());
-        event.registerBlock(Capabilities.Energy.BLOCK,
+        event.registerBlock(Capabilities.EnergyStorage.BLOCK,
                 (level, pos, state, be, side) ->
                         be instanceof MachineBlockEntity machine ? machine.energyHandler() : null,
                 STEAM_BOILER.get(), STEAM_PIPE.get(), ACCELERATOR_CONTROLLER.get(), CHILLER.get(),
