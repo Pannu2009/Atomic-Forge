@@ -1,0 +1,26 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.148'
+}
+version = '0.1.0'
+group = 'com.arzh.atomicforge'
+base { archivesName = 'atomicforge' }
+java { toolchain.languageVersion = JavaLanguageVersion.of(21); withSourcesJar() }
+neoForge {
+    version = '21.1.268'
+    runs {
+        client { client() }
+        server { server() }
+    }
+    mods { atomicforge { sourceSet sourceSets.main } }
+}
+repositories { mavenCentral() }
+dependencies {
+    // Atomic Core 1.0.0. Verified coordinates: com.arzh.atomiccore:atomiccore:1.0.0
+    // (group from Atomic Core build.gradle, artifact atomiccore, version 1.0.0).
+    // Not published to a public Maven yet, so CI builds Atomic Core first and
+    // drops its jar in libs/. compileOnly+runtimeOnly: never bundled into this jar.
+    compileOnly files('libs/atomiccore-1.0.0.jar')
+    runtimeOnly files('libs/atomiccore-1.0.0.jar')
+}
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }

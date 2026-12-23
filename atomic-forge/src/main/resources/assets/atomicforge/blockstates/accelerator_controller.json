@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "atomicforge:block/accelerator_controller"
+    }
+  }
+}

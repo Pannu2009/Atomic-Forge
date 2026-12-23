@@ -1,6 +1,9 @@
 name: Build Atomic Core
 on:
   push:
+    paths-ignore:
+      - 'atomic-forge/**'
+      - '.github/workflows/atomic-forge.yml'
   workflow_dispatch:
 permissions:
   contents: write
@@ -32,4 +35,4 @@ jobs:
           echo "jar=$JAR"
           TAG="atomiccore-${{ github.run_number }}"
           gh release create "$TAG" "$JAR" build/libs/*-sources.jar --repo "${{ github.repository }}" --title "Atomic Forge $TAG" --notes "Atomic Core 1.0.0 library. NeoForge 1.21.1. Not boot-tested." || gh release upload "$TAG" "$JAR" --repo "${{ github.repository }}" --clobber
-          for old in $(gh release list --repo "${{ github.repository }}" --limit 100 --json tagName -q '.[].tagName' | grep -v "^$TAG$"); do gh release delete "$old" --repo "${{ github.repository }}" --yes --cleanup-tag; done
+          for old in $(gh release list --repo "${{ github.repository }}" --limit 100 --json tagName -q '.[].tagName' | grep '^atomiccore-' | grep -v "^$TAG$"); do gh release delete "$old" --repo "${{ github.repository }}" --yes --cleanup-tag; done
