@@ -37,10 +37,11 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
 
     private Gauge leftGauge() {
         return switch (kind()) {
-            case BOILER, CHILLER -> new Gauge("Water", menu.water(), 10000, 0xFF3C7BD4);
+            case BOILER, CHILLER, WATER_PUMP -> new Gauge("Water", menu.water(), 10000, 0xFF3C7BD4);
             case CONTROLLER -> new Gauge(menu.coolantCode() == 2 ? "Ice" : "Cold",
                     menu.coolant(), 10000, menu.coolantCode() == 2 ? 0xFFBFEFFF : 0xFF7FD4FF);
             case COOLING_TANK -> new Gauge("Tank", menu.storage(), menu.storageCap(), 0xFF7FD4FF);
+            case HEAT_GENERATOR -> new Gauge("FE", menu.energy(), menu.energyCap(), 0xFFFFC94D);
             default -> null;
         };
     }
@@ -52,6 +53,7 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
             case CHILLER -> new Gauge(menu.coolantCode() == 2 ? "Ice" : "Cold",
                     menu.coolant(), 10000, menu.coolantCode() == 2 ? 0xFFBFEFFF : 0xFF7FD4FF);
             case CONTROLLER, FLUID_OUTPUT_PORT -> new Gauge("Hot", menu.scalding(), 10000, 0xFFFF9A3C);
+            case WATER_PUMP -> new Gauge("FE", menu.energy(), menu.energyCap(), 0xFFFFC94D);
             default -> null;
         };
     }
@@ -63,8 +65,9 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
             case CHILLER -> new String[]{"Catalyst", "Water", "Empty", "Out"};
             case CRUSHER -> new String[]{"Ice", "Crushed", "Crushed"};
             case COOLING_TANK -> new String[]{"Bucket", "Out", "Upgrade"};
-            case FLUID_OUTPUT_PORT -> new String[]{"Empty", "Filled"};
+            case FLUID_OUTPUT_PORT, WATER_PUMP -> new String[]{"Empty", "Filled"};
             case INPUT_PORT -> new String[]{"Input"};
+            case HEAT_GENERATOR -> new String[]{"Lava"};
             case OUTPUT_PORT -> new String[]{"Output"};
             default -> new String[0];
         };
@@ -92,6 +95,9 @@ public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
             case CRUSHER -> lines.add("1 ice = 24 crushed ice");
             case COOLING_TANK -> lines.add(menu.storage() + " / " + menu.storageCap() + " mb");
             case FLUID_OUTPUT_PORT -> lines.add("Scalding water 85C");
+            case WATER_PUMP -> lines.add("Beside water + FE = endless supply");
+            case HEAT_GENERATOR -> lines.add("FE " + menu.energy() + " / " + menu.energyCap());
+            case FE_CABLE -> lines.add("FE cable");
             case WASTE_BIN -> lines.add("Radioactive waste only");
             case INPUT_PORT -> lines.add("Pushes items into machines");
             case OUTPUT_PORT -> lines.add("Pulls finished items out");

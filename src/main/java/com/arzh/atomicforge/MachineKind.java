@@ -10,7 +10,10 @@ public enum MachineKind {
     OUTPUT_PORT(1, 0, "block.atomicforge.output_port"),
     CRUSHER(3, 0, "block.atomicforge.crusher"),
     COOLING_TANK(3, 0, "block.atomicforge.cooling_tank"),
-    FLUID_OUTPUT_PORT(2, 0, "block.atomicforge.fluid_output_port");
+    FLUID_OUTPUT_PORT(2, 0, "block.atomicforge.fluid_output_port"),
+    WATER_PUMP(2, 0, "block.atomicforge.water_pump"),
+    HEAT_GENERATOR(1, 0, "block.atomicforge.heat_generator"),
+    FE_CABLE(0, 0, "block.atomicforge.fe_cable");
 
     public final int slots;
     public final int steamCap;

@@ -1,0 +1,23 @@
+{
+  "name": "Water Pump",
+  "category": "atomicforge:machines",
+  "icon": "atomicforge:water_pump",
+  "sortnum": 7,
+  "pages": [
+    {
+      "type": "patchouli:spotlight",
+      "item": "atomicforge:water_pump",
+      "text": "Place it beside water. Source blocks are not used up, so a river or infinite source feeds it forever."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "atomicforge:water_pump",
+      "title": "Water Pump"
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Feeding Machines",
+      "text": "The pump fills its 10,000mb tank and pushes water into neighbouring Boilers, Chillers and Cooling Tanks. Fluid pipes (Pipez) can drain it too. Empty bucket in, water bucket out.$(br2)Uses 5 FE/t while pumping - feed it from a Heat Generator or FE cable."
+    }
+  ]
+}

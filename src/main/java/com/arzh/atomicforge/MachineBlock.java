@@ -84,7 +84,7 @@ public class MachineBlock extends HorizontalDirectionalBlock implements EntityBl
     @Override
     protected InteractionResult useWithoutItem(
             BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (kind == MachineKind.PIPE) return InteractionResult.PASS;
+        if (kind == MachineKind.PIPE || kind == MachineKind.FE_CABLE) return InteractionResult.PASS;
         if (!level.isClientSide && player instanceof ServerPlayer serverPlayer
                 && level.getBlockEntity(pos) instanceof MachineBlockEntity machine) {
             MenuProvider provider = new SimpleMenuProvider(
@@ -113,7 +113,7 @@ public class MachineBlock extends HorizontalDirectionalBlock implements EntityBl
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return switch (kind) {
-            case PIPE -> Block.box(4, 4, 4, 12, 12, 12);
+            case PIPE, FE_CABLE -> Block.box(4, 4, 4, 12, 12, 12);
             case CONTROLLER -> Block.box(2, 0, 2, 14, 16, 14);
             case WASTE_BIN -> Block.box(2, 0, 2, 14, 15, 14);
             default -> Block.box(1, 0, 1, 15, 16, 15);

@@ -140,6 +140,12 @@ public class AtomicForge {
             BLOCKS.register("cooling_tank", () -> new MachineBlock(machineProps(), MachineKind.COOLING_TANK));
     public static final DeferredBlock<MachineBlock> FLUID_OUTPUT_PORT =
             BLOCKS.register("fluid_output_port", () -> new MachineBlock(machineProps(), MachineKind.FLUID_OUTPUT_PORT));
+    public static final DeferredBlock<MachineBlock> WATER_PUMP =
+            BLOCKS.register("water_pump", () -> new MachineBlock(machineProps(), MachineKind.WATER_PUMP));
+    public static final DeferredBlock<MachineBlock> HEAT_GENERATOR =
+            BLOCKS.register("heat_generator", () -> new MachineBlock(machineProps(), MachineKind.HEAT_GENERATOR));
+    public static final DeferredBlock<MachineBlock> FE_CABLE =
+            BLOCKS.register("fe_cable", () -> new MachineBlock(machineProps().strength(2.0f), MachineKind.FE_CABLE));
 
     public static final DeferredItem<BlockItem> STEAM_BOILER_ITEM = ITEMS.registerSimpleBlockItem(STEAM_BOILER);
     public static final DeferredItem<BlockItem> STEAM_PIPE_ITEM = ITEMS.registerSimpleBlockItem(STEAM_PIPE);
@@ -153,6 +159,9 @@ public class AtomicForge {
     public static final DeferredItem<BlockItem> CRUSHER_ITEM = ITEMS.registerSimpleBlockItem(CRUSHER);
     public static final DeferredItem<BlockItem> COOLING_TANK_ITEM = ITEMS.registerSimpleBlockItem(COOLING_TANK);
     public static final DeferredItem<BlockItem> FLUID_OUTPUT_PORT_ITEM = ITEMS.registerSimpleBlockItem(FLUID_OUTPUT_PORT);
+    public static final DeferredItem<BlockItem> WATER_PUMP_ITEM = ITEMS.registerSimpleBlockItem(WATER_PUMP);
+    public static final DeferredItem<BlockItem> HEAT_GENERATOR_ITEM = ITEMS.registerSimpleBlockItem(HEAT_GENERATOR);
+    public static final DeferredItem<BlockItem> FE_CABLE_ITEM = ITEMS.registerSimpleBlockItem(FE_CABLE);
 
     public static final DeferredItem<WrenchItem> WRENCH =
             ITEMS.register("wrench", () -> new WrenchItem(new Item.Properties().stacksTo(1)));
@@ -177,7 +186,8 @@ public class AtomicForge {
                     MachineBlockEntity::new,
                     STEAM_BOILER.get(), STEAM_PIPE.get(), ACCELERATOR_CONTROLLER.get(),
                     CHILLER.get(), WASTE_BIN.get(), INPUT_PORT.get(), OUTPUT_PORT.get(),
-                    CRUSHER.get(), COOLING_TANK.get(), FLUID_OUTPUT_PORT.get()).build(null));
+                    CRUSHER.get(), COOLING_TANK.get(), FLUID_OUTPUT_PORT.get(), WATER_PUMP.get(),
+                    HEAT_GENERATOR.get(), FE_CABLE.get()).build(null));
 
     public static final DeferredHolder<MenuType<?>, MenuType<MachineMenu>> MACHINE_MENU =
             MENUS.register("machine", () -> IMenuTypeExtension.create(
@@ -208,12 +218,21 @@ public class AtomicForge {
                         be instanceof MachineBlockEntity machine ? machine.itemHandler() : null,
                 STEAM_BOILER.get(), STEAM_PIPE.get(), ACCELERATOR_CONTROLLER.get(), CHILLER.get(),
                 WASTE_BIN.get(), INPUT_PORT.get(), OUTPUT_PORT.get(),
-                CRUSHER.get(), COOLING_TANK.get(), FLUID_OUTPUT_PORT.get());
+                CRUSHER.get(), COOLING_TANK.get(), FLUID_OUTPUT_PORT.get(), WATER_PUMP.get(),
+                HEAT_GENERATOR.get(), FE_CABLE.get());
         event.registerBlock(Capabilities.FluidHandler.BLOCK,
                 (level, pos, state, be, side) ->
                         be instanceof MachineBlockEntity machine ? machine.fluidHandler() : null,
                 STEAM_BOILER.get(), STEAM_PIPE.get(), ACCELERATOR_CONTROLLER.get(), CHILLER.get(),
                 WASTE_BIN.get(), INPUT_PORT.get(), OUTPUT_PORT.get(),
-                CRUSHER.get(), COOLING_TANK.get(), FLUID_OUTPUT_PORT.get());
+                CRUSHER.get(), COOLING_TANK.get(), FLUID_OUTPUT_PORT.get(), WATER_PUMP.get(),
+                HEAT_GENERATOR.get(), FE_CABLE.get());
+        event.registerBlock(Capabilities.Energy.BLOCK,
+                (level, pos, state, be, side) ->
+                        be instanceof MachineBlockEntity machine ? machine.energyHandler() : null,
+                STEAM_BOILER.get(), STEAM_PIPE.get(), ACCELERATOR_CONTROLLER.get(), CHILLER.get(),
+                WASTE_BIN.get(), INPUT_PORT.get(), OUTPUT_PORT.get(),
+                CRUSHER.get(), COOLING_TANK.get(), FLUID_OUTPUT_PORT.get(), WATER_PUMP.get(),
+                HEAT_GENERATOR.get(), FE_CABLE.get());
     }
 }

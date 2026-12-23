@@ -20,7 +20,7 @@ public class MachineMenu extends AbstractContainerMenu {
     public MachineMenu(int id, Inventory inv, BlockPos pos) {
         super(AtomicForge.MACHINE_MENU.get(), id);
         this.machine = inv.player.level().getBlockEntity(pos) instanceof MachineBlockEntity m ? m : null;
-        this.data = machine != null ? machine.data : new SimpleContainerData(12);
+        this.data = machine != null ? machine.data : new SimpleContainerData(14);
         // Controller GUI is info-only: no item slots, no player inventory.
         // Items move through ring ports / pipes instead.
         this.machineSlots = machine != null && machine.kind != MachineKind.CONTROLLER
@@ -47,12 +47,13 @@ public class MachineMenu extends AbstractContainerMenu {
             case CHILLER -> new int[][]{{52, 42}, {52, 70}, {126, 42}, {126, 70}};
             case CRUSHER -> new int[][]{{52, 56}, {120, 42}, {120, 70}};
             case COOLING_TANK -> new int[][]{{58, 42}, {58, 70}, {126, 56}};
-            case FLUID_OUTPUT_PORT -> new int[][]{{58, 56}, {120, 56}};
+            case FLUID_OUTPUT_PORT, WATER_PUMP -> new int[][]{{58, 56}, {120, 56}};
             case WASTE_BIN -> new int[][]{
                     {70, 38}, {88, 38}, {106, 38},
                     {70, 56}, {88, 56}, {106, 56},
                     {70, 74}, {88, 74}, {106, 74}};
-            case INPUT_PORT, OUTPUT_PORT -> new int[][]{{89, 56}};
+            case INPUT_PORT, OUTPUT_PORT, HEAT_GENERATOR -> new int[][]{{89, 56}};
+            case FE_CABLE -> new int[0][];
             case PIPE -> new int[0][];
         };
     }
@@ -89,6 +90,8 @@ public class MachineMenu extends AbstractContainerMenu {
     public int storage() { return data.get(9); }
     public int storageCap() { return Math.max(1, data.get(10)); }
     public int charge() { return data.get(11); }
+    public int energy() { return data.get(12); }
+    public int energyCap() { return Math.max(1, data.get(13)); }
 
     @Override
     public ItemStack quickMoveStack(Player player, int index) {

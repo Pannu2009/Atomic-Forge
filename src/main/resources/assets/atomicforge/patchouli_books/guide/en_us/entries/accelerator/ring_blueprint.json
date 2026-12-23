@@ -13,18 +13,18 @@
       "type": "patchouli:multiblock",
       "name": "7x7 Ring",
       "enable_visualize": true,
-      "text": "22 coils + I/O ports shown (optional). Max 2 ports. Core centre, controller outside. Coolant: Cold Water 4C.",
+      "text": "24 perimeter blocks (22 coils + I/O shown) + I/O ports shown (optional). Max 2 ports. Core centre, controller outside. Coolant: Cold Water 4C. Total 26 blocks with core + controller.",
       "multiblock": {
         "pattern": [
           [
             "CCCCCCC",
-            "C     C",
-            "C     C",
-            "I  K  O",
-            "C     C",
-            "C     C",
+            "C_____C",
+            "C_____C",
+            "I__K__O",
+            "C_____C",
+            "C_____C",
             "CCCCCCC",
-            "   0   "
+            "___0___"
           ]
         ],
         "mapping": {
@@ -32,8 +32,7 @@
           "K": "atomicforge:accelerator_core",
           "0": "atomicforge:accelerator_controller",
           "I": "atomicforge:input_port",
-          "O": "atomicforge:output_port",
-          " ": "minecraft:air"
+          "O": "atomicforge:output_port"
         }
       }
     },
@@ -41,19 +40,19 @@
       "type": "patchouli:multiblock",
       "name": "8x8 Ring",
       "enable_visualize": true,
-      "text": "26 coils + I/O ports shown (optional). Max 3 ports. Core centre, controller outside. Coolant: Cold Water 4C.",
+      "text": "28 perimeter blocks (26 coils + I/O shown) + I/O ports shown (optional). Max 3 ports. Core centre, controller outside. Coolant: Cold Water 4C. Total 30 blocks with core + controller.",
       "multiblock": {
         "pattern": [
           [
             "CCCCCCCC",
-            "C      C",
-            "C      C",
-            "C  K   C",
-            "I      O",
-            "C      C",
-            "C      C",
+            "C______C",
+            "C______C",
+            "C__K___C",
+            "I______O",
+            "C______C",
+            "C______C",
             "CCCCCCCC",
-            "   0    "
+            "___0____"
           ]
         ],
         "mapping": {
@@ -61,8 +60,7 @@
           "K": "atomicforge:accelerator_core",
           "0": "atomicforge:accelerator_controller",
           "I": "atomicforge:input_port",
-          "O": "atomicforge:output_port",
-          " ": "minecraft:air"
+          "O": "atomicforge:output_port"
         }
       }
     },
@@ -70,20 +68,20 @@
       "type": "patchouli:multiblock",
       "name": "9x9 Ring",
       "enable_visualize": true,
-      "text": "30 coils + I/O ports shown (optional). Max 4 ports. Core centre, controller outside. Coolant: Cold Water 4C.",
+      "text": "32 perimeter blocks (30 coils + I/O shown) + I/O ports shown (optional). Max 4 ports. Core centre, controller outside. Coolant: Cold Water 4C. Total 34 blocks with core + controller.",
       "multiblock": {
         "pattern": [
           [
             "CCCCCCCCC",
-            "C       C",
-            "C       C",
-            "C       C",
-            "I   K   O",
-            "C       C",
-            "C       C",
-            "C       C",
+            "C_______C",
+            "C_______C",
+            "C_______C",
+            "I___K___O",
+            "C_______C",
+            "C_______C",
+            "C_______C",
             "CCCCCCCCC",
-            "    0    "
+            "____0____"
           ]
         ],
         "mapping": {
@@ -91,8 +89,7 @@
           "K": "atomicforge:accelerator_core",
           "0": "atomicforge:accelerator_controller",
           "I": "atomicforge:input_port",
-          "O": "atomicforge:output_port",
-          " ": "minecraft:air"
+          "O": "atomicforge:output_port"
         }
       }
     },
@@ -100,21 +97,21 @@
       "type": "patchouli:multiblock",
       "name": "10x10 Ring",
       "enable_visualize": true,
-      "text": "34 coils + I/O ports shown (optional). Max 5 ports. Core centre, controller outside. Coolant: Cold Water 4C.",
+      "text": "36 perimeter blocks (34 coils + I/O shown) + I/O ports shown (optional). Max 5 ports. Core centre, controller outside. Coolant: Cold Water 4C. Total 38 blocks with core + controller.",
       "multiblock": {
         "pattern": [
           [
             "CCCCCCCCCC",
-            "C        C",
-            "C        C",
-            "C        C",
-            "C   K    C",
-            "I        O",
-            "C        C",
-            "C        C",
-            "C        C",
+            "C________C",
+            "C________C",
+            "C________C",
+            "C___K____C",
+            "I________O",
+            "C________C",
+            "C________C",
+            "C________C",
             "CCCCCCCCCC",
-            "    0     "
+            "____0_____"
           ]
         ],
         "mapping": {
@@ -122,8 +119,7 @@
           "K": "atomicforge:accelerator_core",
           "0": "atomicforge:accelerator_controller",
           "I": "atomicforge:input_port",
-          "O": "atomicforge:output_port",
-          " ": "minecraft:air"
+          "O": "atomicforge:output_port"
         }
       }
     },
@@ -131,22 +127,22 @@
       "type": "patchouli:multiblock",
       "name": "11x11 Ring",
       "enable_visualize": true,
-      "text": "38 coils + I/O ports shown (optional). Max 6 ports. Core centre, controller outside. Coolant: Ice Water -15C.",
+      "text": "40 perimeter blocks (38 coils + I/O shown) + I/O ports shown (optional). Max 6 ports. Core centre, controller outside. Coolant: Ice Water -15C. Total 42 blocks with core + controller.",
       "multiblock": {
         "pattern": [
           [
             "CCCCCCCCCCC",
-            "C         C",
-            "C         C",
-            "C         C",
-            "C         C",
-            "I    K    O",
-            "C         C",
-            "C         C",
-            "C         C",
-            "C         C",
+            "C_________C",
+            "C_________C",
+            "C_________C",
+            "C_________C",
+            "I____K____O",
+            "C_________C",
+            "C_________C",
+            "C_________C",
+            "C_________C",
             "CCCCCCCCCCC",
-            "     0     "
+            "_____0_____"
           ]
         ],
         "mapping": {
@@ -154,8 +150,7 @@
           "K": "atomicforge:accelerator_core",
           "0": "atomicforge:accelerator_controller",
           "I": "atomicforge:input_port",
-          "O": "atomicforge:output_port",
-          " ": "minecraft:air"
+          "O": "atomicforge:output_port"
         }
       }
     },
@@ -163,23 +158,23 @@
       "type": "patchouli:multiblock",
       "name": "12x12 Ring",
       "enable_visualize": true,
-      "text": "42 coils + I/O ports shown (optional). Max 7 ports. Core centre, controller outside. Coolant: Ice Water -15C.",
+      "text": "44 perimeter blocks (42 coils + I/O shown) + I/O ports shown (optional). Max 7 ports. Core centre, controller outside. Coolant: Ice Water -15C. Total 46 blocks with core + controller.",
       "multiblock": {
         "pattern": [
           [
             "CCCCCCCCCCCC",
-            "C          C",
-            "C          C",
-            "C          C",
-            "C          C",
-            "C    K     C",
-            "I          O",
-            "C          C",
-            "C          C",
-            "C          C",
-            "C          C",
+            "C__________C",
+            "C__________C",
+            "C__________C",
+            "C__________C",
+            "C____K_____C",
+            "I__________O",
+            "C__________C",
+            "C__________C",
+            "C__________C",
+            "C__________C",
             "CCCCCCCCCCCC",
-            "     0      "
+            "_____0______"
           ]
         ],
         "mapping": {
@@ -187,8 +182,7 @@
           "K": "atomicforge:accelerator_core",
           "0": "atomicforge:accelerator_controller",
           "I": "atomicforge:input_port",
-          "O": "atomicforge:output_port",
-          " ": "minecraft:air"
+          "O": "atomicforge:output_port"
         }
       }
     },
@@ -196,24 +190,24 @@
       "type": "patchouli:multiblock",
       "name": "13x13 Ring",
       "enable_visualize": true,
-      "text": "46 coils + I/O ports shown (optional). Max 8 ports. Core centre, controller outside. Coolant: Ice Water -15C.",
+      "text": "48 perimeter blocks (46 coils + I/O shown) + I/O ports shown (optional). Max 8 ports. Core centre, controller outside. Coolant: Ice Water -15C. Total 50 blocks with core + controller.",
       "multiblock": {
         "pattern": [
           [
             "CCCCCCCCCCCCC",
-            "C           C",
-            "C           C",
-            "C           C",
-            "C           C",
-            "C           C",
-            "I     K     O",
-            "C           C",
-            "C           C",
-            "C           C",
-            "C           C",
-            "C           C",
+            "C___________C",
+            "C___________C",
+            "C___________C",
+            "C___________C",
+            "C___________C",
+            "I_____K_____O",
+            "C___________C",
+            "C___________C",
+            "C___________C",
+            "C___________C",
+            "C___________C",
             "CCCCCCCCCCCCC",
-            "      0      "
+            "______0______"
           ]
         ],
         "mapping": {
@@ -221,8 +215,7 @@
           "K": "atomicforge:accelerator_core",
           "0": "atomicforge:accelerator_controller",
           "I": "atomicforge:input_port",
-          "O": "atomicforge:output_port",
-          " ": "minecraft:air"
+          "O": "atomicforge:output_port"
         }
       }
     },
@@ -230,25 +223,25 @@
       "type": "patchouli:multiblock",
       "name": "14x14 Ring",
       "enable_visualize": true,
-      "text": "50 coils + I/O ports shown (optional). Max 9 ports. Core centre, controller outside. Coolant: Ice Water -15C.",
+      "text": "52 perimeter blocks (50 coils + I/O shown) + I/O ports shown (optional). Max 9 ports. Core centre, controller outside. Coolant: Ice Water -15C. Total 54 blocks with core + controller.",
       "multiblock": {
         "pattern": [
           [
             "CCCCCCCCCCCCCC",
-            "C            C",
-            "C            C",
-            "C            C",
-            "C            C",
-            "C            C",
-            "C     K      C",
-            "I            O",
-            "C            C",
-            "C            C",
-            "C            C",
-            "C            C",
-            "C            C",
+            "C____________C",
+            "C____________C",
+            "C____________C",
+            "C____________C",
+            "C____________C",
+            "C_____K______C",
+            "I____________O",
+            "C____________C",
+            "C____________C",
+            "C____________C",
+            "C____________C",
+            "C____________C",
             "CCCCCCCCCCCCCC",
-            "      0       "
+            "______0_______"
           ]
         ],
         "mapping": {
@@ -256,8 +249,7 @@
           "K": "atomicforge:accelerator_core",
           "0": "atomicforge:accelerator_controller",
           "I": "atomicforge:input_port",
-          "O": "atomicforge:output_port",
-          " ": "minecraft:air"
+          "O": "atomicforge:output_port"
         }
       }
     },
@@ -265,26 +257,26 @@
       "type": "patchouli:multiblock",
       "name": "15x15 Ring",
       "enable_visualize": true,
-      "text": "54 coils + I/O ports shown (optional). Max 10 ports. Core centre, controller outside. Coolant: Ice Water -15C.",
+      "text": "56 perimeter blocks (54 coils + I/O shown) + I/O ports shown (optional). Max 10 ports. Core centre, controller outside. Coolant: Ice Water -15C. Total 58 blocks with core + controller.",
       "multiblock": {
         "pattern": [
           [
             "CCCCCCCCCCCCCCC",
-            "C             C",
-            "C             C",
-            "C             C",
-            "C             C",
-            "C             C",
-            "C             C",
-            "I      K      O",
-            "C             C",
-            "C             C",
-            "C             C",
-            "C             C",
-            "C             C",
-            "C             C",
+            "C_____________C",
+            "C_____________C",
+            "C_____________C",
+            "C_____________C",
+            "C_____________C",
+            "C_____________C",
+            "I______K______O",
+            "C_____________C",
+            "C_____________C",
+            "C_____________C",
+            "C_____________C",
+            "C_____________C",
+            "C_____________C",
             "CCCCCCCCCCCCCCC",
-            "       0       "
+            "_______0_______"
           ]
         ],
         "mapping": {
@@ -292,8 +284,7 @@
           "K": "atomicforge:accelerator_core",
           "0": "atomicforge:accelerator_controller",
           "I": "atomicforge:input_port",
-          "O": "atomicforge:output_port",
-          " ": "minecraft:air"
+          "O": "atomicforge:output_port"
         }
       }
     },
@@ -301,27 +292,27 @@
       "type": "patchouli:multiblock",
       "name": "16x16 Ring",
       "enable_visualize": true,
-      "text": "58 coils + I/O ports shown (optional). Max 11 ports. Core centre, controller outside. Coolant: Ice Water -15C.",
+      "text": "60 perimeter blocks (58 coils + I/O shown) + I/O ports shown (optional). Max 11 ports. Core centre, controller outside. Coolant: Ice Water -15C. Total 62 blocks with core + controller.",
       "multiblock": {
         "pattern": [
           [
             "CCCCCCCCCCCCCCCC",
-            "C              C",
-            "C              C",
-            "C              C",
-            "C              C",
-            "C              C",
-            "C              C",
-            "C      K       C",
-            "I              O",
-            "C              C",
-            "C              C",
-            "C              C",
-            "C              C",
-            "C              C",
-            "C              C",
+            "C______________C",
+            "C______________C",
+            "C______________C",
+            "C______________C",
+            "C______________C",
+            "C______________C",
+            "C______K_______C",
+            "I______________O",
+            "C______________C",
+            "C______________C",
+            "C______________C",
+            "C______________C",
+            "C______________C",
+            "C______________C",
             "CCCCCCCCCCCCCCCC",
-            "       0        "
+            "_______0________"
           ]
         ],
         "mapping": {
@@ -329,8 +320,7 @@
           "K": "atomicforge:accelerator_core",
           "0": "atomicforge:accelerator_controller",
           "I": "atomicforge:input_port",
-          "O": "atomicforge:output_port",
-          " ": "minecraft:air"
+          "O": "atomicforge:output_port"
         }
       }
     },

@@ -23,5 +23,8 @@
   "fluid.atomicforge.scalding_water": "Scalding Water (85C)",
   "config.jade.plugin_atomicforge.machine": "Atomic Forge machine info",
   "block.atomicforge.accelerator_core": "Accelerator Core",
-  "jei.atomicforge.transmutation": "Atomic Transmutation"
+  "jei.atomicforge.transmutation": "Atomic Transmutation",
+  "block.atomicforge.water_pump": "Water Pump",
+  "block.atomicforge.heat_generator": "Heat Generator",
+  "block.atomicforge.fe_cable": "FE Cable"
 }

@@ -1,0 +1,29 @@
+{
+  "name": "Heat Generator",
+  "category": "atomicforge:machines",
+  "icon": "atomicforge:heat_generator",
+  "sortnum": 8,
+  "pages": [
+    {
+      "type": "patchouli:spotlight",
+      "item": "atomicforge:heat_generator",
+      "text": "Makes FE power from heat. Beside lava: slow free FE. Lava bucket fuel: fast FE, empty bucket back."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "atomicforge:heat_generator",
+      "title": "Heat Generator"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "atomicforge:fe_cable",
+      "title": "FE Cable",
+      "text": "Moves FE to machines. Pipez / Mekanism energy pipes work too - everything speaks FE."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Power Numbers",
+      "text": "Beside lava source: 20 FE/t. Lava bucket: 80 FE/t for 250 ticks (20,000 FE). Storage 100,000 FE.$(br2)Water Pump uses 5 FE/t while pumping. Wrench the top of a cable/generator to configure its side."
+    }
+  ]
+}

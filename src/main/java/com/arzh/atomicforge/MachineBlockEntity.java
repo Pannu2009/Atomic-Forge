@@ -20,6 +20,8 @@ import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.items.ItemStackHandler;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.energy.IEnergyStorage;
 
 public class MachineBlockEntity extends BlockEntity {
     public static final int MAX_RING_SIZE = 16;
@@ -58,6 +60,9 @@ public class MachineBlockEntity extends BlockEntity {
     private int tickCount;
     // Wrench form/unform latch and the ring this controller owns.
     public boolean ringManualOff;
+    // FE power: heat generator makes it, cable moves it, pump uses it.
+    public int energy;
+    public int burnTicks;
     public boolean dismantling;
     public BlockPos corePos;
     public final List<BlockPos> ringPorts = new ArrayList<>();
@@ -77,6 +82,8 @@ public class MachineBlockEntity extends BlockEntity {
                 case 9 -> storageTank.getFluidAmount();
                 case 10 -> storageTank.getCapacity();
                 case 11 -> coolantCharge;
+                case 12 -> energy;
+                case 13 -> energyCap();
                 default -> 0;
             };
         }
@@ -88,10 +95,11 @@ public class MachineBlockEntity extends BlockEntity {
                 case 3 -> ringSize = value;
                 case 4 -> mode = value;
                 case 11 -> coolantCharge = value;
+                case 12 -> energy = value;
                 default -> { }
             }
         }
-        @Override public int getCount() { return 12; }
+        @Override public int getCount() { return 14; }
     };
 
     public MachineBlockEntity(BlockPos pos, BlockState state) {
@@ -120,6 +128,7 @@ public class MachineBlockEntity extends BlockEntity {
             case CONTROLLER -> new FluidTank[]{coolantTank, scaldingTank};
             case COOLING_TANK -> new FluidTank[]{storageTank};
             case FLUID_OUTPUT_PORT -> new FluidTank[]{scaldingTank};
+            case WATER_PUMP -> new FluidTank[]{waterTank};
             default -> new FluidTank[0];
         };
         if (tanks.length == 0) return null;
@@ -154,6 +163,55 @@ public class MachineBlockEntity extends BlockEntity {
                 return FluidStack.EMPTY;
             }
         };
+    }
+
+    public int energyCap() {
+        return switch (kind) {
+            case HEAT_GENERATOR -> 100000;
+            case WATER_PUMP -> 10000;
+            case FE_CABLE -> 5000;
+            default -> 0;
+        };
+    }
+
+    public IEnergyStorage energyHandler() {
+        if (energyCap() == 0) return null;
+        return new IEnergyStorage() {
+            @Override public int receiveEnergy(int amount, boolean simulate) {
+                int accepted = Math.min(amount, energyCap() - energy);
+                if (!simulate && accepted > 0) { energy += accepted; setChanged(); }
+                return accepted;
+            }
+            @Override public int extractEnergy(int amount, boolean simulate) {
+                int taken = Math.min(amount, energy);
+                if (!simulate && taken > 0) { energy -= taken; setChanged(); }
+                return taken;
+            }
+            @Override public int getEnergyStored() { return energy; }
+            @Override public int getMaxEnergyStored() { return energyCap(); }
+            @Override public boolean canExtract() { return true; }
+            @Override public boolean canReceive() { return true; }
+        };
+    }
+
+    private void pushEnergy(int amount) {
+        if (level == null) return;
+        for (Direction dir : Direction.values()) {
+            if (energy <= 0) return;
+            if (!sideAllowed(dir)) continue;
+            BlockPos pos = worldPosition.relative(dir);
+            IEnergyStorage other = level.getCapability(
+                    Capabilities.Energy.BLOCK, pos, dir.getOpposite());
+            if (other == null || !other.canReceive()) continue;
+            // Cables balance instead of draining each other dry.
+            if (level.getBlockEntity(pos) instanceof MachineBlockEntity m
+                    && m.kind == MachineKind.FE_CABLE && m.energy >= energy) continue;
+            int accepted = other.receiveEnergy(Math.min(amount, energy), false);
+            if (accepted > 0) {
+                energy -= accepted;
+                setChanged();
+            }
+        }
     }
 
     public static int fluidCode(FluidTank tank) {
@@ -192,10 +250,11 @@ public class MachineBlockEntity extends BlockEntity {
                 case 2 -> stack.is(AtomicForge.TANK_UPGRADE.get());
                 default -> false;
             };
-            case FLUID_OUTPUT_PORT -> slot == 0 && stack.is(Items.BUCKET);
+            case FLUID_OUTPUT_PORT, WATER_PUMP -> slot == 0 && stack.is(Items.BUCKET);
             case WASTE_BIN -> stack.is(AtomicForge.RADIOACTIVE_WASTE.get());
+            case HEAT_GENERATOR -> slot == 0 && stack.is(Items.LAVA_BUCKET);
             case INPUT_PORT, OUTPUT_PORT -> true;
-            case PIPE -> false;
+            case PIPE, FE_CABLE -> false;
         };
     }
 
@@ -290,6 +349,9 @@ public class MachineBlockEntity extends BlockEntity {
             case CRUSHER -> tickCrusher();
             case COOLING_TANK -> tickCoolingTank();
             case FLUID_OUTPUT_PORT -> drainTankToBucket(0, 1, scaldingTank);
+            case WATER_PUMP -> tickWaterPump();
+            case HEAT_GENERATOR -> tickHeatGenerator();
+            case FE_CABLE -> pushEnergy(200);
             case INPUT_PORT -> { if (tickCount % 10 == 0) tickInputPort(); }
             case OUTPUT_PORT -> { if (tickCount % 10 == 0) tickOutputPort(); }
             case WASTE_BIN -> { }
@@ -722,6 +784,69 @@ public class MachineBlockEntity extends BlockEntity {
         else drainTankToBucket(0, 1, storageTank);
     }
 
+    // Water Pump: sits beside water (source blocks are not consumed, so
+    // a river / infinite source feeds it forever) and pushes water into
+    // neighbouring machines. No power needed yet - power design is open.
+    private void tickWaterPump() {
+        if (level == null) return;
+        boolean besideWater = false;
+        for (Direction dir : Direction.values()) {
+            if (level.getFluidState(worldPosition.relative(dir)).isSource()
+                    && level.getFluidState(worldPosition.relative(dir)).is(Fluids.WATER)) {
+                besideWater = true;
+                break;
+            }
+        }
+        boolean powered = energy >= 5;
+        if (besideWater && powered && waterTank.getFluidAmount() < waterTank.getCapacity()) {
+            energy -= 5;
+            waterTank.fill(new FluidStack(Fluids.WATER, 250),
+                    IFluidHandler.FluidAction.EXECUTE);
+            if (tickCount % 20 == 0) setChanged();
+        }
+        drainTankToBucket(0, 1, waterTank);
+        for (Direction dir : Direction.values()) {
+            if (!sideAllowed(dir)) continue;
+            MachineBlockEntity other = neighbor(dir);
+            if (other == null) continue;
+            if (other.kind == MachineKind.BOILER || other.kind == MachineKind.CHILLER) {
+                transfer(waterTank, other.waterTank, 200);
+            } else if (other.kind == MachineKind.COOLING_TANK) {
+                transfer(waterTank, other.storageTank, 200);
+            }
+        }
+    }
+
+    // Heat Generator: adjacent lava gives slow free FE, a lava bucket
+    // burns fast for much more. Pushes FE to neighbours / cables / any
+    // FE pipe (Pipez, Mekanism) through the energy capability.
+    private void tickHeatGenerator() {
+        if (level == null) return;
+        boolean besideLava = false;
+        for (Direction dir : Direction.values()) {
+            var fluid = level.getFluidState(worldPosition.relative(dir));
+            if (fluid.isSource() && fluid.is(net.minecraft.world.level.material.Fluids.LAVA)) {
+                besideLava = true;
+                break;
+            }
+        }
+        if (burnTicks <= 0) {
+            ItemStack stack = inventory.getStackInSlot(0);
+            if (stack.is(Items.LAVA_BUCKET)) {
+                inventory.setStackInSlot(0, new ItemStack(Items.BUCKET));
+                burnTicks = 250;
+                setChanged();
+            }
+        }
+        int rate = burnTicks > 0 ? 80 : besideLava ? 20 : 0;
+        if (burnTicks > 0) burnTicks--;
+        if (rate > 0 && energy < energyCap()) {
+            energy = Math.min(energyCap(), energy + rate);
+            if (tickCount % 20 == 0) setChanged();
+        }
+        pushEnergy(400);
+    }
+
     private void tickInputPort() {
         ItemStack stack = inventory.getStackInSlot(0);
         if (stack.isEmpty()) return;
@@ -747,7 +872,7 @@ public class MachineBlockEntity extends BlockEntity {
                 case CONTROLLER -> new int[]{2, 3};
                 case CHILLER -> new int[]{3};
                 case CRUSHER -> new int[]{1, 2};
-                case COOLING_TANK, FLUID_OUTPUT_PORT -> new int[]{1};
+                case COOLING_TANK, FLUID_OUTPUT_PORT, WATER_PUMP -> new int[]{1};
                 case WASTE_BIN -> new int[]{0, 1, 2, 3, 4, 5, 6, 7, 8};
                 default -> new int[0];
             };
@@ -780,6 +905,8 @@ public class MachineBlockEntity extends BlockEntity {
         tag.putInt("jobTime", jobTime);
         tag.putInt("jobSteam", jobSteamCost);
         tag.putBoolean("ringManualOff", ringManualOff);
+        tag.putInt("energy", energy);
+        tag.putInt("burnTicks", burnTicks);
     }
 
     @Override
@@ -801,5 +928,7 @@ public class MachineBlockEntity extends BlockEntity {
         if (tag.contains("jobTime")) jobTime = tag.getInt("jobTime");
         jobSteamCost = tag.getInt("jobSteam");
         ringManualOff = tag.getBoolean("ringManualOff");
+        energy = tag.getInt("energy");
+        burnTicks = tag.getInt("burnTicks");
     }
 }

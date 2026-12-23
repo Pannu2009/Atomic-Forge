@@ -66,3 +66,10 @@ Not boot-tested yet.
 - Wrench: rotate (side click), configure side (top click), form/un-form
   ring (click ring), sneak-click dismantle keeping contents stored.
 - Bucket icons redrawn: cold blue, ice pale, scalding orange.
+- Water Pump: beside water = endless supply, feeds Boiler/Chiller/
+  Cooling Tank, bucket slot, Pipez can drain it. Uses 5 FE/t.
+- Heat Generator: adjacent lava 20 FE/t, lava bucket 80 FE/t
+  (20,000 FE), 100k storage. FE Cable moves power; Pipez/Mekanism
+  energy pipes connect through the FE capability.
+- Blueprint HUD near a core (wrench/book in hand, within 32 blocks),
+  perimeter count fixed (16x16 = 60 perimeter, 62 total).
