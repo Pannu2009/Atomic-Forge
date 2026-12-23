@@ -1,0 +1,21 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT"
+[[mods]]
+modId="atomiccore"
+version="1.0.0"
+displayName="Atomic Core"
+authors="Arzh"
+description="Reusable NeoForge machine and multiblock library: shared machine state, pressure, temperature, fluids, percentage recipes, sync, GUI and animation helpers."
+[[dependencies.atomiccore]]
+modId="neoforge"
+type="required"
+versionRange="[21.1,)"
+ordering="NONE"
+side="BOTH"
+[[dependencies.atomiccore]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1,1.22)"
+ordering="NONE"
+side="BOTH"
