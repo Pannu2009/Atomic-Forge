@@ -7,7 +7,7 @@
     {
       "type": "patchouli:spotlight",
       "item": "atomicforge:accelerator_controller",
-      "text": "The brain of the ring. Checks the coil square every second."
+      "text": "The brain of the ring. Place it OUTSIDE the ring, touching a side coil. Core goes in the centre. Its GUI is info only - feed items and coolant through ring ports or pipes."
     },
     {
       "type": "patchouli:crafting",
@@ -21,9 +21,15 @@
       "text": "Craft 2 at a time. A 7x7 ring needs 24."
     },
     {
+      "type": "patchouli:crafting",
+      "recipe": "atomicforge:accelerator_core",
+      "title": "Core",
+      "text": "Centre of the ring. Glows with a beam when the ring forms."
+    },
+    {
       "type": "patchouli:text",
       "title": "Coolant",
-      "text": "Each craft drinks 1000mb coolant and makes 1000mb scalding water (85C). 7x7-9x9 ring: cold water 4C is enough. 11x11 and bigger: ice water -15C only, or the ring will not run. Feed coolant by bucket, Cooling Tank, or Chiller next to it. Scalding water leaves through a Fluid Output Port or Cooling Tank. If scalding storage is full, the ring stops."
+      "text": "Each craft drinks 1000mb coolant and makes 1000mb scalding water (85C). 7x7-10x10: cold water 4C. 11x11+: ice water -15C only. Feed coolant by bucket, Cooling Tank, Chiller, or ring Input Port. Scalding water leaves through a Fluid Port or Cooling Tank. Full scalding storage stops the ring."
     }
   ]
 }

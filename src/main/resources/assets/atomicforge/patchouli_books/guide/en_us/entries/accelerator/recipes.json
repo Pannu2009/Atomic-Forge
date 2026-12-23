@@ -6,18 +6,18 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Test recipe (v0.0.1):$(br2)8 coal + 1 cold water bucket + 4,000 steam$(br)= 1 diamond + 1 radioactive waste$(br2)Empty bucket comes back.",
-      "title": "Coal to Diamond"
+      "title": "Transmutation",
+      "text": "8 coal = 1 diamond (7x7, 4000 steam)$(br)4 copper = 2 iron (7x7, 2000)$(br)8 sugar = 4 redstone (7x7, 1500)$(br)4 quartz = 2 amethyst (7x7, 2500)$(br2)Every craft: 1000mb coolant in, 1000mb scalding + 1 waste out."
     },
     {
       "type": "patchouli:text",
-      "text": "Coal and diamond are both carbon (6 protons). The ring squeezes carbon under pressure into diamond.",
-      "title": "Why It Works"
+      "title": "Bigger Rings",
+      "text": "8 iron = 1 gold (9x9+, 6000 steam)$(br)1 diamond = 1 emerald (11x11+, 8000)$(br)8 gold = 1 netherite scrap (11x11+, 12000)$(br2)Bigger ring runs every recipe faster. JEI shows steam, coolant, time and ring size for each one."
     },
     {
       "type": "patchouli:text",
-      "text": "Coming later: copper 29, iron 26, gold 79, quartz, emerald, lapis, redstone, netherite. Proton gap = time + steam cost. Lead (82) to gold (79) will be slow and expensive on purpose.",
-      "title": "Element Table"
+      "title": "Why It Works",
+      "text": "Coal and diamond are both carbon (6 protons) - pressure squeezes it. Iron (26) to gold (79) is a big proton climb, so it costs more steam and a bigger ring."
     }
   ]
 }

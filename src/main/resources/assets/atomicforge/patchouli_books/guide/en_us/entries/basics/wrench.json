@@ -7,7 +7,7 @@
     {
       "type": "patchouli:spotlight",
       "item": "atomicforge:wrench",
-      "text": "Right-click a machine with the Atomic Wrench to cycle its side/mode."
+      "text": "The Atomic Wrench does real work: rotate, configure sides, form rings, dismantle."
     },
     {
       "type": "patchouli:crafting",
@@ -16,8 +16,8 @@
     },
     {
       "type": "patchouli:text",
-      "text": "Pipes: auto / input-only / output-only.$(br)Machines: all sides, or one direction at a time. Chat tells you the new mode.",
-      "title": "Modes"
+      "title": "Uses",
+      "text": "Right-click machine side: rotate it.$(br)Right-click top/bottom: configure which side it works on (pipes: auto / in / out).$(br2)Right-click controller, core or coil: form / un-form the ring.$(br2)Sneak + right-click: dismantle. Contents, steam and fluids stay stored inside the item - place it back and everything is still there."
     }
   ]
 }

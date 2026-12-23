@@ -2,7 +2,7 @@ plugins {
     id 'java-library'
     id 'net.neoforged.moddev' version '2.0.148'
 }
-version = '0.0.5'
+version = '0.0.6'
 group = 'com.arzh'
 base { archivesName = 'atomic-forge' }
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
@@ -24,5 +24,7 @@ dependencies {
     compileOnly "vazkii.patchouli:Patchouli:1.21.1-92-NEOFORGE:api"
     runtimeOnly "vazkii.patchouli:Patchouli:1.21.1-92-NEOFORGE"
     compileOnly "maven.modrinth:jade:15.9.2+neoforge"
+    compileOnly "mezz.jei:jei-1.21.1-common-api:19.21.0.246"
+    compileOnly "mezz.jei:jei-1.21.1-neoforge-api:19.21.0.246"
 }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }

@@ -21,7 +21,10 @@ public class MachineMenu extends AbstractContainerMenu {
         super(AtomicForge.MACHINE_MENU.get(), id);
         this.machine = inv.player.level().getBlockEntity(pos) instanceof MachineBlockEntity m ? m : null;
         this.data = machine != null ? machine.data : new SimpleContainerData(12);
-        this.machineSlots = machine != null ? machine.kind.slots : 0;
+        // Controller GUI is info-only: no item slots, no player inventory.
+        // Items move through ring ports / pipes instead.
+        this.machineSlots = machine != null && machine.kind != MachineKind.CONTROLLER
+                ? machine.kind.slots : 0;
         addSlots(inv);
         addDataSlots(data);
     }
@@ -30,25 +33,47 @@ public class MachineMenu extends AbstractContainerMenu {
         super(AtomicForge.MACHINE_MENU.get(), id);
         this.machine = machine;
         this.data = machine.data;
-        this.machineSlots = machine.kind.slots;
+        this.machineSlots = machine.kind != MachineKind.CONTROLLER ? machine.kind.slots : 0;
         addSlots(inv);
         addDataSlots(data);
     }
 
+    // Slot positions match MachineScreen's 196x202 layout exactly.
+    // Inputs sit left of the progress arrow, outputs right of it.
+    public static int[][] slotPositions(MachineKind kind) {
+        return switch (kind) {
+            case BOILER -> new int[][]{{58, 56}, {120, 56}};
+            case CONTROLLER -> new int[][]{{52, 42}, {52, 70}, {126, 42}, {126, 70}};
+            case CHILLER -> new int[][]{{52, 42}, {52, 70}, {126, 42}, {126, 70}};
+            case CRUSHER -> new int[][]{{52, 56}, {120, 42}, {120, 70}};
+            case COOLING_TANK -> new int[][]{{58, 42}, {58, 70}, {126, 56}};
+            case FLUID_OUTPUT_PORT -> new int[][]{{58, 56}, {120, 56}};
+            case WASTE_BIN -> new int[][]{
+                    {70, 38}, {88, 38}, {106, 38},
+                    {70, 56}, {88, 56}, {106, 56},
+                    {70, 74}, {88, 74}, {106, 74}};
+            case INPUT_PORT, OUTPUT_PORT -> new int[][]{{89, 56}};
+            case PIPE -> new int[0][];
+        };
+    }
+
     private void addSlots(Inventory inv) {
+        if (machine != null && machine.kind == MachineKind.CONTROLLER) {
+            return;
+        }
         if (machine != null) {
-            int startX = 88 - machineSlots * 9;
-            for (int i = 0; i < machineSlots; i++) {
-                addSlot(new SlotItemHandler(machine.inventory, i, startX + i * 18, 35));
+            int[][] positions = slotPositions(machine.kind);
+            for (int i = 0; i < machineSlots && i < positions.length; i++) {
+                addSlot(new SlotItemHandler(machine.inventory, i, positions[i][0], positions[i][1]));
             }
         }
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                addSlot(new Slot(inv, col + row * 9 + 9, 8 + col * 18, 84 + row * 18));
+                addSlot(new Slot(inv, col + row * 9 + 9, 17 + col * 18, 122 + row * 18));
             }
         }
         for (int col = 0; col < 9; col++) {
-            addSlot(new Slot(inv, col, 8 + col * 18, 142));
+            addSlot(new Slot(inv, col, 17 + col * 18, 180));
         }
     }
 

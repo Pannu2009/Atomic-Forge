@@ -120,8 +120,12 @@ public class AtomicForge {
             BLOCKS.register("steam_pipe", () -> new MachineBlock(machineProps().strength(2.0f), MachineKind.PIPE));
     public static final DeferredBlock<MachineBlock> ACCELERATOR_CONTROLLER =
             BLOCKS.register("accelerator_controller", () -> new MachineBlock(machineProps(), MachineKind.CONTROLLER));
-    public static final DeferredBlock<Block> ACCELERATOR_COIL =
-            BLOCKS.register("accelerator_coil", () -> new CoilBlock(machineProps()));
+    public static final DeferredBlock<CoilBlock> ACCELERATOR_COIL =
+            BLOCKS.register("accelerator_coil", () -> new CoilBlock(machineProps()
+                    .lightLevel(state -> state.getValue(CoilBlock.FORMED) ? 9 : 0)));
+    public static final DeferredBlock<CoreBlock> ACCELERATOR_CORE =
+            BLOCKS.register("accelerator_core", () -> new CoreBlock(machineProps()
+                    .lightLevel(state -> state.getValue(CoreBlock.FORMED) ? 15 : 4)));
     public static final DeferredBlock<MachineBlock> CHILLER =
             BLOCKS.register("chiller", () -> new MachineBlock(machineProps(), MachineKind.CHILLER));
     public static final DeferredBlock<MachineBlock> WASTE_BIN =
@@ -141,6 +145,7 @@ public class AtomicForge {
     public static final DeferredItem<BlockItem> STEAM_PIPE_ITEM = ITEMS.registerSimpleBlockItem(STEAM_PIPE);
     public static final DeferredItem<BlockItem> CONTROLLER_ITEM = ITEMS.registerSimpleBlockItem(ACCELERATOR_CONTROLLER);
     public static final DeferredItem<BlockItem> COIL_ITEM = ITEMS.registerSimpleBlockItem(ACCELERATOR_COIL);
+    public static final DeferredItem<BlockItem> CORE_ITEM = ITEMS.registerSimpleBlockItem(ACCELERATOR_CORE);
     public static final DeferredItem<BlockItem> CHILLER_ITEM = ITEMS.registerSimpleBlockItem(CHILLER);
     public static final DeferredItem<BlockItem> WASTE_BIN_ITEM = ITEMS.registerSimpleBlockItem(WASTE_BIN);
     public static final DeferredItem<BlockItem> INPUT_PORT_ITEM = ITEMS.registerSimpleBlockItem(INPUT_PORT);

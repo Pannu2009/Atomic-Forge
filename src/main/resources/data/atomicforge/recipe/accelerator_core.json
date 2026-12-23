@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CDC",
+    "DRD",
+    "CDC"
+  ],
+  "key": {
+    "C": {
+      "item": "atomicforge:accelerator_coil"
+    },
+    "D": {
+      "item": "minecraft:diamond"
+    },
+    "R": {
+      "item": "minecraft:redstone_block"
+    }
+  },
+  "result": {
+    "id": "atomicforge:accelerator_core",
+    "count": 1
+  }
+}

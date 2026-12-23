@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "formed=false": {
+      "model": "atomicforge:block/accelerator_core"
+    },
+    "formed=true": {
+      "model": "atomicforge:block/accelerator_core_formed"
+    }
+  }
+}

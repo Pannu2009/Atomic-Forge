@@ -5,7 +5,7 @@ logoFile = "logo.png"
 
 [[mods]]
 modId = "atomicforge"
-version = "0.0.5"
+version = "0.0.6"
 displayName = "Atomic Forge"
 authors = "Arzh"
 description = "Steam-powered particle accelerator. Change elements, forge diamonds, handle the waste."
@@ -44,3 +44,10 @@ type = "optional"
 versionRange = "[15,)"
 ordering = "AFTER"
 side = "BOTH"
+
+[[dependencies.atomicforge]]
+modId = "jei"
+type = "optional"
+versionRange = "[19.21,)"
+ordering = "AFTER"
+side = "CLIENT"

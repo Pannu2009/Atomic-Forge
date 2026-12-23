@@ -21,5 +21,7 @@
   "fluid.atomicforge.cold_water": "Cold Water (4C)",
   "fluid.atomicforge.ice_water": "Ice Water (-15C)",
   "fluid.atomicforge.scalding_water": "Scalding Water (85C)",
-  "config.jade.plugin_atomicforge.machine": "Atomic Forge machine info"
+  "config.jade.plugin_atomicforge.machine": "Atomic Forge machine info",
+  "block.atomicforge.accelerator_core": "Accelerator Core",
+  "jei.atomicforge.transmutation": "Atomic Transmutation"
 }

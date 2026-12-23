@@ -1,34 +1,38 @@
 {
   "name": "Ring Blueprint",
   "category": "atomicforge:accelerator",
-  "icon": "atomicforge:accelerator_coil",
+  "icon": "atomicforge:accelerator_core",
   "sortnum": 0,
   "pages": [
     {
       "type": "patchouli:text",
       "title": "Ring Rules",
-      "text": "Flat square of Accelerator Coils around the controller, same height.$(br2)Odd rings: controller dead centre. Even rings: controller one block off centre, exactly as the blueprint shows.$(br2)7x7-10x10: Cold Water (4C) is enough. 11x11-16x16: Ice Water (-15C) needed. Bigger ring = faster, more steam."
+      "text": "Accelerator Core in the centre. Coil square around it, flat, same height. Controller OUTSIDE the ring, touching a side block (shown below the ring).$(br2)Input / Output / Fluid ports can replace side coils (I and O shown, optional - coil works too). Corners must stay coil. Max ports = ring size - 5 (7x7: 2, 16x16: 11).$(br2)Complete ring joins into one glowing structure. Wrench the ring to form / un-form it.$(br2)7x7-10x10: Cold Water (4C). 11x11-16x16: Ice Water (-15C). Bigger ring = faster."
     },
     {
       "type": "patchouli:multiblock",
       "name": "7x7 Ring",
       "enable_visualize": true,
-      "text": "24 coils. Coolant: Cold Water 4C.",
+      "text": "22 coils + I/O ports shown (optional). Max 2 ports. Core centre, controller outside. Coolant: Cold Water 4C.",
       "multiblock": {
         "pattern": [
           [
             "CCCCCCC",
             "C     C",
             "C     C",
-            "C  0  C",
+            "I  K  O",
             "C     C",
             "C     C",
-            "CCCCCCC"
+            "CCCCCCC",
+            "   0   "
           ]
         ],
         "mapping": {
           "C": "atomicforge:accelerator_coil",
+          "K": "atomicforge:accelerator_core",
           "0": "atomicforge:accelerator_controller",
+          "I": "atomicforge:input_port",
+          "O": "atomicforge:output_port",
           " ": "minecraft:air"
         }
       }
@@ -37,23 +41,27 @@
       "type": "patchouli:multiblock",
       "name": "8x8 Ring",
       "enable_visualize": true,
-      "text": "28 coils. Coolant: Cold Water 4C.",
+      "text": "26 coils + I/O ports shown (optional). Max 3 ports. Core centre, controller outside. Coolant: Cold Water 4C.",
       "multiblock": {
         "pattern": [
           [
             "CCCCCCCC",
             "C      C",
             "C      C",
-            "C  0   C",
+            "C  K   C",
+            "I      O",
             "C      C",
             "C      C",
-            "C      C",
-            "CCCCCCCC"
+            "CCCCCCCC",
+            "   0    "
           ]
         ],
         "mapping": {
           "C": "atomicforge:accelerator_coil",
+          "K": "atomicforge:accelerator_core",
           "0": "atomicforge:accelerator_controller",
+          "I": "atomicforge:input_port",
+          "O": "atomicforge:output_port",
           " ": "minecraft:air"
         }
       }
@@ -62,7 +70,7 @@
       "type": "patchouli:multiblock",
       "name": "9x9 Ring",
       "enable_visualize": true,
-      "text": "32 coils. Coolant: Cold Water 4C.",
+      "text": "30 coils + I/O ports shown (optional). Max 4 ports. Core centre, controller outside. Coolant: Cold Water 4C.",
       "multiblock": {
         "pattern": [
           [
@@ -70,16 +78,20 @@
             "C       C",
             "C       C",
             "C       C",
-            "C   0   C",
+            "I   K   O",
             "C       C",
             "C       C",
             "C       C",
-            "CCCCCCCCC"
+            "CCCCCCCCC",
+            "    0    "
           ]
         ],
         "mapping": {
           "C": "atomicforge:accelerator_coil",
+          "K": "atomicforge:accelerator_core",
           "0": "atomicforge:accelerator_controller",
+          "I": "atomicforge:input_port",
+          "O": "atomicforge:output_port",
           " ": "minecraft:air"
         }
       }
@@ -88,7 +100,7 @@
       "type": "patchouli:multiblock",
       "name": "10x10 Ring",
       "enable_visualize": true,
-      "text": "36 coils. Coolant: Cold Water 4C.",
+      "text": "34 coils + I/O ports shown (optional). Max 5 ports. Core centre, controller outside. Coolant: Cold Water 4C.",
       "multiblock": {
         "pattern": [
           [
@@ -96,17 +108,21 @@
             "C        C",
             "C        C",
             "C        C",
-            "C   0    C",
+            "C   K    C",
+            "I        O",
             "C        C",
             "C        C",
             "C        C",
-            "C        C",
-            "CCCCCCCCCC"
+            "CCCCCCCCCC",
+            "    0     "
           ]
         ],
         "mapping": {
           "C": "atomicforge:accelerator_coil",
+          "K": "atomicforge:accelerator_core",
           "0": "atomicforge:accelerator_controller",
+          "I": "atomicforge:input_port",
+          "O": "atomicforge:output_port",
           " ": "minecraft:air"
         }
       }
@@ -115,7 +131,7 @@
       "type": "patchouli:multiblock",
       "name": "11x11 Ring",
       "enable_visualize": true,
-      "text": "40 coils. Coolant: Ice Water -15C.",
+      "text": "38 coils + I/O ports shown (optional). Max 6 ports. Core centre, controller outside. Coolant: Ice Water -15C.",
       "multiblock": {
         "pattern": [
           [
@@ -124,17 +140,21 @@
             "C         C",
             "C         C",
             "C         C",
-            "C    0    C",
+            "I    K    O",
             "C         C",
             "C         C",
             "C         C",
             "C         C",
-            "CCCCCCCCCCC"
+            "CCCCCCCCCCC",
+            "     0     "
           ]
         ],
         "mapping": {
           "C": "atomicforge:accelerator_coil",
+          "K": "atomicforge:accelerator_core",
           "0": "atomicforge:accelerator_controller",
+          "I": "atomicforge:input_port",
+          "O": "atomicforge:output_port",
           " ": "minecraft:air"
         }
       }
@@ -143,7 +163,7 @@
       "type": "patchouli:multiblock",
       "name": "12x12 Ring",
       "enable_visualize": true,
-      "text": "44 coils. Coolant: Ice Water -15C.",
+      "text": "42 coils + I/O ports shown (optional). Max 7 ports. Core centre, controller outside. Coolant: Ice Water -15C.",
       "multiblock": {
         "pattern": [
           [
@@ -152,18 +172,22 @@
             "C          C",
             "C          C",
             "C          C",
-            "C    0     C",
+            "C    K     C",
+            "I          O",
             "C          C",
             "C          C",
             "C          C",
             "C          C",
-            "C          C",
-            "CCCCCCCCCCCC"
+            "CCCCCCCCCCCC",
+            "     0      "
           ]
         ],
         "mapping": {
           "C": "atomicforge:accelerator_coil",
+          "K": "atomicforge:accelerator_core",
           "0": "atomicforge:accelerator_controller",
+          "I": "atomicforge:input_port",
+          "O": "atomicforge:output_port",
           " ": "minecraft:air"
         }
       }
@@ -172,7 +196,7 @@
       "type": "patchouli:multiblock",
       "name": "13x13 Ring",
       "enable_visualize": true,
-      "text": "48 coils. Coolant: Ice Water -15C.",
+      "text": "46 coils + I/O ports shown (optional). Max 8 ports. Core centre, controller outside. Coolant: Ice Water -15C.",
       "multiblock": {
         "pattern": [
           [
@@ -182,18 +206,22 @@
             "C           C",
             "C           C",
             "C           C",
-            "C     0     C",
+            "I     K     O",
             "C           C",
             "C           C",
             "C           C",
             "C           C",
             "C           C",
-            "CCCCCCCCCCCCC"
+            "CCCCCCCCCCCCC",
+            "      0      "
           ]
         ],
         "mapping": {
           "C": "atomicforge:accelerator_coil",
+          "K": "atomicforge:accelerator_core",
           "0": "atomicforge:accelerator_controller",
+          "I": "atomicforge:input_port",
+          "O": "atomicforge:output_port",
           " ": "minecraft:air"
         }
       }
@@ -202,7 +230,7 @@
       "type": "patchouli:multiblock",
       "name": "14x14 Ring",
       "enable_visualize": true,
-      "text": "52 coils. Coolant: Ice Water -15C.",
+      "text": "50 coils + I/O ports shown (optional). Max 9 ports. Core centre, controller outside. Coolant: Ice Water -15C.",
       "multiblock": {
         "pattern": [
           [
@@ -212,19 +240,23 @@
             "C            C",
             "C            C",
             "C            C",
-            "C     0      C",
+            "C     K      C",
+            "I            O",
             "C            C",
             "C            C",
             "C            C",
             "C            C",
             "C            C",
-            "C            C",
-            "CCCCCCCCCCCCCC"
+            "CCCCCCCCCCCCCC",
+            "      0       "
           ]
         ],
         "mapping": {
           "C": "atomicforge:accelerator_coil",
+          "K": "atomicforge:accelerator_core",
           "0": "atomicforge:accelerator_controller",
+          "I": "atomicforge:input_port",
+          "O": "atomicforge:output_port",
           " ": "minecraft:air"
         }
       }
@@ -233,7 +265,7 @@
       "type": "patchouli:multiblock",
       "name": "15x15 Ring",
       "enable_visualize": true,
-      "text": "56 coils. Coolant: Ice Water -15C.",
+      "text": "54 coils + I/O ports shown (optional). Max 10 ports. Core centre, controller outside. Coolant: Ice Water -15C.",
       "multiblock": {
         "pattern": [
           [
@@ -244,19 +276,23 @@
             "C             C",
             "C             C",
             "C             C",
-            "C      0      C",
+            "I      K      O",
             "C             C",
             "C             C",
             "C             C",
             "C             C",
             "C             C",
             "C             C",
-            "CCCCCCCCCCCCCCC"
+            "CCCCCCCCCCCCCCC",
+            "       0       "
           ]
         ],
         "mapping": {
           "C": "atomicforge:accelerator_coil",
+          "K": "atomicforge:accelerator_core",
           "0": "atomicforge:accelerator_controller",
+          "I": "atomicforge:input_port",
+          "O": "atomicforge:output_port",
           " ": "minecraft:air"
         }
       }
@@ -265,7 +301,7 @@
       "type": "patchouli:multiblock",
       "name": "16x16 Ring",
       "enable_visualize": true,
-      "text": "60 coils. Coolant: Ice Water -15C.",
+      "text": "58 coils + I/O ports shown (optional). Max 11 ports. Core centre, controller outside. Coolant: Ice Water -15C.",
       "multiblock": {
         "pattern": [
           [
@@ -276,28 +312,32 @@
             "C              C",
             "C              C",
             "C              C",
-            "C      0       C",
+            "C      K       C",
+            "I              O",
             "C              C",
             "C              C",
             "C              C",
             "C              C",
             "C              C",
             "C              C",
-            "C              C",
-            "CCCCCCCCCCCCCCCC"
+            "CCCCCCCCCCCCCCCC",
+            "       0        "
           ]
         ],
         "mapping": {
           "C": "atomicforge:accelerator_coil",
+          "K": "atomicforge:accelerator_core",
           "0": "atomicforge:accelerator_controller",
+          "I": "atomicforge:input_port",
+          "O": "atomicforge:output_port",
           " ": "minecraft:air"
         }
       }
     },
     {
       "type": "patchouli:text",
-      "title": "Compat",
-      "text": "Pipez (optional): item pipes feed machines and ports, fluid pipes move water, cold water, ice water and scalding water. Steam stays in our Steam Pipe for now.$(br2)Jade (optional): look at a machine to see steam, coolant, progress and ring size.$(br2)Mekanism hookup: planned later."
+      "title": "Ports + Compat",
+      "text": "Ring ports work across the ring: Input Port feeds the controller, Output Port pulls results + waste, Fluid Port drains scalding water.$(br2)Pipez pipes can fill/drain machine tanks. Jade shows steam, coolant and ring size. JEI shows Atomic Transmutation recipes. Mekanism hookup comes later."
     }
   ]
 }

@@ -12,6 +12,8 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
+import java.util.ArrayList;
+import java.util.List;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
@@ -54,6 +56,11 @@ public class MachineBlockEntity extends BlockEntity {
     public int jobSteamCost;
     private int craftCoolantPaid;
     private int tickCount;
+    // Wrench form/unform latch and the ring this controller owns.
+    public boolean ringManualOff;
+    public boolean dismantling;
+    public BlockPos corePos;
+    public final List<BlockPos> ringPorts = new ArrayList<>();
 
     public final ContainerData data = new ContainerData() {
         @Override public int get(int index) {
@@ -165,7 +172,7 @@ public class MachineBlockEntity extends BlockEntity {
                     ? stack.is(Items.COAL) || stack.is(Items.CHARCOAL)
                     : stack.is(Items.WATER_BUCKET);
             case CONTROLLER -> switch (slot) {
-                case 0 -> stack.is(Items.COAL);
+                case 0 -> TransmutationRecipes.isInput(stack.getItem());
                 case 1 -> stack.is(AtomicForge.COLD_WATER_BUCKET.get())
                         || stack.is(AtomicForge.ICE_WATER_BUCKET.get());
                 default -> false;
@@ -343,53 +350,229 @@ public class MachineBlockEntity extends BlockEntity {
         pushSteam(80, true);
     }
 
+    public static int maxPorts(int size) {
+        // Port spaces on the ring sides scale with ring size:
+        // 7x7 -> 2 ports, 16x16 -> 11 ports.
+        return Math.max(0, size - 5);
+    }
+
+    private boolean isRingPort(BlockState state) {
+        return state.is(AtomicForge.INPUT_PORT.get())
+                || state.is(AtomicForge.OUTPUT_PORT.get())
+                || state.is(AtomicForge.FLUID_OUTPUT_PORT.get());
+    }
+
+    // Ring layout: Accelerator Core in the centre, coil square around it
+    // (input/output/fluid ports may replace side coils, corners stay
+    // coil), controller outside the ring touching a side block.
     public int checkRing() {
         if (level == null) return 0;
         int best = 0;
-        for (int size = 7; size <= MAX_RING_SIZE; size++) {
-            // Odd: controller centre. Even: controller one off centre,
-            // matching the Patchouli blueprint exactly.
-            int min = size % 2 == 1 ? -(size / 2) : -(size / 2 - 1);
-            int max = min + size - 1;
-            boolean complete = true;
-            for (int x = min; x <= max && complete; x++) {
-                for (int z = min; z <= max; z++) {
-                    if (x != min && x != max && z != min && z != max) continue;
-                    if (!level.getBlockState(worldPosition.offset(x, 0, z))
-                            .is(AtomicForge.ACCELERATOR_COIL.get())) {
+        BlockPos bestCore = null;
+        int bestMin = 0;
+        int bestMax = 0;
+        List<BlockPos> bestPorts = new ArrayList<>();
+        List<BlockPos> cores = new ArrayList<>();
+        for (int dx = -MAX_RING_SIZE - 1; dx <= MAX_RING_SIZE + 1; dx++) {
+            for (int dz = -MAX_RING_SIZE - 1; dz <= MAX_RING_SIZE + 1; dz++) {
+                BlockPos pos = worldPosition.offset(dx, 0, dz);
+                if (level.getBlockState(pos).is(AtomicForge.ACCELERATOR_CORE.get())) {
+                    cores.add(pos);
+                }
+            }
+        }
+        for (BlockPos core : cores) {
+            int cx = worldPosition.getX() - core.getX();
+            int cz = worldPosition.getZ() - core.getZ();
+            for (int size = 7; size <= MAX_RING_SIZE; size++) {
+                // Odd: core dead centre. Even: core one block off centre,
+                // matching the Patchouli blueprint exactly.
+                int min = size % 2 == 1 ? -(size / 2) : -(size / 2 - 1);
+                int max = min + size - 1;
+                // Controller must sit outside, beside a ring side block.
+                boolean beside = ((cx == min - 1 || cx == max + 1) && cz >= min && cz <= max)
+                        || ((cz == min - 1 || cz == max + 1) && cx >= min && cx <= max);
+                if (!beside) continue;
+                boolean complete = true;
+                int ports = 0;
+                List<BlockPos> foundPorts = new ArrayList<>();
+                for (int x = min; x <= max && complete; x++) {
+                    for (int z = min; z <= max; z++) {
+                        if (x != min && x != max && z != min && z != max) continue;
+                        BlockPos pos = core.offset(x, 0, z);
+                        BlockState state = level.getBlockState(pos);
+                        boolean corner = (x == min || x == max) && (z == min || z == max);
+                        if (state.is(AtomicForge.ACCELERATOR_COIL.get())) continue;
+                        if (!corner && isRingPort(state)) {
+                            ports++;
+                            foundPorts.add(pos);
+                            continue;
+                        }
                         complete = false;
                         break;
                     }
                 }
+                if (complete && ports <= maxPorts(size) && size > best) {
+                    best = size;
+                    bestCore = core;
+                    bestMin = min;
+                    bestMax = max;
+                    bestPorts = foundPorts;
+                }
             }
-            if (complete) best = size;
+        }
+        if (ringManualOff) {
+            ringSize = 0;
+            corePos = bestCore;
+            ringPorts.clear();
+            if (bestCore != null) updateFormed(bestCore, 0, 0, 0);
+            return 0;
         }
         ringSize = best;
+        corePos = bestCore;
+        ringPorts.clear();
+        ringPorts.addAll(bestPorts);
+        if (bestCore != null) {
+            updateFormed(bestCore, best, bestMin, bestMax);
+        } else {
+            // No valid ring: un-form coils/core near this controller.
+            clearFormedAround(level, worldPosition);
+        }
         return best;
+    }
+
+    // Complete ring: coils join into one structure (formed arms along the
+    // perimeter, corners turn, ports break the beam where they sit) and
+    // the core lights its beam. Incomplete: everything separate again.
+    private void updateFormed(BlockPos core, int size, int min, int max) {
+        if (level == null || level.isClientSide) return;
+        BlockState coreState = level.getBlockState(core);
+        if (coreState.is(AtomicForge.ACCELERATOR_CORE.get())) {
+            BlockState wantedCore = coreState.setValue(CoreBlock.FORMED, size >= 7);
+            if (!wantedCore.equals(coreState)) level.setBlock(core, wantedCore, 3);
+        }
+        for (int x = -MAX_RING_SIZE; x <= MAX_RING_SIZE; x++) {
+            for (int z = -MAX_RING_SIZE; z <= MAX_RING_SIZE; z++) {
+                BlockPos pos = core.offset(x, 0, z);
+                BlockState state = level.getBlockState(pos);
+                if (!state.is(AtomicForge.ACCELERATOR_COIL.get())) continue;
+                boolean onRing = size >= 7
+                        && x >= min && x <= max && z >= min && z <= max
+                        && (x == min || x == max || z == min || z == max);
+                // Arms only reach a neighbour that is also a ring coil,
+                // so a port space visibly breaks the beam.
+                BlockState wanted = state
+                        .setValue(CoilBlock.FORMED, onRing)
+                        .setValue(CoilBlock.NORTH, onRing && z > min && (x == min || x == max)
+                                && isCoil(core.offset(x, 0, z - 1)))
+                        .setValue(CoilBlock.SOUTH, onRing && z < max && (x == min || x == max)
+                                && isCoil(core.offset(x, 0, z + 1)))
+                        .setValue(CoilBlock.WEST, onRing && x > min && (z == min || z == max)
+                                && isCoil(core.offset(x - 1, 0, z)))
+                        .setValue(CoilBlock.EAST, onRing && x < max && (z == min || z == max)
+                                && isCoil(core.offset(x + 1, 0, z)));
+                if (!wanted.equals(state)) {
+                    level.setBlock(pos, wanted, 3);
+                }
+            }
+        }
+    }
+
+    private boolean isCoil(BlockPos pos) {
+        return level != null
+                && level.getBlockState(pos).is(AtomicForge.ACCELERATOR_COIL.get());
+    }
+
+    // Wrench form/unform toggle. Returns the formed ring size, or 0.
+    public int toggleRingFormed() {
+        ringManualOff = !ringManualOff;
+        setChanged();
+        return checkRing();
+    }
+
+    // Controller removed / ring broken: un-form joined coils and cores.
+    public static void clearFormedAround(net.minecraft.world.level.Level level, BlockPos center) {
+        if (level.isClientSide) return;
+        int r = MAX_RING_SIZE + 2;
+        for (int x = -r; x <= r; x++) {
+            for (int z = -r; z <= r; z++) {
+                BlockPos pos = center.offset(x, 0, z);
+                BlockState state = level.getBlockState(pos);
+                if (state.is(AtomicForge.ACCELERATOR_COIL.get())
+                        && state.getValue(CoilBlock.FORMED)) {
+                    level.setBlock(pos, state
+                            .setValue(CoilBlock.FORMED, false)
+                            .setValue(CoilBlock.NORTH, false)
+                            .setValue(CoilBlock.EAST, false)
+                            .setValue(CoilBlock.SOUTH, false)
+                            .setValue(CoilBlock.WEST, false), 3);
+                } else if (state.is(AtomicForge.ACCELERATOR_CORE.get())
+                        && state.getValue(CoreBlock.FORMED)) {
+                    level.setBlock(pos, state.setValue(CoreBlock.FORMED, false), 3);
+                }
+            }
+        }
     }
 
     private boolean coolantOkForRing() {
         int code = fluidCode(coolantTank);
         if (ringSize >= 11) return code == 2; // 11x11+ needs ice water -15C
-        return code == 1 || code == 2;        // 7x7-9x9 cold 4C is enough
+        return code == 1 || code == 2;        // 7x7-10x10 cold 4C is enough
     }
 
-    private boolean canProcess() {
+    private TransmutationRecipes.Recipe currentRecipe() {
+        ItemStack input = inventory.getStackInSlot(0);
+        if (input.isEmpty()) return null;
+        return TransmutationRecipes.find(input.getItem(), input.getCount(), ringSize);
+    }
+
+    private boolean canProcess(TransmutationRecipes.Recipe recipe) {
+        if (recipe == null) return false;
+        ItemStack out = inventory.getStackInSlot(2);
         return ringSize >= 7
                 && coolantOkForRing()
-                && coolantTank.getFluidAmount() >= (progress == 0 ? COOLANT_PER_CRAFT : 1)
-                && scaldingTank.getCapacity() - scaldingTank.getFluidAmount() >= COOLANT_PER_CRAFT
-                && inventory.getStackInSlot(0).getCount() >= COAL_PER_DIAMOND
-                && (inventory.getStackInSlot(2).isEmpty()
-                    || (inventory.getStackInSlot(2).is(Items.DIAMOND)
-                        && inventory.getStackInSlot(2).getCount() < 64))
+                && coolantTank.getFluidAmount() >= (progress == 0 ? recipe.coolant() : 1)
+                && scaldingTank.getCapacity() - scaldingTank.getFluidAmount() >= recipe.coolant()
+                && (out.isEmpty() || (out.is(recipe.output())
+                        && out.getCount() + recipe.outputCount() <= 64))
                 && (inventory.getStackInSlot(3).isEmpty()
                     || (inventory.getStackInSlot(3).is(AtomicForge.RADIOACTIVE_WASTE.get())
                         && inventory.getStackInSlot(3).getCount() < 64));
     }
 
+    // Ring-side ports work with the controller across the ring.
+    private void tickRingPorts() {
+        if (level == null) return;
+        for (BlockPos pos : ringPorts) {
+            if (!(level.getBlockEntity(pos) instanceof MachineBlockEntity port)) continue;
+            switch (port.kind) {
+                case INPUT_PORT -> {
+                    ItemStack stack = port.inventory.getStackInSlot(0);
+                    if (!stack.isEmpty()) {
+                        ItemStack rest = ItemHandlerHelper.insertItem(inventory, stack.copy(), false);
+                        port.inventory.setStackInSlot(0, rest);
+                    }
+                }
+                case OUTPUT_PORT -> {
+                    if (port.inventory.getStackInSlot(0).isEmpty()) {
+                        for (int slot = 2; slot <= 3; slot++) {
+                            ItemStack pulled = inventory.extractItem(slot, 64, false);
+                            if (!pulled.isEmpty()) {
+                                port.inventory.setStackInSlot(0, pulled);
+                                break;
+                            }
+                        }
+                    }
+                }
+                case FLUID_OUTPUT_PORT -> transfer(scaldingTank, port.scaldingTank, 200);
+                default -> { }
+            }
+        }
+    }
+
     private void tickController() {
         if (tickCount % 20 == 0) checkRing();
+        if (tickCount % 10 == 0 && ringSize >= 7) tickRingPorts();
         fillTankFromBucket(1, coolantTank);
         // Pull coolant from an adjacent cooling tank, eject scalding water out.
         for (Direction dir : Direction.values()) {
@@ -403,16 +586,20 @@ public class MachineBlockEntity extends BlockEntity {
                 transfer(scaldingTank, other.scaldingTank, 100);
             }
         }
-        maxProgress = ringSize >= 15 ? 200 : ringSize >= 11 ? 350 : 600;
-        if (!canProcess()) {
+        TransmutationRecipes.Recipe recipe = currentRecipe();
+        if (recipe != null) {
+            int speed = ringSize >= 15 ? 200 : ringSize >= 11 ? 350 : 600;
+            maxProgress = Math.max(20, recipe.baseTicks() * speed / 600);
+        }
+        if (!canProcess(recipe)) {
             if (progress != 0) { progress = 0; craftCoolantPaid = 0; setChanged(); }
             return;
         }
-        int drain = Math.max(1, STEAM_PER_DIAMOND / maxProgress);
+        int drain = Math.max(1, recipe.steam() / maxProgress);
         if (steam < drain) return;
         steam -= drain;
         progress++;
-        int shouldPay = progress * COOLANT_PER_CRAFT / maxProgress;
+        int shouldPay = progress * recipe.coolant() / maxProgress;
         if (shouldPay > craftCoolantPaid) {
             coolantTank.drain(shouldPay - craftCoolantPaid, IFluidHandler.FluidAction.EXECUTE);
             craftCoolantPaid = shouldPay;
@@ -420,10 +607,10 @@ public class MachineBlockEntity extends BlockEntity {
         if (progress >= maxProgress) {
             progress = 0;
             craftCoolantPaid = 0;
-            inventory.getStackInSlot(0).shrink(COAL_PER_DIAMOND);
-            scaldingTank.fill(new FluidStack(AtomicForge.SCALDING_WATER.get(), COOLANT_PER_CRAFT),
+            inventory.getStackInSlot(0).shrink(recipe.inputCount());
+            scaldingTank.fill(new FluidStack(AtomicForge.SCALDING_WATER.get(), recipe.coolant()),
                     IFluidHandler.FluidAction.EXECUTE);
-            addToSlot(2, new ItemStack(Items.DIAMOND));
+            addToSlot(2, new ItemStack(recipe.output(), recipe.outputCount()));
             addToSlot(3, new ItemStack(AtomicForge.RADIOACTIVE_WASTE.get()));
         }
         if (tickCount % 20 == 0) setChanged();
@@ -592,6 +779,7 @@ public class MachineBlockEntity extends BlockEntity {
         tag.putInt("jobUnit", jobUnit);
         tag.putInt("jobTime", jobTime);
         tag.putInt("jobSteam", jobSteamCost);
+        tag.putBoolean("ringManualOff", ringManualOff);
     }
 
     @Override
@@ -612,5 +800,6 @@ public class MachineBlockEntity extends BlockEntity {
         if (tag.contains("jobUnit")) jobUnit = tag.getInt("jobUnit");
         if (tag.contains("jobTime")) jobTime = tag.getInt("jobTime");
         jobSteamCost = tag.getInt("jobSteam");
+        ringManualOff = tag.getBoolean("ringManualOff");
     }
 }

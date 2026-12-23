@@ -22,7 +22,7 @@ Version rule: every build +0.0.1, ten builds = 0.1.0, a hundred = 1.0.0.
 ## Quick start
 
 1. Boiler next to steam pipes, pipes to the controller.
-2. Coil ring flat on the ground, controller in the centre, same height.
+2. Core in the centre, coil ring flat around it, controller outside touching a side coil.
 3. Feed boiler coal + water. Feed controller 8 coal + cold water.
 4. Wait. Diamond + waste come out. Bin the waste.
 
@@ -48,3 +48,21 @@ Not boot-tested yet.
   water / cold / ice / scalding water. Steam stays in the Steam Pipe.
 - Jade optional: look at a machine for steam, coolant, progress, ring.
 - Mekanism hookup planned later.
+
+## v0.0.6
+- New clean machine GUI: side tank gauges, labelled slots, progress
+  arrow, inventory below. No text overlap. Controller GUI is info
+  only (no inventory) - feed it through ring ports / pipes.
+- Ring forms into one structure: coils join with glowing beam arms,
+  corners turn, core lights a beam column. Incomplete = separate.
+- Accelerator Core in the centre; controller outside beside the ring.
+- Input/Output/Fluid ports can sit in ring sides (corners stay coil).
+  Max ports = ring size - 5 (7x7: 2, 16x16: 11). Ring ports feed and
+  drain the controller across the ring.
+- Transmutation recipes: coal->diamond, copper->iron, sugar->redstone,
+  quartz->amethyst, iron->gold (9x9+), diamond->emerald and
+  gold->netherite scrap (11x11+). JEI optional category shows steam,
+  coolant, time and ring size.
+- Wrench: rotate (side click), configure side (top click), form/un-form
+  ring (click ring), sneak-click dismantle keeping contents stored.
+- Bucket icons redrawn: cold blue, ice pale, scalding orange.

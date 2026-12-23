@@ -2,6 +2,9 @@ package com.arzh.atomicforge;
 
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
@@ -50,6 +53,18 @@ public class MachineBlock extends HorizontalDirectionalBlock implements EntityBl
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
     }
 
+    @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state,
+                            @Nullable LivingEntity placer, ItemStack stack) {
+        super.setPlacedBy(level, pos, state, placer, stack);
+        CustomData data = stack.get(DataComponents.BLOCK_ENTITY_DATA);
+        if (data != null && !level.isClientSide
+                && level.getBlockEntity(pos) instanceof MachineBlockEntity machine) {
+            machine.loadWithComponents(data.copyTag(), level.registryAccess());
+            machine.setChanged();
+        }
+    }
+
     @Nullable
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
@@ -82,7 +97,11 @@ public class MachineBlock extends HorizontalDirectionalBlock implements EntityBl
 
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moved) {
-        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof MachineBlockEntity machine) {
+        if (!state.is(newState.getBlock()) && kind == MachineKind.CONTROLLER) {
+            MachineBlockEntity.clearFormedAround(level, pos);
+        }
+        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof MachineBlockEntity machine
+                && !machine.dismantling) {
             for (int i = 0; i < machine.inventory.getSlots(); i++) {
                 ItemStack stack = machine.inventory.getStackInSlot(i);
                 if (!stack.isEmpty()) Block.popResource(level, pos, stack.copy());
