@@ -59,28 +59,28 @@ public class AtomicForge {
 
     public static final DeferredHolder<Fluid, BaseFlowingFluid.Source> COLD_WATER = FLUIDS.register(
             "cold_water", () -> new BaseFlowingFluid.Source(new BaseFlowingFluid.Properties(
-                    COLD_WATER_TYPE, () -> COLD_WATER.get(), () -> COLD_WATER_FLOWING.get())
-                    .bucket(() -> COLD_WATER_BUCKET.get()).block(() -> COLD_WATER_BLOCK.get())));
+                    COLD_WATER_TYPE, () -> AtomicForge.COLD_WATER.get(), () -> AtomicForge.COLD_WATER_FLOWING.get())
+                    .bucket(() -> AtomicForge.COLD_WATER_BUCKET.get()).block(() -> AtomicForge.COLD_WATER_BLOCK.get())));
     public static final DeferredHolder<Fluid, BaseFlowingFluid.Flowing> COLD_WATER_FLOWING = FLUIDS.register(
             "flowing_cold_water", () -> new BaseFlowingFluid.Flowing(new BaseFlowingFluid.Properties(
-                    COLD_WATER_TYPE, () -> COLD_WATER.get(), () -> COLD_WATER_FLOWING.get())
-                    .bucket(() -> COLD_WATER_BUCKET.get()).block(() -> COLD_WATER_BLOCK.get())));
+                    COLD_WATER_TYPE, () -> AtomicForge.COLD_WATER.get(), () -> AtomicForge.COLD_WATER_FLOWING.get())
+                    .bucket(() -> AtomicForge.COLD_WATER_BUCKET.get()).block(() -> AtomicForge.COLD_WATER_BLOCK.get())));
     public static final DeferredHolder<Fluid, BaseFlowingFluid.Source> ICE_WATER = FLUIDS.register(
             "ice_water", () -> new BaseFlowingFluid.Source(new BaseFlowingFluid.Properties(
-                    ICE_WATER_TYPE, () -> ICE_WATER.get(), () -> ICE_WATER_FLOWING.get())
-                    .bucket(() -> ICE_WATER_BUCKET.get()).block(() -> ICE_WATER_BLOCK.get())));
+                    ICE_WATER_TYPE, () -> AtomicForge.ICE_WATER.get(), () -> AtomicForge.ICE_WATER_FLOWING.get())
+                    .bucket(() -> AtomicForge.ICE_WATER_BUCKET.get()).block(() -> AtomicForge.ICE_WATER_BLOCK.get())));
     public static final DeferredHolder<Fluid, BaseFlowingFluid.Flowing> ICE_WATER_FLOWING = FLUIDS.register(
             "flowing_ice_water", () -> new BaseFlowingFluid.Flowing(new BaseFlowingFluid.Properties(
-                    ICE_WATER_TYPE, () -> ICE_WATER.get(), () -> ICE_WATER_FLOWING.get())
-                    .bucket(() -> ICE_WATER_BUCKET.get()).block(() -> ICE_WATER_BLOCK.get())));
+                    ICE_WATER_TYPE, () -> AtomicForge.ICE_WATER.get(), () -> AtomicForge.ICE_WATER_FLOWING.get())
+                    .bucket(() -> AtomicForge.ICE_WATER_BUCKET.get()).block(() -> AtomicForge.ICE_WATER_BLOCK.get())));
     public static final DeferredHolder<Fluid, BaseFlowingFluid.Source> SCALDING_WATER = FLUIDS.register(
             "scalding_water", () -> new BaseFlowingFluid.Source(new BaseFlowingFluid.Properties(
-                    SCALDING_WATER_TYPE, () -> SCALDING_WATER.get(), () -> SCALDING_WATER_FLOWING.get())
-                    .bucket(() -> SCALDING_WATER_BUCKET.get()).block(() -> SCALDING_WATER_BLOCK.get())));
+                    SCALDING_WATER_TYPE, () -> AtomicForge.SCALDING_WATER.get(), () -> AtomicForge.SCALDING_WATER_FLOWING.get())
+                    .bucket(() -> AtomicForge.SCALDING_WATER_BUCKET.get()).block(() -> AtomicForge.SCALDING_WATER_BLOCK.get())));
     public static final DeferredHolder<Fluid, BaseFlowingFluid.Flowing> SCALDING_WATER_FLOWING = FLUIDS.register(
             "flowing_scalding_water", () -> new BaseFlowingFluid.Flowing(new BaseFlowingFluid.Properties(
-                    SCALDING_WATER_TYPE, () -> SCALDING_WATER.get(), () -> SCALDING_WATER_FLOWING.get())
-                    .bucket(() -> SCALDING_WATER_BUCKET.get()).block(() -> SCALDING_WATER_BLOCK.get())));
+                    SCALDING_WATER_TYPE, () -> AtomicForge.SCALDING_WATER.get(), () -> AtomicForge.SCALDING_WATER_FLOWING.get())
+                    .bucket(() -> AtomicForge.SCALDING_WATER_BUCKET.get()).block(() -> AtomicForge.SCALDING_WATER_BLOCK.get())));
 
     private static BlockBehaviour.Properties machineProps() {
         return BlockBehaviour.Properties.of()
@@ -95,7 +95,7 @@ public class AtomicForge {
         return BlockBehaviour.Properties.of()
                 .mapColor(MapColor.WATER)
                 .replaceable()
-                .noCollision()
+                .noCollission()
                 .strength(100.0f)
                 .pushReaction(PushReaction.DESTROY)
                 .noLootTable()
