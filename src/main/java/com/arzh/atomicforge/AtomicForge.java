@@ -3,6 +3,7 @@ package com.arzh.atomicforge;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -59,14 +60,14 @@ public class AtomicForge {
     public static final DeferredBlock<MachineBlock> OUTPUT_PORT =
             BLOCKS.register("output_port", () -> new MachineBlock(machineProps(), MachineKind.OUTPUT_PORT));
 
-    public static final DeferredItem<Item> STEAM_BOILER_ITEM = ITEMS.registerSimpleBlockItem(STEAM_BOILER);
-    public static final DeferredItem<Item> STEAM_PIPE_ITEM = ITEMS.registerSimpleBlockItem(STEAM_PIPE);
-    public static final DeferredItem<Item> CONTROLLER_ITEM = ITEMS.registerSimpleBlockItem(ACCELERATOR_CONTROLLER);
-    public static final DeferredItem<Item> COIL_ITEM = ITEMS.registerSimpleBlockItem(ACCELERATOR_COIL);
-    public static final DeferredItem<Item> CHILLER_ITEM = ITEMS.registerSimpleBlockItem(CHILLER);
-    public static final DeferredItem<Item> WASTE_BIN_ITEM = ITEMS.registerSimpleBlockItem(WASTE_BIN);
-    public static final DeferredItem<Item> INPUT_PORT_ITEM = ITEMS.registerSimpleBlockItem(INPUT_PORT);
-    public static final DeferredItem<Item> OUTPUT_PORT_ITEM = ITEMS.registerSimpleBlockItem(OUTPUT_PORT);
+    public static final DeferredItem<BlockItem> STEAM_BOILER_ITEM = ITEMS.registerSimpleBlockItem(STEAM_BOILER);
+    public static final DeferredItem<BlockItem> STEAM_PIPE_ITEM = ITEMS.registerSimpleBlockItem(STEAM_PIPE);
+    public static final DeferredItem<BlockItem> CONTROLLER_ITEM = ITEMS.registerSimpleBlockItem(ACCELERATOR_CONTROLLER);
+    public static final DeferredItem<BlockItem> COIL_ITEM = ITEMS.registerSimpleBlockItem(ACCELERATOR_COIL);
+    public static final DeferredItem<BlockItem> CHILLER_ITEM = ITEMS.registerSimpleBlockItem(CHILLER);
+    public static final DeferredItem<BlockItem> WASTE_BIN_ITEM = ITEMS.registerSimpleBlockItem(WASTE_BIN);
+    public static final DeferredItem<BlockItem> INPUT_PORT_ITEM = ITEMS.registerSimpleBlockItem(INPUT_PORT);
+    public static final DeferredItem<BlockItem> OUTPUT_PORT_ITEM = ITEMS.registerSimpleBlockItem(OUTPUT_PORT);
 
     public static final DeferredItem<WrenchItem> WRENCH =
             ITEMS.register("wrench", () -> new WrenchItem(new Item.Properties().stacksTo(1)));
