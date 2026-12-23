@@ -201,13 +201,14 @@ public class AtomicForge {
         event.registerBlock(Capabilities.ItemHandler.BLOCK,
                 (level, pos, state, be, side) ->
                         be instanceof MachineBlockEntity machine ? machine.itemHandler() : null,
-                STEAM_BOILER.get(), ACCELERATOR_CONTROLLER.get(), CHILLER.get(),
+                STEAM_BOILER.get(), STEAM_PIPE.get(), ACCELERATOR_CONTROLLER.get(), CHILLER.get(),
                 WASTE_BIN.get(), INPUT_PORT.get(), OUTPUT_PORT.get(),
                 CRUSHER.get(), COOLING_TANK.get(), FLUID_OUTPUT_PORT.get());
         event.registerBlock(Capabilities.FluidHandler.BLOCK,
                 (level, pos, state, be, side) ->
                         be instanceof MachineBlockEntity machine ? machine.fluidHandler() : null,
-                STEAM_BOILER.get(), ACCELERATOR_CONTROLLER.get(), CHILLER.get(),
-                COOLING_TANK.get(), FLUID_OUTPUT_PORT.get());
+                STEAM_BOILER.get(), STEAM_PIPE.get(), ACCELERATOR_CONTROLLER.get(), CHILLER.get(),
+                WASTE_BIN.get(), INPUT_PORT.get(), OUTPUT_PORT.get(),
+                CRUSHER.get(), COOLING_TANK.get(), FLUID_OUTPUT_PORT.get());
     }
 }

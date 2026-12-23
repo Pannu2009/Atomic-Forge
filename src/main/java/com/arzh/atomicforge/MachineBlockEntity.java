@@ -104,13 +104,48 @@ public class MachineBlockEntity extends BlockEntity {
         return inventory;
     }
 
+    // Combined handler so Pipez / other fluid pipes can fill and drain
+    // every tank a machine has (e.g. chiller water in + coolant out).
     public IFluidHandler fluidHandler() {
-        return switch (kind) {
-            case BOILER, CHILLER -> waterTank;
-            case CONTROLLER -> coolantTank;
-            case COOLING_TANK -> storageTank;
-            case FLUID_OUTPUT_PORT -> scaldingTank;
-            default -> null;
+        FluidTank[] tanks = switch (kind) {
+            case BOILER -> new FluidTank[]{waterTank};
+            case CHILLER -> new FluidTank[]{waterTank, coolantTank};
+            case CONTROLLER -> new FluidTank[]{coolantTank, scaldingTank};
+            case COOLING_TANK -> new FluidTank[]{storageTank};
+            case FLUID_OUTPUT_PORT -> new FluidTank[]{scaldingTank};
+            default -> new FluidTank[0];
+        };
+        if (tanks.length == 0) return null;
+        return new IFluidHandler() {
+            @Override public int getTanks() { return tanks.length; }
+            @Override public FluidStack getFluidInTank(int tank) { return tanks[tank].getFluid(); }
+            @Override public int getTankCapacity(int tank) { return tanks[tank].getCapacity(); }
+            @Override public boolean isFluidValid(int tank, FluidStack stack) {
+                return tanks[tank].isFluidValid(stack);
+            }
+            @Override public int fill(FluidStack resource, FluidAction action) {
+                int best = 0; FluidTank bestTank = null;
+                for (FluidTank tank : tanks) {
+                    int accepted = tank.fill(resource, FluidAction.SIMULATE);
+                    if (accepted > best) { best = accepted; bestTank = tank; }
+                }
+                if (bestTank == null || best == 0) return 0;
+                return action.execute() ? bestTank.fill(resource, action) : best;
+            }
+            @Override public FluidStack drain(FluidStack resource, FluidAction action) {
+                for (FluidTank tank : tanks) {
+                    if (!tank.isEmpty() && tank.getFluid().getFluid() == resource.getFluid()) {
+                        return tank.drain(resource, action);
+                    }
+                }
+                return FluidStack.EMPTY;
+            }
+            @Override public FluidStack drain(int maxDrain, FluidAction action) {
+                for (FluidTank tank : tanks) {
+                    if (!tank.isEmpty()) return tank.drain(maxDrain, action);
+                }
+                return FluidStack.EMPTY;
+            }
         };
     }
 
@@ -311,11 +346,15 @@ public class MachineBlockEntity extends BlockEntity {
     public int checkRing() {
         if (level == null) return 0;
         int best = 0;
-        for (int r = 3; r <= 7; r++) {
+        for (int size = 7; size <= MAX_RING_SIZE; size++) {
+            // Odd: controller centre. Even: controller one off centre,
+            // matching the Patchouli blueprint exactly.
+            int min = size % 2 == 1 ? -(size / 2) : -(size / 2 - 1);
+            int max = min + size - 1;
             boolean complete = true;
-            for (int x = -r; x <= r && complete; x++) {
-                for (int z = -r; z <= r; z++) {
-                    if (Math.abs(x) != r && Math.abs(z) != r) continue;
+            for (int x = min; x <= max && complete; x++) {
+                for (int z = min; z <= max; z++) {
+                    if (x != min && x != max && z != min && z != max) continue;
                     if (!level.getBlockState(worldPosition.offset(x, 0, z))
                             .is(AtomicForge.ACCELERATOR_COIL.get())) {
                         complete = false;
@@ -323,7 +362,7 @@ public class MachineBlockEntity extends BlockEntity {
                     }
                 }
             }
-            if (complete) best = 2 * r + 1;
+            if (complete) best = size;
         }
         ringSize = best;
         return best;

@@ -1,171 +1,106 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "metal_dark": "atomicforge:block/metal_dark",
-    "metal_light": "atomicforge:block/metal_light",
-    "waste_green": "atomicforge:block/waste_green",
-    "hazard": "atomicforge:block/hazard",
-    "bin_front": "atomicforge:block/bin_front",
-    "particle": "atomicforge:block/waste_green"
+    "side": "atomicforge:block/machine_side",
+    "dark": "atomicforge:block/metal_dark",
+    "light": "atomicforge:block/metal_light",
+    "front": "atomicforge:block/bin_front",
+    "particle": "atomicforge:block/machine_side"
   },
   "elements": [
     {
       "from": [
-        3,
-        0,
-        3
-      ],
-      "to": [
-        13,
-        4,
-        13
-      ],
-      "faces": {
-        "north": {
-          "texture": "#bin_front"
-        },
-        "south": {
-          "texture": "#metal_dark"
-        },
-        "east": {
-          "texture": "#metal_dark"
-        },
-        "west": {
-          "texture": "#metal_dark"
-        },
-        "up": {
-          "texture": "#metal_dark"
-        },
-        "down": {
-          "texture": "#metal_dark"
-        }
-      }
-    },
-    {
-      "from": [
         2,
-        4,
+        0,
         2
       ],
       "to": [
         14,
-        10,
+        12,
         14
       ],
       "faces": {
         "north": {
-          "texture": "#bin_front"
+          "texture": "#front"
         },
         "south": {
-          "texture": "#waste_green"
+          "texture": "#side"
         },
         "east": {
-          "texture": "#waste_green"
+          "texture": "#side"
         },
         "west": {
-          "texture": "#waste_green"
+          "texture": "#side"
         },
         "up": {
-          "texture": "#waste_green"
+          "texture": "#side"
         },
         "down": {
-          "texture": "#waste_green"
+          "texture": "#dark"
         }
       }
     },
     {
       "from": [
         1,
-        10,
+        12,
         1
       ],
       "to": [
         15,
-        13,
+        14,
         15
       ],
       "faces": {
         "north": {
-          "texture": "#metal_dark"
+          "texture": "#dark"
         },
         "south": {
-          "texture": "#metal_dark"
+          "texture": "#dark"
         },
         "east": {
-          "texture": "#metal_dark"
+          "texture": "#dark"
         },
         "west": {
-          "texture": "#metal_dark"
+          "texture": "#dark"
         },
         "up": {
-          "texture": "#metal_dark"
+          "texture": "#dark"
         },
         "down": {
-          "texture": "#metal_dark"
-        }
-      }
-    },
-    {
-      "from": [
-        2,
-        13,
-        2
-      ],
-      "to": [
-        14,
-        15,
-        14
-      ],
-      "faces": {
-        "north": {
-          "texture": "#hazard"
-        },
-        "south": {
-          "texture": "#hazard"
-        },
-        "east": {
-          "texture": "#hazard"
-        },
-        "west": {
-          "texture": "#hazard"
-        },
-        "up": {
-          "texture": "#hazard"
-        },
-        "down": {
-          "texture": "#hazard"
+          "texture": "#dark"
         }
       }
     },
     {
       "from": [
         6,
-        15,
+        14,
         6
       ],
       "to": [
         10,
-        17,
+        15,
         10
       ],
       "faces": {
         "north": {
-          "texture": "#metal_light"
+          "texture": "#light"
         },
         "south": {
-          "texture": "#metal_light"
+          "texture": "#light"
         },
         "east": {
-          "texture": "#metal_light"
+          "texture": "#light"
         },
         "west": {
-          "texture": "#metal_light"
+          "texture": "#light"
         },
         "up": {
-          "texture": "#metal_light"
+          "texture": "#light"
         },
         "down": {
-          "texture": "#metal_light"
+          "texture": "#light"
         }
       }
     }

@@ -6,14 +6,14 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Flat square of Accelerator Coils around the controller, all at the same height. Controller in the centre.$(br2)Smallest ring: 7x7. Bigger rings run faster and cost more steam. Design cap: 16x16.",
-      "title": "Ring Rules"
+      "title": "Ring Rules",
+      "text": "Flat square of Accelerator Coils around the controller, same height.$(br2)Odd rings: controller dead centre. Even rings: controller one block off centre, exactly as the blueprint shows.$(br2)7x7-10x10: Cold Water (4C) is enough. 11x11-16x16: Ice Water (-15C) needed. Bigger ring = faster, more steam."
     },
     {
       "type": "patchouli:multiblock",
-      "name": "7x7 Ring (minimum)",
+      "name": "7x7 Ring",
       "enable_visualize": true,
-      "text": "24 coils + controller centre. First ring.",
+      "text": "24 coils. Coolant: Cold Water 4C.",
       "multiblock": {
         "pattern": [
           [
@@ -35,9 +35,34 @@
     },
     {
       "type": "patchouli:multiblock",
+      "name": "8x8 Ring",
+      "enable_visualize": true,
+      "text": "28 coils. Coolant: Cold Water 4C.",
+      "multiblock": {
+        "pattern": [
+          [
+            "CCCCCCCC",
+            "C      C",
+            "C      C",
+            "C  0   C",
+            "C      C",
+            "C      C",
+            "C      C",
+            "CCCCCCCC"
+          ]
+        ],
+        "mapping": {
+          "C": "atomicforge:accelerator_coil",
+          "0": "atomicforge:accelerator_controller",
+          " ": "minecraft:air"
+        }
+      }
+    },
+    {
+      "type": "patchouli:multiblock",
       "name": "9x9 Ring",
       "enable_visualize": true,
-      "text": "32 coils. Faster than 7x7.",
+      "text": "32 coils. Coolant: Cold Water 4C.",
       "multiblock": {
         "pattern": [
           [
@@ -60,9 +85,219 @@
       }
     },
     {
+      "type": "patchouli:multiblock",
+      "name": "10x10 Ring",
+      "enable_visualize": true,
+      "text": "36 coils. Coolant: Cold Water 4C.",
+      "multiblock": {
+        "pattern": [
+          [
+            "CCCCCCCCCC",
+            "C        C",
+            "C        C",
+            "C        C",
+            "C   0    C",
+            "C        C",
+            "C        C",
+            "C        C",
+            "C        C",
+            "CCCCCCCCCC"
+          ]
+        ],
+        "mapping": {
+          "C": "atomicforge:accelerator_coil",
+          "0": "atomicforge:accelerator_controller",
+          " ": "minecraft:air"
+        }
+      }
+    },
+    {
+      "type": "patchouli:multiblock",
+      "name": "11x11 Ring",
+      "enable_visualize": true,
+      "text": "40 coils. Coolant: Ice Water -15C.",
+      "multiblock": {
+        "pattern": [
+          [
+            "CCCCCCCCCCC",
+            "C         C",
+            "C         C",
+            "C         C",
+            "C         C",
+            "C    0    C",
+            "C         C",
+            "C         C",
+            "C         C",
+            "C         C",
+            "CCCCCCCCCCC"
+          ]
+        ],
+        "mapping": {
+          "C": "atomicforge:accelerator_coil",
+          "0": "atomicforge:accelerator_controller",
+          " ": "minecraft:air"
+        }
+      }
+    },
+    {
+      "type": "patchouli:multiblock",
+      "name": "12x12 Ring",
+      "enable_visualize": true,
+      "text": "44 coils. Coolant: Ice Water -15C.",
+      "multiblock": {
+        "pattern": [
+          [
+            "CCCCCCCCCCCC",
+            "C          C",
+            "C          C",
+            "C          C",
+            "C          C",
+            "C    0     C",
+            "C          C",
+            "C          C",
+            "C          C",
+            "C          C",
+            "C          C",
+            "CCCCCCCCCCCC"
+          ]
+        ],
+        "mapping": {
+          "C": "atomicforge:accelerator_coil",
+          "0": "atomicforge:accelerator_controller",
+          " ": "minecraft:air"
+        }
+      }
+    },
+    {
+      "type": "patchouli:multiblock",
+      "name": "13x13 Ring",
+      "enable_visualize": true,
+      "text": "48 coils. Coolant: Ice Water -15C.",
+      "multiblock": {
+        "pattern": [
+          [
+            "CCCCCCCCCCCCC",
+            "C           C",
+            "C           C",
+            "C           C",
+            "C           C",
+            "C           C",
+            "C     0     C",
+            "C           C",
+            "C           C",
+            "C           C",
+            "C           C",
+            "C           C",
+            "CCCCCCCCCCCCC"
+          ]
+        ],
+        "mapping": {
+          "C": "atomicforge:accelerator_coil",
+          "0": "atomicforge:accelerator_controller",
+          " ": "minecraft:air"
+        }
+      }
+    },
+    {
+      "type": "patchouli:multiblock",
+      "name": "14x14 Ring",
+      "enable_visualize": true,
+      "text": "52 coils. Coolant: Ice Water -15C.",
+      "multiblock": {
+        "pattern": [
+          [
+            "CCCCCCCCCCCCCC",
+            "C            C",
+            "C            C",
+            "C            C",
+            "C            C",
+            "C            C",
+            "C     0      C",
+            "C            C",
+            "C            C",
+            "C            C",
+            "C            C",
+            "C            C",
+            "C            C",
+            "CCCCCCCCCCCCCC"
+          ]
+        ],
+        "mapping": {
+          "C": "atomicforge:accelerator_coil",
+          "0": "atomicforge:accelerator_controller",
+          " ": "minecraft:air"
+        }
+      }
+    },
+    {
+      "type": "patchouli:multiblock",
+      "name": "15x15 Ring",
+      "enable_visualize": true,
+      "text": "56 coils. Coolant: Ice Water -15C.",
+      "multiblock": {
+        "pattern": [
+          [
+            "CCCCCCCCCCCCCCC",
+            "C             C",
+            "C             C",
+            "C             C",
+            "C             C",
+            "C             C",
+            "C             C",
+            "C      0      C",
+            "C             C",
+            "C             C",
+            "C             C",
+            "C             C",
+            "C             C",
+            "C             C",
+            "CCCCCCCCCCCCCCC"
+          ]
+        ],
+        "mapping": {
+          "C": "atomicforge:accelerator_coil",
+          "0": "atomicforge:accelerator_controller",
+          " ": "minecraft:air"
+        }
+      }
+    },
+    {
+      "type": "patchouli:multiblock",
+      "name": "16x16 Ring",
+      "enable_visualize": true,
+      "text": "60 coils. Coolant: Ice Water -15C.",
+      "multiblock": {
+        "pattern": [
+          [
+            "CCCCCCCCCCCCCCCC",
+            "C              C",
+            "C              C",
+            "C              C",
+            "C              C",
+            "C              C",
+            "C              C",
+            "C      0       C",
+            "C              C",
+            "C              C",
+            "C              C",
+            "C              C",
+            "C              C",
+            "C              C",
+            "C              C",
+            "CCCCCCCCCCCCCCCC"
+          ]
+        ],
+        "mapping": {
+          "C": "atomicforge:accelerator_coil",
+          "0": "atomicforge:accelerator_controller",
+          " ": "minecraft:air"
+        }
+      }
+    },
+    {
       "type": "patchouli:text",
-      "text": "Sizes checked: 7 / 9 / 11 / 13 / 15.$(br)Run time drops as the ring grows: about 600 / 350 / 200 ticks on the bigger rings.$(br2)If the GUI says no ring, check the corners and that the controller is dead centre.",
-      "title": "Ring Sizes"
+      "title": "Compat",
+      "text": "Pipez (optional): item pipes feed machines and ports, fluid pipes move water, cold water, ice water and scalding water. Steam stays in our Steam Pipe for now.$(br2)Jade (optional): look at a machine to see steam, coolant, progress and ring size.$(br2)Mekanism hookup: planned later."
     }
   ]
 }

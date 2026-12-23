@@ -20,5 +20,6 @@
   "item.atomicforge.scalding_water_bucket": "Scalding Water Bucket",
   "fluid.atomicforge.cold_water": "Cold Water (4C)",
   "fluid.atomicforge.ice_water": "Ice Water (-15C)",
-  "fluid.atomicforge.scalding_water": "Scalding Water (85C)"
+  "fluid.atomicforge.scalding_water": "Scalding Water (85C)",
+  "config.jade.plugin_atomicforge.machine": "Atomic Forge machine info"
 }

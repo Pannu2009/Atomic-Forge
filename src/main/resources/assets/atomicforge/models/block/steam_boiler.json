@@ -1,145 +1,17 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "metal_dark": "atomicforge:block/metal_dark",
-    "metal_light": "atomicforge:block/metal_light",
-    "copper": "atomicforge:block/copper",
-    "boiler_front": "atomicforge:block/boiler_front",
-    "particle": "atomicforge:block/metal_dark"
+    "side": "atomicforge:block/machine_side",
+    "dark": "atomicforge:block/metal_dark",
+    "light": "atomicforge:block/metal_light",
+    "front": "atomicforge:block/boiler_front",
+    "particle": "atomicforge:block/machine_side"
   },
   "elements": [
     {
       "from": [
-        2,
-        0,
-        2
-      ],
-      "to": [
-        5,
-        3,
-        5
-      ],
-      "faces": {
-        "north": {
-          "texture": "#metal_dark"
-        },
-        "south": {
-          "texture": "#metal_dark"
-        },
-        "east": {
-          "texture": "#metal_dark"
-        },
-        "west": {
-          "texture": "#metal_dark"
-        },
-        "up": {
-          "texture": "#metal_dark"
-        },
-        "down": {
-          "texture": "#metal_dark"
-        }
-      }
-    },
-    {
-      "from": [
-        11,
-        0,
-        2
-      ],
-      "to": [
-        14,
-        3,
-        5
-      ],
-      "faces": {
-        "north": {
-          "texture": "#metal_dark"
-        },
-        "south": {
-          "texture": "#metal_dark"
-        },
-        "east": {
-          "texture": "#metal_dark"
-        },
-        "west": {
-          "texture": "#metal_dark"
-        },
-        "up": {
-          "texture": "#metal_dark"
-        },
-        "down": {
-          "texture": "#metal_dark"
-        }
-      }
-    },
-    {
-      "from": [
-        2,
-        0,
-        11
-      ],
-      "to": [
-        5,
-        3,
-        14
-      ],
-      "faces": {
-        "north": {
-          "texture": "#metal_dark"
-        },
-        "south": {
-          "texture": "#metal_dark"
-        },
-        "east": {
-          "texture": "#metal_dark"
-        },
-        "west": {
-          "texture": "#metal_dark"
-        },
-        "up": {
-          "texture": "#metal_dark"
-        },
-        "down": {
-          "texture": "#metal_dark"
-        }
-      }
-    },
-    {
-      "from": [
-        11,
-        0,
-        11
-      ],
-      "to": [
-        14,
-        3,
-        14
-      ],
-      "faces": {
-        "north": {
-          "texture": "#metal_dark"
-        },
-        "south": {
-          "texture": "#metal_dark"
-        },
-        "east": {
-          "texture": "#metal_dark"
-        },
-        "west": {
-          "texture": "#metal_dark"
-        },
-        "up": {
-          "texture": "#metal_dark"
-        },
-        "down": {
-          "texture": "#metal_dark"
-        }
-      }
-    },
-    {
-      "from": [
         1,
-        3,
+        1,
         1
       ],
       "to": [
@@ -149,22 +21,214 @@
       ],
       "faces": {
         "north": {
-          "texture": "#boiler_front"
+          "texture": "#front"
         },
         "south": {
-          "texture": "#metal_dark"
+          "texture": "#side"
         },
         "east": {
-          "texture": "#metal_dark"
+          "texture": "#side"
         },
         "west": {
-          "texture": "#metal_dark"
+          "texture": "#side"
         },
         "up": {
-          "texture": "#metal_dark"
+          "texture": "#side"
         },
         "down": {
-          "texture": "#metal_dark"
+          "texture": "#dark"
+        }
+      }
+    },
+    {
+      "from": [
+        10,
+        13,
+        10
+      ],
+      "to": [
+        14,
+        17,
+        14
+      ],
+      "faces": {
+        "north": {
+          "texture": "#dark"
+        },
+        "south": {
+          "texture": "#dark"
+        },
+        "east": {
+          "texture": "#dark"
+        },
+        "west": {
+          "texture": "#dark"
+        },
+        "up": {
+          "texture": "#dark"
+        },
+        "down": {
+          "texture": "#dark"
+        }
+      }
+    },
+    {
+      "from": [
+        9,
+        16,
+        9
+      ],
+      "to": [
+        15,
+        17,
+        15
+      ],
+      "faces": {
+        "north": {
+          "texture": "#light"
+        },
+        "south": {
+          "texture": "#light"
+        },
+        "east": {
+          "texture": "#light"
+        },
+        "west": {
+          "texture": "#light"
+        },
+        "up": {
+          "texture": "#light"
+        },
+        "down": {
+          "texture": "#light"
+        }
+      }
+    },
+    {
+      "from": [
+        2,
+        0,
+        2
+      ],
+      "to": [
+        5,
+        1,
+        5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#dark"
+        },
+        "south": {
+          "texture": "#dark"
+        },
+        "east": {
+          "texture": "#dark"
+        },
+        "west": {
+          "texture": "#dark"
+        },
+        "up": {
+          "texture": "#dark"
+        },
+        "down": {
+          "texture": "#dark"
+        }
+      }
+    },
+    {
+      "from": [
+        11,
+        0,
+        2
+      ],
+      "to": [
+        14,
+        1,
+        5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#dark"
+        },
+        "south": {
+          "texture": "#dark"
+        },
+        "east": {
+          "texture": "#dark"
+        },
+        "west": {
+          "texture": "#dark"
+        },
+        "up": {
+          "texture": "#dark"
+        },
+        "down": {
+          "texture": "#dark"
+        }
+      }
+    },
+    {
+      "from": [
+        2,
+        0,
+        11
+      ],
+      "to": [
+        5,
+        1,
+        14
+      ],
+      "faces": {
+        "north": {
+          "texture": "#dark"
+        },
+        "south": {
+          "texture": "#dark"
+        },
+        "east": {
+          "texture": "#dark"
+        },
+        "west": {
+          "texture": "#dark"
+        },
+        "up": {
+          "texture": "#dark"
+        },
+        "down": {
+          "texture": "#dark"
+        }
+      }
+    },
+    {
+      "from": [
+        11,
+        0,
+        11
+      ],
+      "to": [
+        14,
+        1,
+        14
+      ],
+      "faces": {
+        "north": {
+          "texture": "#dark"
+        },
+        "south": {
+          "texture": "#dark"
+        },
+        "east": {
+          "texture": "#dark"
+        },
+        "west": {
+          "texture": "#dark"
+        },
+        "up": {
+          "texture": "#dark"
+        },
+        "down": {
+          "texture": "#dark"
         }
       }
     },
@@ -175,188 +239,28 @@
         3
       ],
       "to": [
-        13,
+        6,
         15,
-        13
-      ],
-      "faces": {
-        "north": {
-          "texture": "#metal_light"
-        },
-        "south": {
-          "texture": "#metal_light"
-        },
-        "east": {
-          "texture": "#metal_light"
-        },
-        "west": {
-          "texture": "#metal_light"
-        },
-        "up": {
-          "texture": "#metal_light"
-        },
-        "down": {
-          "texture": "#metal_light"
-        }
-      }
-    },
-    {
-      "from": [
-        10,
-        15,
-        10
-      ],
-      "to": [
-        14,
-        20,
-        14
-      ],
-      "faces": {
-        "north": {
-          "texture": "#copper"
-        },
-        "south": {
-          "texture": "#copper"
-        },
-        "east": {
-          "texture": "#copper"
-        },
-        "west": {
-          "texture": "#copper"
-        },
-        "up": {
-          "texture": "#copper"
-        },
-        "down": {
-          "texture": "#copper"
-        }
-      }
-    },
-    {
-      "from": [
-        9,
-        20,
-        9
-      ],
-      "to": [
-        15,
-        21,
-        15
-      ],
-      "faces": {
-        "north": {
-          "texture": "#metal_dark"
-        },
-        "south": {
-          "texture": "#metal_dark"
-        },
-        "east": {
-          "texture": "#metal_dark"
-        },
-        "west": {
-          "texture": "#metal_dark"
-        },
-        "up": {
-          "texture": "#metal_dark"
-        },
-        "down": {
-          "texture": "#metal_dark"
-        }
-      }
-    },
-    {
-      "from": [
-        0,
-        7,
         6
       ],
-      "to": [
-        2,
-        10,
-        10
-      ],
       "faces": {
         "north": {
-          "texture": "#copper"
+          "texture": "#dark"
         },
         "south": {
-          "texture": "#copper"
+          "texture": "#dark"
         },
         "east": {
-          "texture": "#copper"
+          "texture": "#dark"
         },
         "west": {
-          "texture": "#copper"
+          "texture": "#dark"
         },
         "up": {
-          "texture": "#copper"
+          "texture": "#dark"
         },
         "down": {
-          "texture": "#copper"
-        }
-      }
-    },
-    {
-      "from": [
-        14,
-        7,
-        6
-      ],
-      "to": [
-        16,
-        10,
-        10
-      ],
-      "faces": {
-        "north": {
-          "texture": "#copper"
-        },
-        "south": {
-          "texture": "#copper"
-        },
-        "east": {
-          "texture": "#copper"
-        },
-        "west": {
-          "texture": "#copper"
-        },
-        "up": {
-          "texture": "#copper"
-        },
-        "down": {
-          "texture": "#copper"
-        }
-      }
-    },
-    {
-      "from": [
-        5,
-        5,
-        0
-      ],
-      "to": [
-        11,
-        11,
-        1
-      ],
-      "faces": {
-        "north": {
-          "texture": "#boiler_front"
-        },
-        "south": {
-          "texture": "#boiler_front"
-        },
-        "east": {
-          "texture": "#boiler_front"
-        },
-        "west": {
-          "texture": "#boiler_front"
-        },
-        "up": {
-          "texture": "#boiler_front"
-        },
-        "down": {
-          "texture": "#boiler_front"
+          "texture": "#dark"
         }
       }
     }

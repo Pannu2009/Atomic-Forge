@@ -35,3 +35,16 @@ Not boot-tested yet.
 - Chiller catalyst: snowball 1000mb/4s + small steam; ice block cools 5 buckets at 2s each; packed ice 10; blue ice 5 buckets ice water; crushed ice 250mb/1.2s.
 - Ice Crusher: ice=24 crushed, packed=48, blue=96 (2s). Crushed route gives 6000mb per ice vs 5000mb direct.
 - Cooling Tank 10,000mb, +10,000mb per Tank Upgrade (max 50,000mb). Fluid Output Port drains scalding water to buckets.
+
+## v0.0.5
+- Patchouli Ring Blueprint: visualize pages for every ring 7x7 to 16x16
+  (page 2 = 7x7, then 8x8 ... 16x16). Even rings now work in game too:
+  controller one block off centre, as the blueprint shows.
+- New block look from Chahat's texture pack + design sheet: boiler
+  furnace + chimney, controller atom screen, coil copper rings in a
+  frame, chiller snowflake + fan top, crusher hopper, cooling tank
+  glass blue core, glowing ports, blue wrench.
+- Pipez optional: item pipes feed machines/ports, fluid pipes move
+  water / cold / ice / scalding water. Steam stays in the Steam Pipe.
+- Jade optional: look at a machine for steam, coolant, progress, ring.
+- Mekanism hookup planned later.
