@@ -1,6 +1,0 @@
-{
-  "name": "Machines",
-  "description": "Boiler, pipes, chiller, waste bin and ports. The support blocks that feed the ring.",
-  "icon": "atomicforge:steam_boiler",
-  "sortnum": 0
-}
