@@ -1,0 +1,26 @@
+name: Build Atomic Forge
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build
+        run: ./gradlew build --no-daemon
+      - name: Publish private release (only latest)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          JAR=$(ls build/libs/atomic-forge-*.jar | grep -v sources | head -1)
+          echo "jar=$JAR"
+          TAG="build-${{ github.run_number }}"
+          gh release create "$TAG" "$JAR" --title "Atomic Forge $TAG" --notes "v0.0.1. Requires Patchouli 1.21.1-92 NeoForge. Not boot-tested." || gh release upload "$TAG" "$JAR" --clobber
+          for old in $(gh release list --limit 100 --json tagName -q '.[].tagName' | grep -v "^$TAG$"); do gh release delete "$old" --yes --cleanup-tag; done

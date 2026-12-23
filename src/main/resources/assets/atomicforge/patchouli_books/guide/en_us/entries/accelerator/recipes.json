@@ -1,0 +1,23 @@
+{
+  "name": "Recipes",
+  "category": "atomicforge:accelerator",
+  "icon": "atomicforge:cold_water_bucket",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Test recipe (v0.0.1):$(br2)8 coal + 1 cold water bucket + 4,000 steam$(br)= 1 diamond + 1 radioactive waste$(br2)Empty bucket comes back.",
+      "title": "Coal to Diamond"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Coal and diamond are both carbon (6 protons). The ring squeezes carbon under pressure into diamond.",
+      "title": "Why It Works"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Coming later: copper 29, iron 26, gold 79, quartz, emerald, lapis, redstone, netherite. Proton gap = time + steam cost. Lead (82) to gold (79) will be slow and expensive on purpose.",
+      "title": "Element Table"
+    }
+  ]
+}

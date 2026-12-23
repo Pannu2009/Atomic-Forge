@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "atomicforge:block/output_port",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "atomicforge:block/output_port",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "atomicforge:block/output_port",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "atomicforge:block/output_port",
+      "y": 270
+    }
+  }
+}

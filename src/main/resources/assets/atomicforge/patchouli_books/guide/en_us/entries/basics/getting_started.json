@@ -1,0 +1,23 @@
+{
+  "name": "Getting Started",
+  "category": "atomicforge:basics",
+  "icon": "atomicforge:accelerator_controller",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Atomic Forge turns one element into another. Proton count decides the cost.$(br2)Your first goal: 8 coal + cold water + steam = 1 diamond.",
+      "title": "First Steps"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "1. Build a Steam Boiler and feed it coal + a water bucket.$(br)2. Run Steam Pipes from the boiler to the Accelerator Controller.$(br)3. Build a flat 7x7 coil ring around the controller, same height.$(br)4. Make cold water in the Chiller.$(br)5. Feed the controller and wait.",
+      "title": "Blueprint"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Every run makes radioactive waste. Bin it in the Waste Bin. A full waste slot stops the machine.",
+      "title": "Waste Warning"
+    }
+  ]
+}

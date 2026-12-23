@@ -1,0 +1,25 @@
+{
+  "name": "Chiller",
+  "category": "atomicforge:machines",
+  "icon": "atomicforge:chiller",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:spotlight",
+      "item": "atomicforge:chiller",
+      "text": "Makes cold water for cooling the ring."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "atomicforge:chiller",
+      "title": "Chiller",
+      "text": "Ice or packed ice + water bucket, about 5 seconds."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "atomicforge:cold_water_bucket",
+      "title": "Cold Water",
+      "text": "Or craft it: water bucket + ice."
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "itemGroup.atomicforge": "Atomic Forge",
+  "block.atomicforge.steam_boiler": "Steam Boiler",
+  "block.atomicforge.steam_pipe": "Steam Pipe",
+  "block.atomicforge.accelerator_controller": "Accelerator Controller",
+  "block.atomicforge.accelerator_coil": "Accelerator Coil",
+  "block.atomicforge.chiller": "Chiller",
+  "block.atomicforge.waste_bin": "Radioactive Waste Bin",
+  "block.atomicforge.input_port": "Input Port",
+  "block.atomicforge.output_port": "Output Port",
+  "item.atomicforge.wrench": "Atomic Wrench",
+  "item.atomicforge.radioactive_waste": "Radioactive Waste",
+  "item.atomicforge.cold_water_bucket": "Cold Water Bucket"
+}

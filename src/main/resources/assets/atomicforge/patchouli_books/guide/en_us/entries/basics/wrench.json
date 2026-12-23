@@ -1,0 +1,23 @@
+{
+  "name": "Wrench",
+  "category": "atomicforge:basics",
+  "icon": "atomicforge:wrench",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:spotlight",
+      "item": "atomicforge:wrench",
+      "text": "Right-click a machine with the Atomic Wrench to cycle its side/mode."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "atomicforge:wrench",
+      "title": "Atomic Wrench"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Pipes: auto / input-only / output-only.$(br)Machines: all sides, or one direction at a time. Chat tells you the new mode.",
+      "title": "Modes"
+    }
+  ]
+}

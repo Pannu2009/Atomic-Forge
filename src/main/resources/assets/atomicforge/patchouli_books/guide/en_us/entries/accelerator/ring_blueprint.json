@@ -1,0 +1,68 @@
+{
+  "name": "Ring Blueprint",
+  "category": "atomicforge:accelerator",
+  "icon": "atomicforge:accelerator_coil",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Flat square of Accelerator Coils around the controller, all at the same height. Controller in the centre.$(br2)Smallest ring: 7x7. Bigger rings run faster and cost more steam. Design cap: 16x16.",
+      "title": "Ring Rules"
+    },
+    {
+      "type": "patchouli:multiblock",
+      "name": "7x7 Ring (minimum)",
+      "enable_visualize": true,
+      "text": "24 coils + controller centre. First ring.",
+      "multiblock": {
+        "pattern": [
+          [
+            "CCCCCCC",
+            "C     C",
+            "C     C",
+            "C  0  C",
+            "C     C",
+            "C     C",
+            "CCCCCCC"
+          ]
+        ],
+        "mapping": {
+          "C": "atomicforge:accelerator_coil",
+          "0": "atomicforge:accelerator_controller",
+          " ": "minecraft:air"
+        }
+      }
+    },
+    {
+      "type": "patchouli:multiblock",
+      "name": "9x9 Ring",
+      "enable_visualize": true,
+      "text": "32 coils. Faster than 7x7.",
+      "multiblock": {
+        "pattern": [
+          [
+            "CCCCCCCCC",
+            "C       C",
+            "C       C",
+            "C       C",
+            "C   0   C",
+            "C       C",
+            "C       C",
+            "C       C",
+            "CCCCCCCCC"
+          ]
+        ],
+        "mapping": {
+          "C": "atomicforge:accelerator_coil",
+          "0": "atomicforge:accelerator_controller",
+          " ": "minecraft:air"
+        }
+      }
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Sizes checked: 7 / 9 / 11 / 13 / 15.$(br)Run time drops as the ring grows: about 600 / 350 / 200 ticks on the bigger rings.$(br2)If the GUI says no ring, check the corners and that the controller is dead centre.",
+      "title": "Ring Sizes"
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "name": "Controller",
+  "category": "atomicforge:accelerator",
+  "icon": "atomicforge:accelerator_controller",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:spotlight",
+      "item": "atomicforge:accelerator_controller",
+      "text": "The brain of the ring. Checks the coil square every second."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "atomicforge:accelerator_controller",
+      "title": "Controller"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "atomicforge:accelerator_coil",
+      "title": "Coils",
+      "text": "Craft 2 at a time. A 7x7 ring needs 24."
+    }
+  ]
+}

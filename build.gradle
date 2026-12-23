@@ -1,0 +1,26 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.148'
+}
+version = '0.0.1'
+group = 'com.arzh'
+base { archivesName = 'atomic-forge' }
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+neoForge {
+    version = '21.1.268'
+    runs {
+        client { client() }
+        server { server() }
+    }
+    mods {
+        atomicforge { sourceSet sourceSets.main }
+    }
+}
+repositories {
+    maven { url = 'https://maven.blamejared.com' }
+}
+dependencies {
+    compileOnly "vazkii.patchouli:Patchouli:1.21.1-92-NEOFORGE:api"
+    runtimeOnly "vazkii.patchouli:Patchouli:1.21.1-92-NEOFORGE"
+}
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }

@@ -1,0 +1,23 @@
+{
+  "name": "Waste Bin",
+  "category": "atomicforge:machines",
+  "icon": "atomicforge:waste_bin",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:spotlight",
+      "item": "atomicforge:waste_bin",
+      "text": "9 slots, waste only. No radiation damage, but you must bin it."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "atomicforge:waste_bin",
+      "title": "Waste Bin"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Every accelerator run outputs 1 radioactive waste. If the controller waste slot is full, the run stops. Empty it into the bin.",
+      "title": "Why"
+    }
+  ]
+}
