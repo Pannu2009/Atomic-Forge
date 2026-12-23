@@ -8,7 +8,10 @@ base { archivesName = 'atomiccore' }
 java { toolchain.languageVersion = JavaLanguageVersion.of(21); withSourcesJar() }
 neoForge {
     version = '21.1.268'
-    runs { client { client() } server { server() } }
+    runs {
+        client { client() }
+        server { server() }
+    }
     mods { atomiccore { sourceSet sourceSets.main } }
 }
 repositories { mavenCentral() }
