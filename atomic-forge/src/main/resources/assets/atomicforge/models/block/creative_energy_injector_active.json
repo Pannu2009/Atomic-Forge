@@ -1,12 +1,12 @@
 {
   "parent": "minecraft:block/cube",
   "textures": {
-    "particle": "atomicforge:block/creative_energy_injector_side",
+    "particle": "atomicforge:block/creative_energy_injector_side_active",
     "down": "atomicforge:block/creative_energy_injector_bottom",
-    "up": "atomicforge:block/creative_energy_injector_top",
+    "up": "atomicforge:block/creative_energy_injector_top_active",
     "north": "atomicforge:block/creative_energy_injector_front_active",
-    "south": "atomicforge:block/creative_energy_injector_side",
-    "west": "atomicforge:block/creative_energy_injector_side",
-    "east": "atomicforge:block/creative_energy_injector_side"
+    "south": "atomicforge:block/creative_energy_injector_side_active",
+    "west": "atomicforge:block/creative_energy_injector_side_active",
+    "east": "atomicforge:block/creative_energy_injector_side_active"
   }
 }

@@ -1,36 +1,36 @@
-# Atomic Forge 0.6.0 — Phase 6: 3D Accelerator Build Report
+# Atomic Forge 0.6.1 — Vision Textures Build Report
 
-Ajay accepted the 7x7x5 hologram direction; diagrams approved and
-implemented for all tiers. Also includes 0.5.1 (released separately as
-atomicforge-14): "+" recipe list GUI + ring validation status.
-Minecraft 1.21.1, NeoForge 21.1.268, Java 21, Atomic Core 1.0.0
-separate, unchanged. Previous releases/Core preserved. All 10 recipes
-unchanged. No boiler/steam/pump.
+Every block and item texture regenerated to match the accepted hologram
+vision image (repo root `docs/design/atomic-forge-vision.png`): near-black
+blue-graphite casing, bright cyan energy inlay / crystal, small orange
+accents. No gameplay, recipe, multiblock or Atomic Core changes.
 
-## 3D multiblock (docs/PHASE6-DIAGRAMS.md)
-- Experimental 7x7x5 (145 blocks), Industrial 11x11x7 (361),
-  Advanced 16x16x9 (736). Complete outside bounds validated server-side.
-- Layer 1 full Structural Frame floor; middle layers frame corner
-  pillars + coil/port perimeter walls + empty chamber; top layer frame
-  perimeter ring, chamber open. Controller front-centre middle layer
-  (16x16 either centre cell), facing outward.
-- Ports replace any non-corner perimeter cell on any middle layer.
-- Largest-first validation: smaller structure never qualifies as larger.
-- Linking, claim protection, orphan unlink, capability invalidation,
-  chunk-unload preservation carried over. Flat-ring structures from
-  0.5.x no longer form (rebuild to 3D).
+## What changed
+- New generator `tools/gen_vision_textures.py` — single source for the
+  whole set (32x32; animated coil strips 32x128, 4 frames, frametime 3).
+  Labelled preview sheet: `docs/textures-preview.png`.
+- Structural Frame: heavy riveted graphite, diagonal braces, cyan inlay
+  channels to all four edges, orange hazard ticks; formed = lit channels
+  + glowing hub, now on **all faces** (0.6.0 only lit the north face).
+- Accelerator Coil: cyan crystal glass with lattice grid, concentric
+  energy rings, rotating nodes + pulsing core (animated when formed);
+  side = crystal columns with travelling energy pulse (animated).
+  Copper bands from 0.6.0 removed — vision coil is cyan crystal.
+- Controller: cyan waveform screen with grid + orb icon, status bar,
+  orange buttons, status light; formed = brighter waveform/bar.
+- Machine casing / port side: graphite vents + cyan strip light;
+  NEW formed variants (`machine_casing_formed`, `port_side_formed`)
+  wired into formed controller/port models.
+- Ports (energy / fluid in / fluid out / item in / item out): recessed
+  socket ring, distinct glyph (bolt / droplet / arrow), cyan = input,
+  orange = output, formed = glowing ring nodes.
+- Creative Energy Injector: bolt-in-ring front, vented sides, ring-core
+  top; NEW active side/top variants wired into the active model.
+- Diamond Fragment item: faceted cyan crystal shard.
+- Version 0.6.0 -> 0.6.1 (`build.gradle`, `neoforge.mods.toml`).
 
-## Hologram + textures (vision image direction)
-- Hologram orb renderer: translucent cyan sphere + orange core + two
-  rotating orbit rings in chamber centre when formed; brighter/pulsing
-  while processing. Cheap geometry, no particles.
-- Heavy Structural Frame texture: thick bevel rim, rivets, cross brace,
-  orange hazard ticks, cyan channels (formed = glowing).
-- Detailed coils: concentric copper/cyan rings + core (front), copper
-  bands (side). Formed coils animated: 4-frame strips + .mcmeta
-  (front arcs rotate/core pulses, side energy pulse travels).
-- Generator: tools/gen_phase6_textures.py. GUI shows 7x7x5 etc.
-
-## Verification
-GitHub Actions clean build + JUnit (TESTING-REPORT.md). Jar: modId
-atomicforge 0.6.0, zero Atomic Core classes. NOT boot-tested by builder.
+## Verification (pre-push)
+- All model texture references resolve to existing PNGs (script check).
+- All textures 32x32 except the two animated coil strips (32x128).
+- CI build + JUnit + no-bundled-Atomic-Core check: see Actions run for
+  this release. NOT boot-tested by builder.

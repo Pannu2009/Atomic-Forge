@@ -1,12 +1,12 @@
 {
   "parent": "minecraft:block/cube",
   "textures": {
-    "particle": "atomicforge:block/port_side",
-    "down": "atomicforge:block/port_side",
-    "up": "atomicforge:block/port_side",
+    "particle": "atomicforge:block/port_side_formed",
+    "down": "atomicforge:block/port_side_formed",
+    "up": "atomicforge:block/port_side_formed",
     "north": "atomicforge:block/fluid_output_port_front_formed",
-    "south": "atomicforge:block/port_side",
-    "west": "atomicforge:block/port_side",
-    "east": "atomicforge:block/port_side"
+    "south": "atomicforge:block/port_side_formed",
+    "west": "atomicforge:block/port_side_formed",
+    "east": "atomicforge:block/port_side_formed"
   }
 }

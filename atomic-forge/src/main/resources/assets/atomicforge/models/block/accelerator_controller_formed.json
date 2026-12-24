@@ -1,12 +1,12 @@
 {
   "parent": "minecraft:block/cube",
   "textures": {
-    "particle": "atomicforge:block/machine_casing",
-    "down": "atomicforge:block/machine_casing",
-    "up": "atomicforge:block/machine_casing",
+    "particle": "atomicforge:block/machine_casing_formed",
+    "down": "atomicforge:block/machine_casing_formed",
+    "up": "atomicforge:block/machine_casing_formed",
     "north": "atomicforge:block/accelerator_controller_front_formed",
-    "south": "atomicforge:block/machine_casing",
-    "west": "atomicforge:block/machine_casing",
-    "east": "atomicforge:block/machine_casing"
+    "south": "atomicforge:block/machine_casing_formed",
+    "west": "atomicforge:block/machine_casing_formed",
+    "east": "atomicforge:block/machine_casing_formed"
   }
 }

@@ -3,6 +3,7 @@
 Standalone NeoForge 1.21.1 technology mod built on Atomic Core 1.0.0
 (separate required jar, never bundled).
 
+0.6.1: all block/item textures regenerated to the hologram vision (graphite/cyan/orange, animated cyan crystal coils). Preview: docs/textures-preview.png, generator: tools/gen_vision_textures.py.
 Phase 6 (0.6.0): full 3D accelerator 7x7x5 / 11x11x7 / 16x16x9, hologram orb, animated coils. Diagrams: docs/PHASE6-DIAGRAMS.md.
 Phase 4: energy + processing, Creative Energy Injector. No steam.
 Particle Accelerator 3D multiblock: Experimental 7x7x5, Industrial 11x11x7, Advanced 16x16x9. Controller front-centre on the middle layer, frame floor, coil/port walls, frame top ring, empty chamber with hologram orb when formed.
