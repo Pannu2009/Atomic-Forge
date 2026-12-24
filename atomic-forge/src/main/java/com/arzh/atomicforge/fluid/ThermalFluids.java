@@ -50,27 +50,31 @@ public final class ThermalFluids {
             DeferredHolder<FluidType, FluidType> t,
             java.util.function.Supplier<FlowingFluid> still,
             java.util.function.Supplier<FlowingFluid> flow,
-            java.util.function.Supplier<Block> block,
+            java.util.function.Supplier<? extends LiquidBlock> block,
             java.util.function.Supplier<Item> bucket) {
         return new BaseFlowingFluid.Properties(t, still, flow)
             .block(block).bucket(bucket).slopeFindDistance(2).levelDecreasePerBlock(2);
     }
     public static final DeferredHolder<Fluid, FlowingFluid> COLD = FLUIDS.register("cold_water",
-        () -> new BaseFlowingFluid.Source(props(COLD_TYPE, () -> COLD.get(), () -> COLD_FLOW.get(), () -> COLD_BLOCK.get(), () -> COLD_BUCKET.get())));
+        () -> new BaseFlowingFluid.Source(coldProps()));
     public static final DeferredHolder<Fluid, FlowingFluid> COLD_FLOW = FLUIDS.register("cold_water_flowing",
-        () -> new BaseFlowingFluid.Flowing(props(COLD_TYPE, () -> COLD.get(), () -> COLD_FLOW.get(), () -> COLD_BLOCK.get(), () -> COLD_BUCKET.get())));
+        () -> new BaseFlowingFluid.Flowing(coldProps()));
     public static final DeferredHolder<Fluid, FlowingFluid> ICE = FLUIDS.register("ice_water",
-        () -> new BaseFlowingFluid.Source(props(ICE_TYPE, () -> ICE.get(), () -> ICE_FLOW.get(), () -> ICE_BLOCK.get(), () -> ICE_BUCKET.get())));
+        () -> new BaseFlowingFluid.Source(iceProps()));
     public static final DeferredHolder<Fluid, FlowingFluid> ICE_FLOW = FLUIDS.register("ice_water_flowing",
-        () -> new BaseFlowingFluid.Flowing(props(ICE_TYPE, () -> ICE.get(), () -> ICE_FLOW.get(), () -> ICE_BLOCK.get(), () -> ICE_BUCKET.get())));
+        () -> new BaseFlowingFluid.Flowing(iceProps()));
     public static final DeferredHolder<Fluid, FlowingFluid> SCALDING = FLUIDS.register("scalding_water",
-        () -> new BaseFlowingFluid.Source(props(SCALDING_TYPE, () -> SCALDING.get(), () -> SCALDING_FLOW.get(), () -> SCALDING_BLOCK.get(), () -> SCALDING_BUCKET.get())));
+        () -> new BaseFlowingFluid.Source(scaldingProps()));
     public static final DeferredHolder<Fluid, FlowingFluid> SCALDING_FLOW = FLUIDS.register("scalding_water_flowing",
-        () -> new BaseFlowingFluid.Flowing(props(SCALDING_TYPE, () -> SCALDING.get(), () -> SCALDING_FLOW.get(), () -> SCALDING_BLOCK.get(), () -> SCALDING_BUCKET.get())));
+        () -> new BaseFlowingFluid.Flowing(scaldingProps()));
     public static final DeferredHolder<Fluid, FlowingFluid> STEAM = FLUIDS.register("steam",
-        () -> new BaseFlowingFluid.Source(props(STEAM_TYPE, () -> STEAM.get(), () -> STEAM_FLOW.get(), () -> STEAM_BLOCK.get(), () -> STEAM_BUCKET.get())));
+        () -> new BaseFlowingFluid.Source(steamProps()));
     public static final DeferredHolder<Fluid, FlowingFluid> STEAM_FLOW = FLUIDS.register("steam_flowing",
-        () -> new BaseFlowingFluid.Flowing(props(STEAM_TYPE, () -> STEAM.get(), () -> STEAM_FLOW.get(), () -> STEAM_BLOCK.get(), () -> STEAM_BUCKET.get())));
+        () -> new BaseFlowingFluid.Flowing(steamProps()));
+    private static BaseFlowingFluid.Properties coldProps(){return props(COLD_TYPE,()->COLD.get(),()->COLD_FLOW.get(),()->COLD_BLOCK.get(),()->COLD_BUCKET.get());}
+    private static BaseFlowingFluid.Properties iceProps(){return props(ICE_TYPE,()->ICE.get(),()->ICE_FLOW.get(),()->ICE_BLOCK.get(),()->ICE_BUCKET.get());}
+    private static BaseFlowingFluid.Properties scaldingProps(){return props(SCALDING_TYPE,()->SCALDING.get(),()->SCALDING_FLOW.get(),()->SCALDING_BLOCK.get(),()->SCALDING_BUCKET.get());}
+    private static BaseFlowingFluid.Properties steamProps(){return props(STEAM_TYPE,()->STEAM.get(),()->STEAM_FLOW.get(),()->STEAM_BLOCK.get(),()->STEAM_BUCKET.get());}
     private static DeferredBlock<LiquidBlock> liquid(String n, DeferredHolder<Fluid, FlowingFluid> f) {
         return BLOCKS.register(n, () -> new LiquidBlock(f.get(),
             BlockBehaviour.Properties.ofFullCopy(Blocks.WATER).mapColor(MapColor.WATER)
