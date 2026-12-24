@@ -121,6 +121,10 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         return AcceleratorMultiblock.definition(AcceleratorSize.EXPERIMENTAL);
     }
     public int formedSize() { return formedSize; }
+    public boolean isFormed() { return state.formed; }
+    @Override public net.minecraft.world.phys.AABB getRenderBoundingBox() {
+        return new net.minecraft.world.phys.AABB(worldPosition).inflate(18);
+    }
     public int portCount(ComponentKind kind) { return portCounts.getOrDefault(kind, 0); }
     public void requestRevalidate() { revalidateRequested = true; }
     /** A pipe/port transfer changed shared state: mark dirty so it saves
@@ -407,9 +411,9 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         boolean conflict = false;
         List<BlockPos> components = new ArrayList<>();
         List<ComponentKind> kinds = new ArrayList<>();
-        for (AcceleratorLayout.Cell cell : AcceleratorLayout.cells(n, cx)) {
+        for (AcceleratorLayout.Cell3 cell : AcceleratorLayout.cells3d(n, cx)) {
             int[] o = AcceleratorLayout.rotate(code, cell.x() - cx, cell.z() - (n - 1));
-            BlockPos pos = worldPosition.offset(o[0], 0, o[1]);
+            BlockPos pos = worldPosition.offset(o[0], cell.y() - size.controllerLayer(), o[1]);
             if (!level.hasChunkAt(pos)) return null; // unloaded: keep prior state
             BlockState st = level.getBlockState(pos);
             switch (cell.kind()) {
@@ -457,12 +461,17 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
     @Override public void revalidate() {
         if (level == null || level.isClientSide) return;
         Attempt best = null;
-        for (AcceleratorSize size : AcceleratorSize.values()) {
+        // Largest first: a smaller structure nested in a larger one must
+        // never qualify instead of the larger tier.
+        for (AcceleratorSize size : new AcceleratorSize[]{
+                AcceleratorSize.ADVANCED, AcceleratorSize.INDUSTRIAL,
+                AcceleratorSize.EXPERIMENTAL}) {
             for (int cx : size.controllerOffsets()) {
                 Attempt a = attempt(size, cx);
                 if (a == null) return; // some chunk unloaded: preserve state
                 if (a.complete()) { best = a; break; }
-                if (best == null || a.matched() > best.matched()) best = a;
+                if (best == null || (double) a.matched() / a.total()
+                        > (double) best.matched() / best.total()) best = a;
             }
             if (best != null && best.complete()) break;
         }

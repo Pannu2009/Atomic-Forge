@@ -1,37 +1,36 @@
-# Atomic Forge 0.5.1 — Phase 5 Finalization Build Report
+# Atomic Forge 0.6.0 — Phase 6: 3D Accelerator Build Report
 
-Version 0.5.1 (next build after Phase 5 testing passed; Phase 6 3D not
-implemented — diagrams submitted for approval first, per spec order).
-Minecraft 1.21.1, NeoForge 21.1.268, Java 21, Atomic Core 1.0.0 separate
-dependency, unchanged. Previous releases and Atomic Core preserved.
+Ajay accepted the 7x7x5 hologram direction; diagrams approved and
+implemented for all tiers. Also includes 0.5.1 (released separately as
+atomicforge-14): "+" recipe list GUI + ring validation status.
+Minecraft 1.21.1, NeoForge 21.1.268, Java 21, Atomic Core 1.0.0
+separate, unchanged. Previous releases/Core preserved. All 10 recipes
+unchanged. No boiler/steam/pump.
 
-## Changes
-- Recipe selection GUI: standalone cycle button removed. Small "+"
-  button beside the input slots, visible only when the current input has
-  multiple valid recipes; clicking opens a recipe-selection list
-  (name, ring size, FE/t, selected marked). Hidden when one recipe
-  matches. Selected recipe shown as text. JEI transfer unchanged.
-  Selection persists in NBT; packet re-validated server-side.
-- Single-recipe inputs: server auto-selects the one unambiguous recipe
-  (so coal etc. still run without JEI). Multiple recipes never auto-pick.
-- Ring-size validation: 7x7 runs 7-tier only, 11x11 runs 7+11, 16x16
-  runs all. Server-side gate before any item/fluid/energy consumption;
-  clear status "Unavailable: Ring Too Small" (also if ring shrinks
-  mid-process: paused, progress/inputs kept, nothing consumed).
-- All 10 approved recipes preserved exactly (counts, FE/t, durations,
-  categories, datapack JSON, JEI). Netherite still disabled by default,
-  config-gated. Fixed outputs, no %.
-- Phase 6 diagrams: docs/PHASE6-DIAGRAMS.md + docs/phase6-3d-diagrams.png
-  (7x7x5 / 11x11x7 / 16x16x9 layer maps, block counts, approval
-  questions). No 3D code, no boiler/steam/pump in this build.
+## 3D multiblock (docs/PHASE6-DIAGRAMS.md)
+- Experimental 7x7x5 (145 blocks), Industrial 11x11x7 (361),
+  Advanced 16x16x9 (736). Complete outside bounds validated server-side.
+- Layer 1 full Structural Frame floor; middle layers frame corner
+  pillars + coil/port perimeter walls + empty chamber; top layer frame
+  perimeter ring, chamber open. Controller front-centre middle layer
+  (16x16 either centre cell), facing outward.
+- Ports replace any non-corner perimeter cell on any middle layer.
+- Largest-first validation: smaller structure never qualifies as larger.
+- Linking, claim protection, orphan unlink, capability invalidation,
+  chunk-unload preservation carried over. Flat-ring structures from
+  0.5.x no longer form (rebuild to 3D).
 
-## Files changed
-build.gradle + neoforge.mods.toml (0.5.1), client/AcceleratorScreen.java
-(+ button/list), machine/ProcessingLogic.java (ringAllows, RING_TOO_SMALL
-status), blockentity/AcceleratorControllerBlockEntity.java (auto-select
-single, ring status), test Phase51LogicTest, docs/, reports, README.
+## Hologram + textures (vision image direction)
+- Hologram orb renderer: translucent cyan sphere + orange core + two
+  rotating orbit rings in chamber centre when formed; brighter/pulsing
+  while processing. Cheap geometry, no particles.
+- Heavy Structural Frame texture: thick bevel rim, rivets, cross brace,
+  orange hazard ticks, cyan channels (formed = glowing).
+- Detailed coils: concentric copper/cyan rings + core (front), copper
+  bands (side). Formed coils animated: 4-frame strips + .mcmeta
+  (front arcs rotate/core pulses, side energy pulse travels).
+- Generator: tools/gen_phase6_textures.py. GUI shows 7x7x5 etc.
 
 ## Verification
-GitHub Actions clean build + JUnit (see TESTING-REPORT.md). Jar checked:
-modId atomicforge 0.5.1, zero com/arzh/atomiccore/ classes. NOT
-boot-tested by builder; Ajay in-game test pending.
+GitHub Actions clean build + JUnit (TESTING-REPORT.md). Jar: modId
+atomicforge 0.6.0, zero Atomic Core classes. NOT boot-tested by builder.

@@ -82,7 +82,8 @@ public class AcceleratorScreen extends AbstractContainerScreen<AcceleratorMenu> 
         GuiHelpers.panel(g, leftPos, topPos, imageWidth, imageHeight);
         var d = menu.data;
         int x = leftPos + 12, y = topPos + 20;
-        String size = d.get(6) == 0 ? "—" : d.get(6) + "x" + d.get(6);
+        int hgt = switch (d.get(6)) { case 7 -> 5; case 11 -> 7; case 16 -> 9; default -> 0; };
+        String size = d.get(6) == 0 ? "—" : d.get(6) + "x" + d.get(6) + "x" + hgt;
         String tier = switch (d.get(6)) {
             case 7 -> "Experimental"; case 11 -> "Industrial";
             case 16 -> "Advanced"; default -> "";

@@ -3,9 +3,9 @@
 Standalone NeoForge 1.21.1 technology mod built on Atomic Core 1.0.0
 (separate required jar, never bundled).
 
-Phase 5 (0.5.1): data-driven transmutation recipe engine, "+" recipe list, ring validation. Phase 6 3D diagrams in docs/PHASE6-DIAGRAMS.md (proposal).
+Phase 6 (0.6.0): full 3D accelerator 7x7x5 / 11x11x7 / 16x16x9, hologram orb, animated coils. Diagrams: docs/PHASE6-DIAGRAMS.md.
 Phase 4: energy + processing, Creative Energy Injector. No steam.
-Phase 2: Particle Accelerator multiblock (7x7 / 11x11 / 16x16).
+Particle Accelerator 3D multiblock: Experimental 7x7x5, Industrial 11x11x7, Advanced 16x16x9. Controller front-centre on the middle layer, frame floor, coil/port walls, frame top ring, empty chamber with hologram orb when formed.
 - Controller on the ring perimeter, front facing out, ring behind it
 - Corners: Structural Frame. Other perimeter cells: Coil or any port
   (Energy / Item Input / Item Output / Fluid Input / Fluid Output),

@@ -1,6 +1,6 @@
 # Atomic Forge Phase 6 — 3D Accelerator Diagrams (PROPOSAL — approval gate)
 
-Status: NOT implemented. 0.5.1 keeps the flat ring. 3D build starts only after Ajay/Charger approve these layouts.
+Status: APPROVED (Ajay accepted 7x7x5 hologram direction) and IMPLEMENTED in 0.6.0 for all tiers.
 
 Legend: `F` Structural Frame, `C` Accelerator Coil (any port may replace a non-corner `C` on middle layers), `@` Controller (front/south centre, middle layer; 16x16 either centre cell), `.` empty chamber air (must stay empty). Front = bottom row of each map. Controller faces outward (south), ring/chamber behind it — same placement as today, matching the vision image (docs/design/atomic-forge-vision.png in repo root): graphite frame pillars/corners, cyan coil ring walls, orange controller accent, open central chamber for the future hologram orb.
 
