@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.3
+- Smooth hologram loop: accumulated phase with eased idle/running speed (no jump/reset when recipes start/stop), ping-pong scan band, controller screen animation ping-pongs instead of resetting.
+- Visual polish: charge rings rise floor->orb, roof beam while running, beam brightens with charge, progress ring/comets cyan-violet (orange removed).
+- Better sounds: layered form/unform, recipe charge-up, hum pitch rises with progress, completion chime.
+- Connected textures actually connected: Atomic Glass frame only on outer perimeter (per-edge strips) + internal faces culled; formed coil texture tileable with edge-to-edge cyan conduit, formed top/bottom tileable.
+- 4 new fixed-output recipes (core 10 unchanged): 8 Redstone -> Lapis (7x7, 35 bar); 4 Gold -> Emerald (11x11, 60 bar); 4 Amethyst Shards -> 2 Echo Shards (11x11, 55 bar); 8 Prismarine Crystals -> Heart of the Sea (16x16, 90 bar).
+
 ## 1.0.2
 - Claude clean GUI (no Progress/Inventory overlap), updated hologram + chamber particles.
 - Pressure is steam only: 100 mB steam = 1 bar, fixed recipe pressure, steam consumed during processing.

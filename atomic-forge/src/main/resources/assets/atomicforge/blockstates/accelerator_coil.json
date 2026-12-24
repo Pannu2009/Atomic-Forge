@@ -79,45 +79,6 @@
         "model": "atomicforge:block/accelerator_coil_formed",
         "y": 270
       }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "north": "true"
-      },
-      "apply": {
-        "model": "atomicforge:block/coil_link"
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "south": "true"
-      },
-      "apply": {
-        "model": "atomicforge:block/coil_link",
-        "y": 180
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "east": "true"
-      },
-      "apply": {
-        "model": "atomicforge:block/coil_link",
-        "y": 90
-      }
-    },
-    {
-      "when": {
-        "formed": "true",
-        "west": "true"
-      },
-      "apply": {
-        "model": "atomicforge:block/coil_link",
-        "y": 270
-      }
     }
   ]
 }

@@ -61,6 +61,22 @@ class Phase5RecipeTest {
         assertEquals("minecraft:crafting_shaped",
             str(recipe("diamond_from_fragments"), "type"));
     }
+    @Test void addedRecipes103() throws Exception {
+        // 1.0.3 additions; the approved core catalogue above is unchanged.
+        String[][] added = {
+            {"redstone_to_lapis", "minecraft:lapis_lazuli", "7", "35"},
+            {"gold_to_emerald", "minecraft:emerald", "11", "60"},
+            {"amethyst_to_echo_shard", "minecraft:echo_shard", "11", "55"},
+            {"prismarine_crystal_to_heart_of_sea", "minecraft:heart_of_the_sea", "16", "90"}};
+        for (String[] a : added) {
+            String j = recipe(a[0]);
+            assertEquals("atomicforge:transmutation", str(j, "type"), a[0]);
+            assertEquals(a[1], str(j, "id"), a[0]);
+            assertEquals(Integer.parseInt(a[2]), num(j, "min_ring"), a[0]);
+            assertEquals(Integer.parseInt(a[3]), num(j, "pressure"), a[0]);
+            assertTrue(j.contains("\"enabled\": true"), a[0]);
+        }
+    }
     @Test void ringGateLargerRunsSmaller() {
         assertTrue(16 >= 7 && 11 >= 7 && 16 >= 11);
         assertFalse(7 >= 11 || 7 >= 16 || 11 >= 16);

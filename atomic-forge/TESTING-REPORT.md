@@ -1,4 +1,4 @@
-# Atomic Forge 1.0.2 Testing Report
-PASS: CI compile + JUnit (see Actions run for this release).
-NOT TESTED runtime: boot, GUI overlap in game, steam pressure via Pipez/boiler, Atomic Glass formation, connected textures, hologram particles, multiplayer.
-Ajay test: replace tinted glass with Atomic Glass, form 7x7, feed steam through fluid input port to 20 bar, run copper, check GUI/steam row, creative tab has no pipe/turbine/wrench.
+# Atomic Forge 1.0.3 — Testing Report
+- CI: compile + JUnit (incl. new recipe catalogue test, core 10 exact).
+- Asset audit: all JSON valid, all model texture refs and blockstate model refs exist, no dead coil_link/steam_pipe/turbine/wrench/steam_bucket refs.
+- Runtime NOT TESTED by builder. Ajay test: form 7x7 (glass wall/roof frame only on perimeter, coil conduit continuous), watch hologram idle->running->idle (no jump), sounds on form/start/complete/unform, new recipes in JEI (redstone->lapis 7x7; gold->emerald, amethyst->echo 11x11; prismarine crystal->heart 16x16).

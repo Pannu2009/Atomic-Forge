@@ -1,3 +1,6 @@
 {
-  "parent": "atomicforge:block/atomic_glass"
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "atomicforge:block/atomic_glass_item"
+  }
 }

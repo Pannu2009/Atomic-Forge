@@ -1,5 +1,6 @@
-# Atomic Forge 1.0.2 Audit Report
-- Grep clean: steam_pipe, steam_turbine, wrench, FE compressor pressure.
-- Steam remains negative-density gas fluid, standard fluid capability for external pipes (Pipez).
-- Fixed recipe pressures preserved (20-100 bar); no free 20 bar floor.
-- Existing worlds: placed pipes/turbines/wrench and tinted-glass structures will not carry over; replace glass with Atomic Glass.
+# Atomic Forge 1.0.3 — Audit Report
+- Full-mod review: hologram loop reset traced to time*speed discontinuity + scan modulo + controller texture frame reset; all fixed (accumulated phase, ping-pong).
+- Connected textures were wrong-axis (full frame per exposed face; coil link hidden on shared interface; framed panel coil texture). Fixed: per-edge glass strips conditioned on in-plane neighbours, skipRendering between panes, tileable formed coil side/top/bottom, coil_link removed.
+- Orange accents removed from hologram progress ring/comets/particles (cyan/violet).
+- Recipes: approved core 10 unchanged (test-enforced); 4 additions fixed-output, pressure 35/60/55/90 bar, no exploitable loop (outputs are sinks).
+- Known limits: runtime not boot-tested by builder; glass roof edge-strip rotation should be eyeballed in game; repo visibility is owner's call.

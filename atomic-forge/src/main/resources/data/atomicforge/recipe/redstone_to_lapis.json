@@ -1,0 +1,17 @@
+{
+  "type": "atomicforge:transmutation",
+  "category": "chemical",
+  "input": {
+    "item": "minecraft:redstone",
+    "count": 8
+  },
+  "output": {
+    "id": "minecraft:lapis_lazuli",
+    "count": 1
+  },
+  "energy_per_tick": 300,
+  "duration_ticks": 300,
+  "min_ring": 7,
+  "enabled": true,
+  "pressure": 35
+}

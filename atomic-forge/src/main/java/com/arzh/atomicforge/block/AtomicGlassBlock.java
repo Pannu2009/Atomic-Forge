@@ -44,6 +44,9 @@ public class AtomicGlassBlock extends Block {
             BlockState neighbor, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
         return connect(level, pos, state);
     }
+    @Override public boolean skipRendering(BlockState state, BlockState neighbor, Direction dir) {
+        return neighbor.is(this) || super.skipRendering(state, neighbor, dir);
+    }
     @Override protected boolean propagatesSkylightDown(BlockState state, BlockGetter level, BlockPos pos) {
         return true;
     }

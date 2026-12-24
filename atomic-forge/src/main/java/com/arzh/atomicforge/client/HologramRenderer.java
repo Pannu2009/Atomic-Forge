@@ -18,6 +18,8 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * Hologram reactor core in the chamber of a formed accelerator:
@@ -62,6 +64,14 @@ public class HologramRenderer
     /** Per-frame drawing context. cam = camera position relative to the orb. */
     private record Ctx(Matrix4f m, Vector3f cam) {}
 
+    /** Accumulated animation phase per controller. Phase only ever advances
+     *  (speed eases between idle/running), so the loop never jumps or resets
+     *  when a recipe starts/stops or game time wraps. */
+    private static final class Anim {
+        double phase; double lastTime = -1; float speed = 1f; float runBlend = 0f;
+    }
+    private final Map<BlockPos, Anim> anims = new HashMap<>();
+
     @Override public void render(AcceleratorControllerBlockEntity be, float partial,
             PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
         int n = be.formedSize();
@@ -82,11 +92,18 @@ public class HologramRenderer
         // Half the open chamber height: 7x7 = 1.5, 11x11 = 2.5, 16x16 = 3.5.
         float half = n == 7 ? 1.5f : n == 11 ? 2.5f : 3.5f;
 
-        float time = (be.getLevel().getGameTime() % 240000L) + partial;
         boolean running = !be.activeRecipeId().isEmpty();
-        float speed = running ? 2.4f : 1.0f;
+        Anim anim = anims.computeIfAbsent(be.getBlockPos(), k -> new Anim());
+        double now = be.getLevel().getGameTime() + partial;
+        double dt = anim.lastTime < 0 ? 0 : Math.max(0, Math.min(2.0, now - anim.lastTime));
+        anim.lastTime = now;
+        float targetSpeed = running ? 2.4f : 1.0f;
+        anim.speed += (targetSpeed - anim.speed) * (float) Math.min(1.0, dt * 0.06);
+        anim.runBlend += ((running ? 1f : 0f) - anim.runBlend) * (float) Math.min(1.0, dt * 0.08);
+        anim.phase += dt * anim.speed;
+        float time = (float) (anim.phase % (Math.PI * 2000));
         float bob = (float) Math.sin(time * 0.05f) * half * 0.03f;
-        float pulse = 1f + (running ? 0.07f : 0.03f) * (float) Math.sin(time * (running ? 0.3f : 0.1f));
+        float pulse = 1f + (0.03f + 0.04f * anim.runBlend) * (float) Math.sin(time * 0.14f);
         float r = half * 0.55f * pulse;
 
         BlockPos pos = be.getBlockPos();
@@ -102,18 +119,18 @@ public class HologramRenderer
 
         // All VEIL geometry first, then all GLOW: never interleave the two buffers.
         VertexConsumer veil = buffers.getBuffer(Types.VEIL);
-        beam(c, veil, half, bob, r);
-        shell(c, veil, r, time * speed);
-        for (int i = 0; i < 3; i++) orbit(c, veil, i, half, time * speed, 0.010f, 110);
+        beam(c, veil, half, bob, r, anim.runBlend, time);
+        shell(c, veil, r, time);
+        for (int i = 0; i < 3; i++) orbit(c, veil, i, half, time, 0.010f, 110);
 
         VertexConsumer glow = buffers.getBuffer(Types.GLOW);
-        globe(c, glow, r * 1.02f, half * 0.006f, time * speed);
+        globe(c, glow, r * 1.02f, half * 0.006f, time);
         disc(c, glow, new Vector3f(), r * 0.85f, 30, 180, 230, running ? 110 : 70);
         disc(c, glow, new Vector3f(), r * 0.48f, 110, 230, 255, running ? 190 : 130);
         disc(c, glow, new Vector3f(), r * 0.22f, 255, 255, 255, 255);
         for (int i = 0; i < 3; i++) {
-            orbit(c, glow, i, half, time * speed, 0.022f, 45);
-            comet(c, glow, i, half, time * speed, running);
+            orbit(c, glow, i, half, time, 0.022f, 45);
+            comet(c, glow, i, half, time, running);
         }
         float halfWidth = n == 7 ? 2.5f : n == 11 ? 4.5f : 7f;
         particles(c, glow, AcceleratorParticles.update(be, be.getLevel().getGameTime(),
@@ -125,7 +142,7 @@ public class HologramRenderer
     /** Sphere that is clear in the middle and bright at the rim, with a rising scan band. */
     private void shell(Ctx c, VertexConsumer vc, float r, float time) {
         int lat = 20, lon = 32;
-        float scan = (time * 0.012f) % 1.4f - 0.2f;
+        float scan = 0.5f + 0.5f * (float) Math.sin(time * 0.045f); // ping-pong, fades at poles, no loop reset
         for (int i = 0; i < lat; i++) {
             for (int j = 0; j < lon; j++) {
                 shellVertex(c, vc, r, i, j, lat, lon, scan);
@@ -190,7 +207,7 @@ public class HologramRenderer
     /** A bright particle with a tapering, fading tail. */
     private void comet(Ctx c, VertexConsumer vc, int i, float half, float time, boolean running) {
         boolean warm = running && i == 1;
-        int red = warm ? 255 : 130, green = warm ? 160 : 235, blue = warm ? 50 : 255;
+        int red = warm ? 190 : 130, green = warm ? 120 : 235, blue = 255;
         float head = time * (0.055f + i * 0.012f) + i * 2.1f;
         int seg = 24;
         float tail = 1.9f;
@@ -217,28 +234,60 @@ public class HologramRenderer
                 a[2] + dz * partial);
             Vector3f tail = new Vector3f(head).sub(new Vector3f(dx, dy, dz).mul(2.5f));
             boolean warm = running && i % 4 == 0;
-            int red = warm ? 255 : 150, green = warm ? 165 : 240, blue = warm ? 60 : 255;
+            int red = warm ? 200 : 150, green = warm ? 140 : 240, blue = 255;
             line(c, vc, tail, head, width, red, green, blue, 0, 220);
             disc(c, vc, head, width * 2.2f, red, green, blue, 230);
         }
     }
 
-    /** Faint light cone rising from the floor into the orb. */
-    private void beam(Ctx c, VertexConsumer vc, float half, float bob, float r) {
+    /** Light cone rising from the floor into the orb; brightens and throws
+     *  rising charge rings plus a roof beam while a recipe runs. */
+    private void beam(Ctx c, VertexConsumer vc, float half, float bob, float r,
+            float runBlend, float time) {
         int seg = 32;
         float floor = -half - bob + 0.02f, top = -r * 0.8f;
+        int beamAlpha = (int) (55 + 90 * runBlend);
         for (int i = 0; i < seg; i++) {
             float a0 = (float) (Math.PI * 2) * i / seg, a1 = (float) (Math.PI * 2) * (i + 1) / seg;
             float x0 = (float) Math.cos(a0), z0 = (float) Math.sin(a0);
             float x1 = (float) Math.cos(a1), z1 = (float) Math.sin(a1);
-            vertex(c, vc, new Vector3f(x0 * r * 0.25f, floor, z0 * r * 0.25f), 60, 220, 245, 75);
-            vertex(c, vc, new Vector3f(x1 * r * 0.25f, floor, z1 * r * 0.25f), 60, 220, 245, 75);
+            vertex(c, vc, new Vector3f(x0 * r * 0.25f, floor, z0 * r * 0.25f), 60, 220, 245, beamAlpha);
+            vertex(c, vc, new Vector3f(x1 * r * 0.25f, floor, z1 * r * 0.25f), 60, 220, 245, beamAlpha);
             vertex(c, vc, new Vector3f(x1 * r * 0.65f, top, z1 * r * 0.65f), 60, 220, 245, 0);
             vertex(c, vc, new Vector3f(x0 * r * 0.65f, top, z0 * r * 0.65f), 60, 220, 245, 0);
         }
+        // Rising charge rings: fade in at floor, out at orb (smooth loop).
+        for (int k = 0; k < 3; k++) {
+            float f = (float) ((time * 0.02 + k / 3.0) % 1.0);
+            float y = floor + (top - floor) * f;
+            float rad = r * (0.28f + 0.34f * f);
+            int alpha = (int) ((40 + 130 * runBlend) * Math.sin(Math.PI * f));
+            if (alpha <= 2) continue;
+            for (int i = 0; i < seg; i++) {
+                float a0 = (float) (Math.PI * 2) * i / seg, a1 = (float) (Math.PI * 2) * (i + 1) / seg;
+                line(c, vc,
+                    new Vector3f((float) Math.cos(a0) * rad, y, (float) Math.sin(a0) * rad),
+                    new Vector3f((float) Math.cos(a1) * rad, y, (float) Math.sin(a1) * rad),
+                    half * 0.012f, 120, 235, 255, alpha, alpha);
+            }
+        }
+        // Thin beam from orb to roof while running.
+        if (runBlend > 0.02f) {
+            float roof = half - bob - 0.02f;
+            int alpha = (int) (110 * runBlend);
+            for (int i = 0; i < seg; i++) {
+                float a0 = (float) (Math.PI * 2) * i / seg, a1 = (float) (Math.PI * 2) * (i + 1) / seg;
+                float x0 = (float) Math.cos(a0), z0 = (float) Math.sin(a0);
+                float x1 = (float) Math.cos(a1), z1 = (float) Math.sin(a1);
+                vertex(c, vc, new Vector3f(x0 * r * 0.16f, r * 0.7f, z0 * r * 0.16f), 140, 240, 255, alpha);
+                vertex(c, vc, new Vector3f(x1 * r * 0.16f, r * 0.7f, z1 * r * 0.16f), 140, 240, 255, alpha);
+                vertex(c, vc, new Vector3f(x1 * r * 0.30f, roof, z1 * r * 0.30f), 140, 240, 255, 0);
+                vertex(c, vc, new Vector3f(x0 * r * 0.30f, roof, z0 * r * 0.30f), 140, 240, 255, 0);
+            }
+        }
     }
 
-    /** Orange arc under the orb that fills as the recipe progresses. */
+    /** Cyan arc under the orb that fills as the recipe progresses. */
     private void progressRing(Ctx c, VertexConsumer vc, float half, float bob, float r, float progress) {
         int seg = 64;
         float y = -half * 0.82f - bob, radius = r * 1.15f;
@@ -248,7 +297,7 @@ public class HologramRenderer
             line(c, vc,
                 new Vector3f((float) Math.cos(a0) * radius, y, (float) Math.sin(a0) * radius),
                 new Vector3f((float) Math.cos(a1) * radius, y, (float) Math.sin(a1) * radius),
-                half * (done ? 0.03f : 0.008f), 255, done ? 160 : 200, done ? 50 : 140,
+                half * (done ? 0.03f : 0.008f), done ? 190 : 60, done ? 245 : 170, 255,
                 done ? 230 : 60, done ? 230 : 60);
         }
     }

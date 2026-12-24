@@ -7,54 +7,237 @@
     },
     {
       "when": {
-        "north": "false"
+        "up": "false",
+        "south": "false"
       },
       "apply": {
-        "model": "atomicforge:block/atomic_glass_frame"
+        "model": "atomicforge:block/atomic_glass_edge_top"
       }
     },
     {
       "when": {
+        "down": "false",
         "south": "false"
       },
       "apply": {
-        "model": "atomicforge:block/atomic_glass_frame",
+        "model": "atomicforge:block/atomic_glass_edge_bottom"
+      }
+    },
+    {
+      "when": {
+        "north": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "atomicforge:block/atomic_glass_edge_left"
+      }
+    },
+    {
+      "when": {
+        "north": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "atomicforge:block/atomic_glass_edge_right"
+      }
+    },
+    {
+      "when": {
+        "up": "false",
+        "south": "false"
+      },
+      "apply": {
+        "model": "atomicforge:block/atomic_glass_edge_top",
         "y": 180
       }
     },
     {
       "when": {
+        "down": "false",
+        "south": "false"
+      },
+      "apply": {
+        "model": "atomicforge:block/atomic_glass_edge_bottom",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "false",
         "east": "false"
       },
       "apply": {
-        "model": "atomicforge:block/atomic_glass_frame",
+        "model": "atomicforge:block/atomic_glass_edge_left",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "south": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "atomicforge:block/atomic_glass_edge_right",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "up": "false",
+        "south": "false"
+      },
+      "apply": {
+        "model": "atomicforge:block/atomic_glass_edge_top",
         "y": 90
       }
     },
     {
       "when": {
-        "west": "false"
+        "down": "false",
+        "south": "false"
       },
       "apply": {
-        "model": "atomicforge:block/atomic_glass_frame",
+        "model": "atomicforge:block/atomic_glass_edge_bottom",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "false",
+        "north": "false"
+      },
+      "apply": {
+        "model": "atomicforge:block/atomic_glass_edge_left",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "east": "false",
+        "south": "false"
+      },
+      "apply": {
+        "model": "atomicforge:block/atomic_glass_edge_right",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "up": "false",
+        "south": "false"
+      },
+      "apply": {
+        "model": "atomicforge:block/atomic_glass_edge_top",
         "y": 270
       }
     },
     {
       "when": {
-        "up": "false"
+        "down": "false",
+        "south": "false"
       },
       "apply": {
-        "model": "atomicforge:block/atomic_glass_frame",
+        "model": "atomicforge:block/atomic_glass_edge_bottom",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "false",
+        "south": "false"
+      },
+      "apply": {
+        "model": "atomicforge:block/atomic_glass_edge_left",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "west": "false",
+        "north": "false"
+      },
+      "apply": {
+        "model": "atomicforge:block/atomic_glass_edge_right",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "up": "false",
+        "south": "false"
+      },
+      "apply": {
+        "model": "atomicforge:block/atomic_glass_edge_top",
         "x": 270
       }
     },
     {
       "when": {
-        "down": "false"
+        "up": "false",
+        "north": "false"
       },
       "apply": {
-        "model": "atomicforge:block/atomic_glass_frame",
+        "model": "atomicforge:block/atomic_glass_edge_bottom",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "up": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "atomicforge:block/atomic_glass_edge_left",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "up": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "atomicforge:block/atomic_glass_edge_right",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "down": "false",
+        "north": "false"
+      },
+      "apply": {
+        "model": "atomicforge:block/atomic_glass_edge_top",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "down": "false",
+        "south": "false"
+      },
+      "apply": {
+        "model": "atomicforge:block/atomic_glass_edge_bottom",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "down": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "atomicforge:block/atomic_glass_edge_left",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "down": "false",
+        "east": "false"
+      },
+      "apply": {
+        "model": "atomicforge:block/atomic_glass_edge_right",
         "x": 90
       }
     }

@@ -3,7 +3,7 @@ loaderVersion="[4,)"
 license="MIT"
 [[mods]]
 modId="atomicforge"
-version="1.0.2"
+version="1.0.3"
 displayName="Atomic Forge"
 authors="Arzh"
 description="Standalone technology mod built on Atomic Core. Particle accelerator transmutation, thermal engineering and steam."

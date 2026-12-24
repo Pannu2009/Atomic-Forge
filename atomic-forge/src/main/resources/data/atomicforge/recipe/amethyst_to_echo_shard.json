@@ -1,0 +1,17 @@
+{
+  "type": "atomicforge:transmutation",
+  "category": "fictional",
+  "input": {
+    "item": "minecraft:amethyst_shard",
+    "count": 4
+  },
+  "output": {
+    "id": "minecraft:echo_shard",
+    "count": 2
+  },
+  "energy_per_tick": 900,
+  "duration_ticks": 500,
+  "min_ring": 11,
+  "enabled": true,
+  "pressure": 55
+}

@@ -2,13 +2,13 @@
   "render_type": "minecraft:translucent",
   "textures": {
     "particle": "atomicforge:block/atomic_glass",
-    "frame": "atomicforge:block/coil_link"
+    "frame": "atomicforge:block/atomic_glass_frame"
   },
   "elements": [
     {
       "from": [
         0,
-        0,
+        15,
         -0.02
       ],
       "to": [
@@ -22,7 +22,7 @@
             0,
             0,
             16,
-            16
+            1
           ],
           "texture": "#frame"
         }

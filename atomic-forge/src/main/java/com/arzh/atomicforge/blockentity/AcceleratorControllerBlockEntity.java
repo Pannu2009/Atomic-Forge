@@ -321,7 +321,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
                 return false;
             }
             consumeInputs(r); // only after every start condition passed
-            activeRecipeId = selectedRecipeId; progressTicks = 0; progressRemainder = 0;
+            activeRecipeId = selectedRecipeId; progressTicks = 0; progressRemainder = 0; playSound(SoundEvents.RESPAWN_ANCHOR_CHARGE,0.6f,0.9f);
             setChanged();
         }
         if (!ProcessingLogic.ringAllows(formedSize, r.minRing())) {
@@ -343,7 +343,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
                 activeRecipeId = ""; activeConsumed = "";
                 activeFluidId = ""; activeFluidAmount = 0; progressTicks = 0;
                 state.status = MachineStatus.IDLE;
-                detail = ProcessingLogic.Detail.IDLE; setChanged(); playSound(SoundEvents.EXPERIENCE_ORB_PICKUP,0.6f,1.2f);
+                detail = ProcessingLogic.Detail.IDLE; setChanged(); playSound(SoundEvents.EXPERIENCE_ORB_PICKUP,0.6f,1.2f); playSound(SoundEvents.AMETHYST_BLOCK_CHIME,0.7f,1.0f);
                 return false;
             }
             case PAUSE_ENERGY -> {
@@ -401,7 +401,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         int advance = (int) progressRemainder;
         progressRemainder -= advance;
         progressTicks += advance;
-        if(progressTicks%40==0) playSound(SoundEvents.BEACON_AMBIENT,0.25f,1.4f);
+        if(progressTicks%40==0) playSound(SoundEvents.BEACON_AMBIENT,0.22f,1.0f+progressPercent()/100f); // hum rises as charge builds
         detail = ProcessingLogic.Detail.PROCESSING;
         state.status = MachineStatus.RUNNING;
         
@@ -611,7 +611,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
                 invalidateCapabilities(orphans);
             }
             linkAll(best.components());
-            if (!wasFormed) {formedParticles.start(best.components()); playSound(SoundEvents.BEACON_ACTIVATE,0.8f,1.0f);}
+            if (!wasFormed) {formedParticles.start(best.components()); playSound(SoundEvents.BEACON_ACTIVATE,0.8f,1.0f); playSound(SoundEvents.CONDUIT_ACTIVATE,0.5f,0.8f);}
             // Always reconcile visuals: a component replaced while formed
             // must light up, a stale lit block must go dark (audit B8).
             setFormedVisuals(best.components(), true);
@@ -620,7 +620,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         } else {
             // Unform: every previously linked cell is unlit + unlinked,
             // even if it was already replaced (audit B4/B8).
-            formedParticles.stop(); setFormedVisuals(before, false);
+            formedParticles.stop(); if (wasFormed) playSound(SoundEvents.BEACON_DEACTIVATE,0.7f,1.0f); setFormedVisuals(before, false);
             unlinkAll(before);
             if (wasFormed || !before.isEmpty()) invalidateCapabilities(before);
             formedSize = 0;

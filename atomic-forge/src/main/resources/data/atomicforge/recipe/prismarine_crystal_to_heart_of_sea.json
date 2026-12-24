@@ -1,0 +1,17 @@
+{
+  "type": "atomicforge:transmutation",
+  "category": "fictional",
+  "input": {
+    "item": "minecraft:prismarine_crystals",
+    "count": 8
+  },
+  "output": {
+    "id": "minecraft:heart_of_the_sea",
+    "count": 1
+  },
+  "energy_per_tick": 2500,
+  "duration_ticks": 1000,
+  "min_ring": 16,
+  "enabled": true,
+  "pressure": 90
+}
