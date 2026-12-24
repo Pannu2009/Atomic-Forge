@@ -2,6 +2,7 @@ package com.arzh.atomicforge;
 import com.arzh.atomicforge.machine.GuiEncoding;
 import com.arzh.atomicforge.machine.Membership;
 import com.arzh.atomicforge.machine.PortCounter;
+import com.arzh.atomicforge.machine.ProcessingLogic;
 import com.arzh.atomicforge.multiblock.ComponentKind;
 import java.util.List;
 import org.junit.jupiter.api.Test;
