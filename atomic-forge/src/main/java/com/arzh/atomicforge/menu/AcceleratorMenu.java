@@ -76,7 +76,9 @@ public class AcceleratorMenu extends AbstractContainerMenu {
             addSlot(new Slot(inv, col, PLAYER_X + col * 18, PLAYER_Y + 58));
     }
     @Override public ItemStack quickMoveStack(Player player, int index) {
+        if(index<0||index>=slots.size())return ItemStack.EMPTY;
         Slot slot = slots.get(index);
+        if(!slot.mayPickup(player))return ItemStack.EMPTY;
         if (!slot.hasItem()) return ItemStack.EMPTY;
         ItemStack stack = slot.getItem();
         ItemStack original = stack.copy();
@@ -96,7 +98,8 @@ public class AcceleratorMenu extends AbstractContainerMenu {
         return original;
     }
     @Override public boolean stillValid(Player p) {
-        return p.level().getBlockEntity(pos) instanceof AcceleratorControllerBlockEntity
-            && p.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 256;
+        return controller!=null && !controller.isRemoved() && p.level()==controller.getLevel()
+            && p.level().getBlockEntity(pos)==controller
+            && p.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64;
     }
 }

@@ -43,7 +43,7 @@ public class AtomicForge {
                     () -> be.state.formed));
         e.registerBlockEntity(Capabilities.FluidHandler.BLOCK,
             ModRegistries.CONTROLLER_BE.get(), (be, side) ->
-                PortHandlers.controllerFluids(be.state.inputTank, be.state.outputTank,
+                PortHandlers.controllerFluids(be.fluidInputHandler(), be.fluidOutputHandler(),
                     be::markTransferChanged, () -> be.state.formed));
         e.registerBlockEntity(Capabilities.ItemHandler.BLOCK,
             ModRegistries.CONTROLLER_BE.get(), (be, side) ->
@@ -58,7 +58,7 @@ public class AtomicForge {
                 AcceleratorControllerBlockEntity c = be.linkedController();
                 return c != null && be.kind().name().equals("ENERGY_PORT")
                     ? PortHandlers.receiveOnly(c.state.energy, c::markTransferChanged,
-                        () -> c.state.formed) : null;
+                        () -> c.state.formed && be.controllerPos!=null && be.controllerPos.equals(c.getBlockPos()) && !be.isRemoved() && !c.isRemoved()) : null;
             });
         e.registerBlockEntity(Capabilities.ItemHandler.BLOCK,
             ModRegistries.COMPONENT_BE.get(), (be, side) -> {
@@ -67,9 +67,9 @@ public class AtomicForge {
                 return switch (be.kind()) {
                     case ITEM_INPUT_PORT -> PortHandlers.inputPort(c.inventory,
                         s -> validInput(c.getLevel(), s), c::markTransferChanged,
-                        () -> c.state.formed);
+                        () -> c.state.formed && be.controllerPos!=null && be.controllerPos.equals(c.getBlockPos()), c::isInputLocked);
                     case ITEM_OUTPUT_PORT -> PortHandlers.extractOnly(c.inventory,
-                        c::markTransferChanged, () -> c.state.formed);
+                        c::markTransferChanged, () -> c.state.formed && be.controllerPos!=null && be.controllerPos.equals(c.getBlockPos()));
                     default -> null;
                 };
             });
@@ -80,7 +80,7 @@ public class AtomicForge {
                 return switch (be.kind()) {
                     case FLUID_INPUT_PORT -> PortHandlers.fillOnly(c.fluidInputHandler(),
                         c::markTransferChanged, () -> c.state.formed);
-                    case FLUID_OUTPUT_PORT -> PortHandlers.drainOnly(c.state.outputTank,
+                    case FLUID_OUTPUT_PORT -> PortHandlers.drainOnly(c.fluidOutputHandler(),
                         c::markTransferChanged, () -> c.state.formed);
                     default -> null;
                 };

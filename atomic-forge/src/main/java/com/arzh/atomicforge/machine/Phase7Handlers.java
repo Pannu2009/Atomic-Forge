@@ -39,15 +39,9 @@ public final class Phase7Handlers {
             Runnable onChange) {
         return new IFluidHandler() {
             public int getTanks() { return tank.getTanks(); }
-            public FluidStack getFluidInTank(int t) {
-                return tank.getFluidInTank(t);
-            }
-            public int getTankCapacity(int t) {
-                return tank.getTankCapacity(t);
-            }
-            public boolean isFluidValid(int t, FluidStack s) {
-                return tank.isFluidValid(t, s);
-            }
+            public FluidStack getFluidInTank(int t) { return t<0||t>=tank.getTanks()?FluidStack.EMPTY:tank.getFluidInTank(t); }
+            public int getTankCapacity(int t) { return t<0||t>=tank.getTanks()?0:tank.getTankCapacity(t); }
+            public boolean isFluidValid(int t, FluidStack s) { return t>=0&&t<tank.getTanks()&&tank.isFluidValid(t,s); }
             public int fill(FluidStack s, FluidAction a) {
                 int filled = tank.fill(s, a);
                 if (a.execute() && filled > 0) onChange.run();
@@ -76,10 +70,10 @@ public final class Phase7Handlers {
         return new IFluidHandler() {
             public int getTanks() { return 2; }
             public FluidStack getFluidInTank(int t) {
-                return (t == 0 ? in : out).getFluidInTank(0);
+                return t==0?in.getFluidInTank(0):t==1?out.getFluidInTank(0):FluidStack.EMPTY;
             }
             public int getTankCapacity(int t) {
-                return (t == 0 ? in : out).getTankCapacity(0);
+                return t==0?in.getTankCapacity(0):t==1?out.getTankCapacity(0):0;
             }
             public boolean isFluidValid(int t, FluidStack s) {
                 return t == 0 && in.isFluidValid(0, s);
@@ -111,9 +105,7 @@ public final class Phase7Handlers {
             Runnable onChange) {
         return new IItemHandler() {
             public int getSlots() { return hasOutput ? 2 : 1; }
-            public ItemStack getStackInSlot(int s) {
-                return inv.getStackInSlot(s);
-            }
+            public ItemStack getStackInSlot(int s) { return s<0||s>=getSlots()?ItemStack.EMPTY:inv.getStackInSlot(s).copy(); }
             public ItemStack insertItem(int s, ItemStack stack,
                     boolean sim) {
                 if (s != 0 || !valid.test(stack)) return stack;
@@ -122,12 +114,12 @@ public final class Phase7Handlers {
                     onChange.run();
                 return left;
             }
-            public ItemStack extractItem(int s, int amount, boolean sim) {
+            public ItemStack extractItem(int s, int amount, boolean sim) { if(s<0||s>=getSlots()||amount<=0)return ItemStack.EMPTY;
                 ItemStack out = inv.extractItem(s, amount, sim);
                 if (!sim && !out.isEmpty()) onChange.run();
                 return out;
             }
-            public int getSlotLimit(int s) { return inv.getSlotLimit(s); }
+            public int getSlotLimit(int s) { return s<0||s>=getSlots()?0:inv.getSlotLimit(s); }
             public boolean isItemValid(int s, ItemStack stack) {
                 return s == 0 && valid.test(stack)
                     && inv.isItemValid(s, stack);

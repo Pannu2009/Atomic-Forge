@@ -26,9 +26,9 @@ public record SelectRecipePayload(BlockPos pos, ResourceLocation recipeId)
     public static void handle(SelectRecipePayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
             Player player = context.player();
-            if (player == null || player.level().isClientSide) return;
+            if (player == null || player.level().isClientSide || !player.isAlive() || player.isSpectator()) return;
             if (player.distanceToSqr(payload.pos().getX() + 0.5,
-                    payload.pos().getY() + 0.5, payload.pos().getZ() + 0.5) > 256) return;
+                    payload.pos().getY() + 0.5, payload.pos().getZ() + 0.5) > 64) return;
             if (!(player.level().getBlockEntity(payload.pos())
                     instanceof AcceleratorControllerBlockEntity controller)) return;
             if (payload.recipeId().equals(RecipeCatalog.NONE)) {
@@ -36,7 +36,9 @@ public record SelectRecipePayload(BlockPos pos, ResourceLocation recipeId)
                 return;
             }
             // Server-authoritative: unknown/disabled recipes are refused.
-            if (RecipeCatalog.byId(player.level(), payload.recipeId().toString()) != null)
+            var holder=RecipeCatalog.byId(player.level(), payload.recipeId().toString());
+            boolean present=false; if(holder!=null)for(int s=0;s<2;s++)if(holder.value().input().matches(controller.inventory.getStackInSlot(s)))present=true;
+            if (holder != null && (present || controller.activeRecipe()!=null))
                 controller.setSelectedRecipe(payload.recipeId().toString());
         });
     }

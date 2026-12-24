@@ -28,7 +28,7 @@ public class SimpleMachineScreen
     }
     @Override protected void renderBg(GuiGraphics g, float partial,
             int mx, int my) {
-        GuiHelpers.panel(g, leftPos, topPos, imageWidth, imageHeight);
+        g.fill(leftPos,topPos,leftPos+imageWidth,topPos+imageHeight,0xFFC6C6C6);g.fill(leftPos,topPos,leftPos+imageWidth,topPos+2,0xFFFFFFFF);g.fill(leftPos,topPos,leftPos+2,topPos+imageHeight,0xFFFFFFFF);g.fill(leftPos,topPos+imageHeight-2,leftPos+imageWidth,topPos+imageHeight,0xFF555555);g.fill(leftPos+imageWidth-2,topPos,leftPos+imageWidth,topPos+imageHeight,0xFF555555);
         var d = menu.data;
         MachineKind kind = menu.kind;
         SimpleMachineBlockEntity be = menu.machine();
@@ -98,14 +98,12 @@ public class SimpleMachineScreen
             fluid = stack.getFluid().getFluidType()
                 .getDescription(stack).getString();
         }
-        line(g, label + ": " + fluid + " " + GuiEncoding.fluidText(
-            GuiEncoding.decodeFluid(amountDiv10),
-            GuiEncoding.decodeFluid(capDiv10)), x, y);
+        line(g, label + ": " + fluid + " " + GuiEncoding.fluidText(GuiEncoding.decodeFluid(amountDiv10),GuiEncoding.decodeFluid(capDiv10)), x + 12, y);
         return y + 11;
     }
     private String inLabel(MachineKind k) {
         return switch (k) {
-            case CHILLER, WATER_PUMP, BOILER -> "In";
+            case CHILLER, WATER_PUMP, BOILER, STEAM_TURBINE -> "In";
             case COOLING_TANK -> "Cold in";
             case STEAM_PIPE -> "Buffer";
             case LAVA_HEAT_GENERATOR -> "Lava";
@@ -117,7 +115,7 @@ public class SimpleMachineScreen
     }
     private String outLabel(MachineKind k) {
         return switch (k) {
-            case CHILLER, COOLING_TANK, BOILER,
+            case CHILLER, COOLING_TANK, BOILER, STEAM_TURBINE,
                  LAVA_HEAT_GENERATOR -> "Out";
             default -> null;
         };
@@ -131,23 +129,21 @@ public class SimpleMachineScreen
     }
     private String rateUnit(MachineKind k) {
         return switch (k) {
-            case CHILLER, ICE_CRUSHER, LAVA_HEAT_GENERATOR -> " FE/t";
+            case CHILLER, ICE_CRUSHER, LAVA_HEAT_GENERATOR, STEAM_TURBINE -> " FE/t";
             default -> " mB/t";
         };
     }
     private void slotFrame(GuiGraphics g, int sx, int sy) {
         int px = leftPos + sx - 1, py = topPos + sy - 1;
-        g.fill(px, py, px + 18, py + 18, 0xFF0D161A);
-        g.fill(px, py, px + 18, py + 1, 0xFF3FA7C4);
-        g.fill(px, py, px + 1, py + 18, 0xFF3FA7C4);
+        g.fill(px, py, px + 18, py + 18, 0xFF8B8B8B);g.fill(px, py, px + 18, py + 1, 0xFF373737);g.fill(px, py, px + 1, py + 18, 0xFF373737);g.fill(px, py+17, px+18, py+18, 0xFFFFFFFF);g.fill(px+17, py, px+18, py+18, 0xFFFFFFFF);
     }
     private void line(GuiGraphics g, String text, int x, int y) {
-        g.drawString(font, text, x, y, 0xFFE8F4F8);
+        g.drawString(font, font.plainSubstrByWidth(text,160), x, y, 0xFF404040);
     }
     @Override protected void renderLabels(GuiGraphics g, int mx, int my) {
-        g.drawString(font, title, 8, 6, 0xFF22D3EE);
+        g.drawString(font, title, 8, 6, 0xFF404040);
         g.drawString(font, playerInventoryTitle, 8,
-            SimpleMachineMenu.PLAYER_Y - 11, 0xFFE8F4F8);
+            SimpleMachineMenu.PLAYER_Y - 11, 0xFF404040);
     }
     @Override public void render(GuiGraphics g, int mx, int my,
             float partial) {

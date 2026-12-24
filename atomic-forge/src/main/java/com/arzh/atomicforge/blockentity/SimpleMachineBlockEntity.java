@@ -96,6 +96,7 @@ public abstract class SimpleMachineBlockEntity extends BlockEntity
             case BOILER -> s -> Phase7Fluids.isWater(s)
                 || Phase7Fluids.is(s, Phase7Fluids.scaldingWater());
             case LAVA_HEAT_GENERATOR -> Phase7Fluids::isLava;
+            case STEAM_TURBINE -> Phase7Fluids.only(Phase7Fluids::steam);
             case STEAM_PIPE, ICE_CRUSHER -> s -> true;
         };
     }
@@ -108,8 +109,8 @@ public abstract class SimpleMachineBlockEntity extends BlockEntity
             case CHILLER -> f -> Phase7Fluids.is(f, Phase7Fluids.coldWater()) || Phase7Fluids.is(f, Phase7Fluids.iceWater());
             case COOLING_TANK -> f -> Phase7Fluids.is(f, Phase7Fluids.coldWater()) || Phase7Fluids.is(f, Phase7Fluids.iceWater());
             case BOILER -> Phase7Fluids.only(Phase7Fluids::steam);
-            case LAVA_HEAT_GENERATOR ->
-                Phase7Fluids.only(Phase7Fluids::scaldingWater);
+            case LAVA_HEAT_GENERATOR -> Phase7Fluids.only(Phase7Fluids::scaldingWater);
+            case STEAM_TURBINE -> Phase7Fluids::isWater;
             default -> s -> false;
         };
     }
@@ -120,6 +121,7 @@ public abstract class SimpleMachineBlockEntity extends BlockEntity
     public final void serverTick(Level level, BlockPos pos,
             BlockState state) {
         machineTick(level, pos, state);
+        if(kind.tankOutCap>0 && !tankOut.isEmpty()) pushFluid(level,pos,tankOut,1000);
         syncIfChanged(level, pos, state);
     }
     public Phase7Logic.Status status() { return status; }
@@ -149,7 +151,7 @@ public abstract class SimpleMachineBlockEntity extends BlockEntity
             FluidStack offer = tank.drain(budget,
                 IFluidHandler.FluidAction.SIMULATE);
             if (offer.isEmpty()) break;
-            int filled = target.fill(offer, IFluidHandler.FluidAction.EXECUTE);
+            int filled = Math.max(0,Math.min(budget,target.fill(offer, IFluidHandler.FluidAction.EXECUTE)));
             if (filled > 0) {
                 tank.drain(filled, IFluidHandler.FluidAction.EXECUTE);
                 budget -= filled;
@@ -167,7 +169,7 @@ public abstract class SimpleMachineBlockEntity extends BlockEntity
                 Capabilities.EnergyStorage.BLOCK, pos.relative(dir),
                 dir.getOpposite());
             if (target == null || !target.canReceive()) continue;
-            int accepted = target.receiveEnergy(budget, false);
+            int accepted = Math.max(0,Math.min(budget,target.receiveEnergy(budget, false)));
             if (accepted > 0) {
                 energy.extractEnergy(accepted, false);
                 budget -= accepted;
@@ -191,8 +193,8 @@ public abstract class SimpleMachineBlockEntity extends BlockEntity
         for (int i = 0; i < inventory.getSlots(); i++) {
             ItemStack stack = inventory.getStackInSlot(i);
             if (!stack.isEmpty())
-                Containers.dropItemStack(level, worldPosition.getX(),
-                    worldPosition.getY(), worldPosition.getZ(), stack);
+                Containers.dropItemStack(level, worldPosition.getX()+0.5,
+                    worldPosition.getY()+0.5, worldPosition.getZ()+0.5, stack);
         }
         inventory.setStackInSlot(SLOT_IN, ItemStack.EMPTY);
         inventory.setStackInSlot(SLOT_OUT, ItemStack.EMPTY);
@@ -244,7 +246,7 @@ public abstract class SimpleMachineBlockEntity extends BlockEntity
             + energy.getEnergyStored() / 100
             + tankIn.getFluidAmount() / 100 + tankAux.getFluidAmount() / 100
             + tankOut.getFluidAmount() / 100
-            + (int) temperature.current();
+            + (int) temperature.current() + tankIn.getFluid().getFluid().hashCode()*31 + tankOut.getFluid().getFluid().hashCode()*17 + tankAux.getFluid().getFluid().hashCode()*7;
         boolean statusChanged = status != lastSentStatus;
         if (h == lastSyncHash && !statusChanged) return;
         long now = level.getGameTime();
@@ -281,8 +283,9 @@ public abstract class SimpleMachineBlockEntity extends BlockEntity
         if (t.contains("tankOut"))
             tankOut.readFromNBT(p, t.getCompound("tankOut"));
         if (t.contains("inv")) inventory.deserializeNBT(p, t.getCompound("inv"));
-        progress = t.getInt("progress");
-        progressMax = t.getInt("progressMax");
+        if(t.contains("progress")) progress=Math.max(0,t.getInt("progress"));
+        if(t.contains("progressMax")) progressMax=Math.max(0,t.getInt("progressMax"));
+        if(progressMax>0)progress=Math.min(progress,progressMax);
         if (t.contains("temperature"))
             temperature.set(t.getDouble("temperature"));
         try {

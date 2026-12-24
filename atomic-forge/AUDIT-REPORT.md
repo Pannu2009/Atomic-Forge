@@ -1,6 +1,5 @@
-# Atomic Forge 0.7.1 Audit Report (bug-by-bug, Ajay screenshots 2026-12-23)
-1. GUI text overlap / weird — CONFIRMED: coolant line at y+104 and ports line at y+106 overlapped; recipe popup drew dark text on dark panel. Files: client/AcceleratorScreen.java. Fix: respaced single column (11px rows), compact ports line, width truncation, vanilla slot frames, light popup. Test: CI PASS, runtime NOT TESTED.
-2. Orb rings not visibly rotating — CONFIRMED: uniform circular rings spun in their own plane, rotation invisible. Files: client/HologramRenderer.java. Fix: both rings tumble 360 degrees around orb (Y+X+Z axes, opposite directions) with marker nodes. Test: CI PASS, runtime NOT TESTED.
-3. Blueprint item unwanted + raw tooltip keys — CONFIRMED in screenshot. Files: registry/ModRegistries.java, client/ClientSetup.java, lang, deleted item/preview/recipe/model/texture. Fix: removed entirely. Test: source scan PASS, runtime NOT TESTED.
-4. Patchouli book "Loading error!" — CONFIRMED in screenshot. Files: deleted patchouli_books data/assets, guide_book recipe, mods.toml dependency. Fix: book removed entirely, no Patchouli dependency. Test: source scan PASS, runtime NOT TESTED.
-Known limits: no steam consumer/turbine yet; pressure simple/display; repo visibility public — Ajay to check.
+# Atomic Forge 1.0.0 Audit Report
+Swarm audit (6 agents): accelerator/recipes, thermal/steam, GUI/assets, Patchouli, reliability, build/docs.
+Fixed: blueprint/Patchouli loading error root cause (wrong item/recipe id), machine outputs trapped, coolant routing/grade, stale selection, ender-pearl overstack, blue-ice uncrushable, JEI error transfer, menu cross-dimension/shift-click, payload checks, recipe validation, boiler heat/fuel, pipe oscillation, free buckets, GUI overlaps/popup overflow, missing lang/tooltips.
+Added: wrench, upgrades, redstone pause, Jade, sounds config, steam turbine.
+NOT TESTED runtime: all in-game behaviour.

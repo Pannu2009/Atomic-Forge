@@ -13,6 +13,8 @@ public final class AtomicForgeConfig {
     public static final ModConfigSpec SERVER_SPEC;
     public static final ModConfigSpec.BooleanValue ENABLE_NETHERITE_RECIPE;
     public static final ModConfigSpec.BooleanValue ENABLE_COOLING;
+    public static final ModConfigSpec.BooleanValue ENABLE_SOUNDS;
+    public static final ModConfigSpec.BooleanValue REDSTONE_PAUSES;
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
         b.push("general");
@@ -24,7 +26,7 @@ public final class AtomicForgeConfig {
         FORMED_PARTICLE_INTERVAL_TICKS=b.defineInRange("formedParticleIntervalTicks",3,1,20);
         FORMED_PARTICLE_POSITIONS_PER_BURST=b.defineInRange("formedParticlePositionsPerBurst",64,1,512);
         FORMED_PARTICLES_PER_POSITION=b.defineInRange("formedParticlesPerPosition",2,1,16);
-        b.pop(); SPEC = b.build();
+        ENABLE_SOUNDS=b.define("enableSounds",true); b.pop(); SPEC = b.build();
         ModConfigSpec.Builder s = new ModConfigSpec.Builder();
         s.push("recipes");
         ENABLE_NETHERITE_RECIPE = s.comment(
@@ -32,8 +34,8 @@ public final class AtomicForgeConfig {
             + "Off by default; the datapack recipe is also disabled by default.")
             .define("enableNetheriteRecipe", false);
         s.pop(); s.push("thermal");
-        ENABLE_COOLING=s.comment("Accelerator heat/coolant/scalding. Off = 0.6.1 behaviour.").define("enableCooling",true);
-        s.pop(); SERVER_SPEC = s.build();
+        ENABLE_COOLING=s.comment("Accelerator heat/coolant/scalding. Off = no heat/coolant.").define("enableCooling",true);
+        REDSTONE_PAUSES=s.comment("Redstone signal on controller pauses processing.").define("redstonePauses",true); s.pop(); SERVER_SPEC = s.build();
     }
     private AtomicForgeConfig() {}
 }

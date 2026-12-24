@@ -21,6 +21,7 @@ public class CoolingTankBlockEntity extends SimpleMachineBlockEntity {
     }
     @Override protected void machineTick(Level level, BlockPos pos,
             BlockState state) {
+        String fid=tankIn.getFluid().isEmpty()?"":net.minecraft.core.registries.BuiltInRegistries.FLUID.getKey(tankIn.getFluid().getFluid()).toString(); if(!fid.equals(lastInputFluid)){lastInputFluid=fid;progress=0;}
         rateDisplay = 0;
         Fluid ice = Phase7Fluids.isWater(tankIn.getFluid()) ? Phase7Fluids.coldWater() : Phase7Fluids.iceWater();
         Item crushed = Phase7Fluids.crushedIce();

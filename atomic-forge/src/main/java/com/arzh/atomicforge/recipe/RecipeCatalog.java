@@ -27,10 +27,11 @@ public final class RecipeCatalog {
     private RecipeCatalog() {}
     /** Enabled in JSON, or the netherite recipe switched on by server config. */
     public static boolean effectiveEnabled(RecipeHolder<TransmutationRecipe> holder) {
-        if (holder.value().enabled()) return true;
-        if (!holder.id().equals(NETHERITE_RECIPE)) return false;
-        try { return AtomicForgeConfig.ENABLE_NETHERITE_RECIPE.get(); }
-        catch (IllegalStateException e) { return false; } // config not loaded yet
+        if (holder.id().equals(NETHERITE_RECIPE)) {
+            try { return AtomicForgeConfig.ENABLE_NETHERITE_RECIPE.get(); }
+            catch (IllegalStateException e) { return false; }
+        }
+        return holder.value().enabled();
     }
     public static List<RecipeHolder<TransmutationRecipe>> all(Level level) {
         if (level == null) return List.of();
@@ -57,7 +58,7 @@ public final class RecipeCatalog {
     public static boolean validInput(Level level, ItemStack stack) {
         if (stack.isEmpty()) return false;
         List<RecipeHolder<TransmutationRecipe>> recipes = all(level);
-        if (recipes.isEmpty())
+        if (recipes.isEmpty() && level != null && level.isClientSide)
             return FALLBACK_INPUTS.contains(
                 BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
         return recipes.stream().anyMatch(h -> h.value().input().matches(stack));

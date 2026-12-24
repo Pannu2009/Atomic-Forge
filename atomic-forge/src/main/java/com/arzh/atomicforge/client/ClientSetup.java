@@ -11,9 +11,14 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 @EventBusSubscriber(modid = AtomicForge.ID, bus = EventBusSubscriber.Bus.MOD,
     value = Dist.CLIENT)
 public final class ClientSetup {
+    @SubscribeEvent public static void init(FMLClientSetupEvent e) {
+        NeoForge.EVENT_BUS.addListener(BlueprintPreviewRenderer::onRenderStage);
+    }
     @SubscribeEvent public static void screens(RegisterMenuScreensEvent e) {
         e.register(ModRegistries.ACCELERATOR_MENU.get(), AcceleratorScreen::new);
         e.register(Phase7Registries.SIMPLE_MACHINE_MENU.get(), SimpleMachineScreen::new);

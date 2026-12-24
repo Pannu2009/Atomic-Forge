@@ -138,9 +138,10 @@ public class AcceleratorScreen extends AbstractContainerScreen<AcceleratorMenu> 
             plusButton.visible = multi;
             if (!multi) listOpen = false;
         }
+        int up=d.get(29); line(g,"Upgrades S:"+up/100+" E:"+(up/10%10)+" C:"+(up%10)+(d.get(30)==1?"  Redstone: PAUSED":""),x,y+123);
         line(g, (active.isEmpty() ? "Progress: " : "Running: ")
-            + d.get(16) + "%", x, y + 123);
-        int barY = y + 133;
+            + d.get(16) + "%", x, y + 134);
+        int barY = y + 144;
         g.fill(x, barY, x + 160, barY + 8, 0xFF8B8B8B);
         g.fill(x + 1, barY + 1,
             x + 1 + 158 * Math.max(0, Math.min(100, d.get(16))) / 100,
@@ -195,10 +196,8 @@ public class AcceleratorScreen extends AbstractContainerScreen<AcceleratorMenu> 
                     && my >= ry && my < ry + ROW_H;
                 if (hover) g.fill(lx, ry, lx + LIST_W, ry + ROW_H, 0xFFA8D8EA);
                 String mark = h.id().toString().equals(selected) ? "> " : "  ";
-                line(g, mark + pretty(h.id().toString())
-                    + " " + h.value().minRing() + "x" + h.value().minRing()
-                    + "+ " + h.value().energyPerTick() + " FE/t",
-                    lx + 4, ry + 3);
+                String row=mark + pretty(h.id().toString()) + " " + h.value().minRing() + "x" + h.value().minRing() + "+ " + h.value().energyPerTick() + " FE/t";
+                g.drawString(font,font.plainSubstrByWidth(row,LIST_W-8),lx+4,ry+3,0xFF404040);
             }
         }
         renderTooltip(g, mx, my);

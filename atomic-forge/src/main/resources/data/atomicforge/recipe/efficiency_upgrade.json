@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " G ",
+    "GCG",
+    " G "
+  ],
+  "key": {
+    "G": {
+      "item": "minecraft:gold_ingot"
+    },
+    "C": {
+      "item": "atomicforge:accelerator_coil"
+    }
+  },
+  "result": {
+    "id": "atomicforge:efficiency_upgrade",
+    "count": 1
+  }
+}

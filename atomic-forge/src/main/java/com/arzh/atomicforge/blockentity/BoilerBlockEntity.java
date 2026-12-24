@@ -14,7 +14,7 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 /**
  * Fuel heat boils water (10 mB/t at >=100 C) or scalding_water
- * (20 mB/t at >=80 C) into steam at 10x volume. Fuel burns down
+ * (20 mB/t at >=80 C) into steam 1:1. Fuel burns down
  * only while there is something to boil or heat to raise; with
  * an empty input tank the fire is banked (burn time kept).
  * Dry-boil safety: no input -> no steam, temperature drifts
@@ -67,9 +67,11 @@ public class BoilerBlockEntity extends SimpleMachineBlockEntity {
                 temperature.driftToAmbient(0.1);
                 // Still boil on stored heat below.
                 if (temperature.current() < minTemp) return;
-            } else {
+            } else if (temperature.current() < 150) {
                 burnTicksLeft = ticks;
+                var remainder = fuel.getCraftingRemainingItem();
                 inventory.extractItem(SLOT_IN, 1, false);
+                if(!remainder.isEmpty()){var left=inventory.insertItem(SLOT_IN,remainder,false); if(!left.isEmpty()&&level!=null) net.minecraft.world.Containers.dropItemStack(level,pos.getX()+0.5,pos.getY()+0.5,pos.getZ()+0.5,left);}
             }
         }
         if (burnTicksLeft > 0) {
@@ -81,6 +83,7 @@ public class BoilerBlockEntity extends SimpleMachineBlockEntity {
             setChanged();
             return;
         }
+        temperature.cool(scalding?0.25:0.5);
         tankIn.drain(mbPerTick, IFluidHandler.FluidAction.EXECUTE);
         tankOut.fill(new FluidStack(steam, steamOut),
             IFluidHandler.FluidAction.EXECUTE);
@@ -93,6 +96,6 @@ public class BoilerBlockEntity extends SimpleMachineBlockEntity {
     }
     @Override protected void loadExtra(CompoundTag t,
             HolderLookup.Provider p) {
-        burnTicksLeft = t.getInt("burnTicksLeft");
+        if(t.contains("burnTicksLeft"))burnTicksLeft=Math.max(0,Math.min(200000,t.getInt("burnTicksLeft")));
     }
 }

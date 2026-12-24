@@ -86,7 +86,9 @@ public class SimpleMachineMenu extends AbstractContainerMenu {
                 PLAYER_Y + 58));
     }
     @Override public ItemStack quickMoveStack(Player player, int index) {
+        if(index<0||index>=slots.size())return ItemStack.EMPTY;
         Slot slot = slots.get(index);
+        if(!slot.mayPickup(player))return ItemStack.EMPTY;
         if (!slot.hasItem()) return ItemStack.EMPTY;
         ItemStack stack = slot.getItem();
         ItemStack original = stack.copy();
@@ -105,9 +107,8 @@ public class SimpleMachineMenu extends AbstractContainerMenu {
         return original;
     }
     @Override public boolean stillValid(Player player) {
-        return player.level().getBlockEntity(pos)
-                instanceof SimpleMachineBlockEntity
-            && player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5,
-                pos.getZ() + 0.5) <= 256;
+        return machine!=null && !machine.isRemoved() && player.level()==machine.getLevel()
+            && player.level().getBlockEntity(pos)==machine
+            && player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64;
     }
 }

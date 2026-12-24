@@ -138,15 +138,17 @@ public record TransmutationRecipe(Category category, InputSpec input,
             if (ResourceLocation.tryParse(t) == null) errors.add("input.item is not a valid id: " + t);
         });
         if (input.count() <= 0 || input.count() > 128) errors.add("input.count must be 1..128");
+        input.item().ifPresent(id->{var rl=ResourceLocation.tryParse(id); if(rl!=null&&!BuiltInRegistries.ITEM.containsKey(rl))errors.add("input.item not found: "+id);});
         if (ResourceLocation.tryParse(output.id()) == null) errors.add("output.id is not a valid id");
         if (output.count() <= 0 || output.count() > 128) errors.add("output.count must be 1..128");
-        if (energyPerTick <= 0) errors.add("energy_per_tick must be positive");
-        if (durationTicks <= 0) errors.add("duration_ticks must be positive");
+        {var rl=ResourceLocation.tryParse(output.id()); if(rl!=null&&!BuiltInRegistries.ITEM.containsKey(rl))errors.add("output.id not found: "+output.id());}
+        if (energyPerTick <= 0 || energyPerTick > 32767) errors.add("energy_per_tick must be 1..32767");
+        if (durationTicks <= 0 || durationTicks > 72000) errors.add("duration_ticks must be 1..72000");
         if (minRing != 7 && minRing != 11 && minRing != 16)
             errors.add("min_ring must be 7, 11 or 16");
         fluidInput.ifPresent(f -> {
             if (ResourceLocation.tryParse(f.fluid()) == null) errors.add("fluid_input.fluid is not a valid id");
-            if (f.amount() <= 0) errors.add("fluid_input.amount must be positive");
+            if (f.amount() <= 0 || f.amount() > 64000) errors.add("fluid_input.amount must be 1..64000"); var frl=ResourceLocation.tryParse(f.fluid()); if(frl!=null&&!BuiltInRegistries.FLUID.containsKey(frl))errors.add("fluid_input.fluid not found: "+f.fluid());
         });
         temperature.ifPresent(t -> {
             if (!Double.isFinite(t) || t < 0) errors.add("temperature must be a finite non-negative number");
@@ -160,7 +162,7 @@ public record TransmutationRecipe(Category category, InputSpec input,
         });
         return errors;
     }
-    public int totalEnergy() { return energyPerTick * durationTicks; }
+    public long totalEnergy() { return (long)energyPerTick * durationTicks; }
     /** Pure output-fit check across the two output slots. */
     public static boolean outputFits(String[] slotItems, int[] slotCounts,
             int slotLimit, String outItem, int outCount) {

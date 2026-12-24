@@ -13,12 +13,14 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
  *  Inputs are checked every tick and only moved on completion,
  *  so pausing/unloading can neither lose nor duplicate fluid. */
 public class ChillerBlockEntity extends SimpleMachineBlockEntity {
+    private String lastInputFluid="";
     public ChillerBlockEntity(BlockPos pos, BlockState state) {
         super(Phase7Registries.CHILLER_BE.get(), pos, state,
             MachineKind.CHILLER);
     }
     @Override protected void machineTick(Level level, BlockPos pos,
             BlockState state) {
+        String fid=tankIn.getFluid().isEmpty()?"":net.minecraft.core.registries.BuiltInRegistries.FLUID.getKey(tankIn.getFluid().getFluid()).toString(); if(!fid.equals(lastInputFluid)){lastInputFluid=fid;progress=0;}
         boolean iceMode = Phase7Fluids.is(tankIn.getFluid(), Phase7Fluids.coldWater());
         int fe = iceMode ? Phase7Logic.CHILLER_ICE_FE_PER_TICK : Phase7Logic.CHILLER_FE_PER_TICK;
         int ticks = iceMode ? Phase7Logic.CHILLER_ICE_TICKS : Phase7Logic.CHILLER_TICKS;

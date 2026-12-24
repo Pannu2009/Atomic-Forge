@@ -13,6 +13,9 @@ import com.arzh.atomicforge.machine.ProcessingLogic;
 import com.arzh.atomicforge.machine.CoolingLogic;
 import com.arzh.atomicforge.machine.FormedParticles;
 import com.arzh.atomicforge.AtomicForgeConfig;
+import com.arzh.atomicforge.item.UpgradeItem;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import com.arzh.atomicforge.fluid.ThermalFluids;
 import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 import com.arzh.atomicforge.recipe.RecipeCatalog;
@@ -85,6 +88,11 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
     private final FormedParticles formedParticles = new FormedParticles();
     private boolean overheatLatched = false;
     private int coolantRemainderMilli = 0;
+    private int speedUpgrades=0, efficiencyUpgrades=0, coolantUpgrades=0;
+    public int applyUpgrade(UpgradeItem.Kind k){int lvl=switch(k){case SPEED->speedUpgrades;case EFFICIENCY->efficiencyUpgrades;case COOLANT->coolantUpgrades;};if(lvl>=3)return -1;lvl++;switch(k){case SPEED->speedUpgrades=lvl;case EFFICIENCY->efficiencyUpgrades=lvl;case COOLANT->coolantUpgrades=lvl;}setChanged();return lvl;}
+    public int upgradeLevel(UpgradeItem.Kind k){return switch(k){case SPEED->speedUpgrades;case EFFICIENCY->efficiencyUpgrades;case COOLANT->coolantUpgrades;};}
+    private int effectiveEnergy(TransmutationRecipe r){return Math.max(1,(int)Math.round(r.energyPerTick()*(1-0.15*efficiencyUpgrades)));}
+    private void playSound(net.minecraft.sounds.SoundEvent s,float vol,float pitch){if(level!=null&&!level.isClientSide&&AtomicForgeConfig.ENABLE_SOUNDS.get())level.playSound(null,worldPosition,s,SoundSource.BLOCKS,vol,pitch);}
     /** Fluid input routing: cold/ice -> coolant tank, else recipe tank. */
     public IFluidHandler fluidInputHandler() {
         return new IFluidHandler() {
@@ -94,6 +102,8 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
             public boolean isFluidValid(int t,FluidStack f){return t==0?!coolantTank.isFluidValid(f):coolantTank.isFluidValid(f);}
             public int fill(FluidStack f,FluidAction a){
                 if(!state.formed) return 0;
+                boolean gradeOk = formedSize<=7 ? f.getFluid()==ThermalFluids.COLD.get()||f.getFluid()==ThermalFluids.ICE.get() : f.getFluid()==ThermalFluids.ICE.get();
+                if(coolantTank.isFluidValid(f)&&!gradeOk) return 0;
                 int n = coolantTank.isFluidValid(f)?coolantTank.fill(f,a):state.inputTank.fill(f,a);
                 if(a.execute()&&n>0) markTransferChanged(); return n;}
             public FluidStack drain(FluidStack f,FluidAction a){return FluidStack.EMPTY;}
@@ -101,6 +111,15 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         };
     }
 
+    public IFluidHandler fluidOutputHandler(){return new IFluidHandler(){
+      public int getTanks(){return 2;}
+      public FluidStack getFluidInTank(int t){return t==0?state.outputTank.getFluid():t==1?coolantTank.getFluid():FluidStack.EMPTY;}
+      public int getTankCapacity(int t){return t==0?state.outputTank.getCapacity():t==1?coolantTank.getCapacity():0;}
+      public boolean isFluidValid(int t,FluidStack f){return false;}
+      public int fill(FluidStack f,FluidAction a){return 0;}
+      public FluidStack drain(FluidStack f,FluidAction a){if(!state.formed)return FluidStack.EMPTY;FluidStack o=state.outputTank.drain(f,a);if(o.isEmpty())o=coolantTank.drain(f,a);if(a.execute()&&!o.isEmpty())markTransferChanged();return o;}
+      public FluidStack drain(int m,FluidAction a){if(!state.formed||m<=0)return FluidStack.EMPTY;FluidStack o=state.outputTank.drain(m,a);if(o.isEmpty())o=coolantTank.drain(m,a);if(a.execute()&&!o.isEmpty())markTransferChanged();return o;}
+    };}
     public AcceleratorControllerBlockEntity(BlockPos pos, BlockState state) {
         super(ModRegistries.CONTROLLER_BE.get(), pos, state,
             new MachineState(4_000_000, 64_000, 250.0, 1200.0), 4);
@@ -171,7 +190,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         dropFluidBuckets(state.inputTank.getFluid());
         dropFluidBuckets(state.outputTank.getFluid()); dropFluidBuckets(coolantTank.getFluid());
         state.inputTank.setFluid(net.neoforged.neoforge.fluids.FluidStack.EMPTY);
-        state.outputTank.setFluid(net.neoforged.neoforge.fluids.FluidStack.EMPTY);
+        state.outputTank.setFluid(net.neoforged.neoforge.fluids.FluidStack.EMPTY); coolantTank.setFluid(net.neoforged.neoforge.fluids.FluidStack.EMPTY);
         List<BlockPos> cells = linkedCells;
         setFormedVisuals(cells, false);
         unlinkAll(cells);
@@ -188,13 +207,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
             Containers.dropItemStack(level, worldPosition.getX() + 0.5,
                 worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5, stack);
     }
-    private void dropFluidBuckets(FluidStack fluid) {
-        if (fluid.isEmpty()) return;
-        Item bucket = fluid.getFluid().getBucket();
-        if (bucket == Items.AIR) return;
-        for (int i = 0; i < fluid.getAmount() / 1000; i++)
-            drop(new ItemStack(bucket));
-    }
+    private void dropFluidBuckets(FluidStack fluid) { /* fluids lost on break: no free buckets */ }
     /** Refund the active recipe's consumed snapshot exactly once.
      *  Used on controller break and when a datapack reload removes the
      *  active recipe, so consumed inputs are never silently lost. */
@@ -204,7 +217,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
             int eq = part.lastIndexOf('=');
             if (eq <= 0) continue;
             Item it = item(part.substring(0, eq));
-            int count = Integer.parseInt(part.substring(eq + 1));
+            int count; try{count=Integer.parseInt(part.substring(eq + 1));}catch(Exception e){continue;} if(count<=0||count>128)continue;
             ItemStack stack = new ItemStack(it, count);
             if (!dropDirectly) {
                 // Back into input slots first, overflow drops.
@@ -251,6 +264,8 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
             refundActive(false); setChanged();
         }
         TransmutationRecipe r = activeRecipe();
+        if(r==null && !selectedRecipeId.isEmpty()){TransmutationRecipe sel0=selectedRecipe();boolean present=false;if(sel0!=null)for(int s=0;s<2;s++)if(sel0.input().matches(inventory.getStackInSlot(s)))present=true;if(!present){selectedRecipeId="";setChanged();}}
+        if(AtomicForgeConfig.REDSTONE_PAUSES.get() && level.hasNeighborSignal(worldPosition)){detail=ProcessingLogic.Detail.PAUSED_ENERGY;state.status=MachineStatus.PAUSED;return false;}
         // Exactly one recipe for the input: select it (unambiguous).
         // Multiple recipes: never auto-pick; player uses + list / JEI.
         if (r == null && selectedRecipeId.isEmpty()) {
@@ -291,7 +306,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         }
         ProcessingLogic.Decision decision = ProcessingLogic.decide(true,
             progressTicks, r.durationTicks(), state.energy.getEnergyStored(),
-            r.energyPerTick(), outputFits(r));
+            effectiveEnergy(r), outputFits(r));
         detail = ProcessingLogic.detail(decision, true);
         switch (decision) {
             case PAUSE_OUTPUT -> {
@@ -303,7 +318,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
                 activeRecipeId = ""; activeConsumed = "";
                 activeFluidId = ""; activeFluidAmount = 0; progressTicks = 0;
                 state.status = MachineStatus.IDLE;
-                detail = ProcessingLogic.Detail.IDLE; setChanged();
+                detail = ProcessingLogic.Detail.IDLE; setChanged(); playSound(SoundEvents.EXPERIENCE_ORB_PICKUP,0.6f,1.2f);
                 return false;
             }
             case PAUSE_ENERGY -> {
@@ -314,7 +329,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         if (AtomicForgeConfig.ENABLE_COOLING.get()) {
             overheatLatched = CoolingLogic.updateLatch(overheatLatched,
                 state.temperature.current(), CoolingLogic.OVERHEAT_C, CoolingLogic.RESUME_C);
-            var plan = CoolingLogic.planTick(CoolingLogic.defaultRateMbPerSec(formedSize), coolantRemainderMilli);
+            var plan = CoolingLogic.planTick(Math.max(1,(int)Math.round(CoolingLogic.defaultRateMbPerSec(formedSize)*(1-0.2*coolantUpgrades))), coolantRemainderMilli);
             boolean cooled = CoolingLogic.canCool(coolantTank.getFluidAmount(), plan);
             if (cooled && state.outputTank.fill(new FluidStack(ThermalFluids.SCALDING.get(), plan.drainMb()),
                     IFluidHandler.FluidAction.SIMULATE) < plan.drainMb()) {
@@ -337,11 +352,12 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
             state.temperature.set(CoolingLogic.tempAfterRunningTick(state.temperature.current(),
                 formedSize, cooled ? CoolingLogic.kindOf(cid) : CoolingLogic.Kind.NONE, 1.0));
         }
-        if (!state.energy.consume(r.energyPerTick())) {
+        if (!state.energy.consume(effectiveEnergy(r))) {
             detail = ProcessingLogic.Detail.PAUSED_ENERGY;
             state.status = MachineStatus.PAUSED; return false;
         }
-        progressTicks++;
+        progressTicks += 1 + (speedUpgrades>0 && (progressTicks % Math.max(1,4-speedUpgrades)==0) ? 1:0);
+        if(progressTicks%40==0) playSound(SoundEvents.BEACON_AMBIENT,0.25f,1.4f);
         detail = ProcessingLogic.Detail.PROCESSING;
         state.status = MachineStatus.RUNNING;
         
@@ -376,21 +392,21 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
                 BuiltInRegistries.ITEM.getKey(st.getItem()).toString();
             counts[s] = st.getCount();
         }
-        if (!ProcessingLogic.outputFits(items, counts, 64,
+        if (!ProcessingLogic.outputFits(items, counts, Math.min(64,r.output().stack().getMaxStackSize()),
                 r.output().id(), r.output().count())) return false;
         if (r.waste().isEmpty()) return true;
         // Simulate output placed, then check waste fits in what remains.
         int remaining = r.output().count();
         for (int s = 0; s < 2 && remaining > 0; s++) {
             if (items[s].isEmpty()) {
-                int put = Math.min(remaining, 64);
+                int put = Math.min(remaining, Math.min(64,r.output().stack().getMaxStackSize()));
                 items[s] = r.output().id(); counts[s] = put; remaining -= put;
             } else if (items[s].equals(r.output().id())) {
-                int put = Math.min(remaining, 64 - counts[s]);
+                int put = Math.min(remaining, Math.min(64,r.output().stack().getMaxStackSize()) - counts[s]);
                 counts[s] += put; remaining -= put;
             }
         }
-        return ProcessingLogic.outputFits(items, counts, 64,
+        return ProcessingLogic.outputFits(items, counts, Math.min(64,r.waste().get().stack().getMaxStackSize()),
             r.waste().get().id(), r.waste().get().count());
     }
     /** Only the selected recipe may start: multiple recipes sharing an
@@ -400,7 +416,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         if (r == null) return null;
         if (!ProcessingLogic.ringAllows(formedSize, r.minRing())) return null;
         if (countInput(r) < r.input().count()) return null;
-        if (state.energy.getEnergyStored() < r.energyPerTick()) return null;
+        if (state.energy.getEnergyStored() < effectiveEnergy(r)) return null;
         if (r.fluidInput().isPresent()) {
             var f = r.fluidInput().get();
             if (state.inputTank.getFluidAmount() < f.amount()
@@ -435,11 +451,11 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         for (int s = 2; s < 4 && remaining > 0; s++) {
             ItemStack st = inventory.getStackInSlot(s);
             if (st.isEmpty()) {
-                int put = Math.min(remaining, 64);
+                int put = Math.min(remaining, Math.min(64,stack.getMaxStackSize()));
                 inventory.setStackInSlot(s, new ItemStack(item, put));
                 remaining -= put;
             } else if (st.is(item)) {
-                int put = Math.min(remaining, 64 - st.getCount());
+                int put = Math.min(remaining, Math.min(64,stack.getMaxStackSize()) - st.getCount());
                 st.grow(put); remaining -= put;
             }
         }
@@ -486,7 +502,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
                 }
                 case INTERIOR -> {
                     totalCells++;
-                    if (st.isAir() || st.canBeReplaced()) matchedCells++;
+                    if (st.isAir()) matchedCells++;
                 }
             }
         }
@@ -544,7 +560,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
                 invalidateCapabilities(orphans);
             }
             linkAll(best.components());
-            if (!wasFormed) formedParticles.start(best.components());
+            if (!wasFormed) {formedParticles.start(best.components()); playSound(SoundEvents.BEACON_ACTIVATE,0.8f,1.0f);}
             // Always reconcile visuals: a component replaced while formed
             // must light up, a stale lit block must go dark (audit B8).
             setFormedVisuals(best.components(), true);
@@ -665,6 +681,8 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
                     CoolingLogic.kindOf(BuiltInRegistries.FLUID.getKey(coolantTank.getFluid().getFluid()).toString()).code;
                 case 27 -> CoolingLogic.defaultRateMbPerSec(formedSize);
                 case 28 -> overheatLatched ? 1 : 0;
+                case 29 -> speedUpgrades*100+efficiencyUpgrades*10+coolantUpgrades;
+                case 30 -> level!=null&&level.hasNeighborSignal(worldPosition)?1:0;
                 default -> 0;
             };
         }
@@ -700,7 +718,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         t.putInt("progressTicks", progressTicks);
         t.put("coolantTank", coolantTank.writeToNBT(p, new CompoundTag()));
         t.putBoolean("overheatLatched", overheatLatched);
-        t.putInt("coolantRemainderMilli", coolantRemainderMilli);
+        t.putInt("coolantRemainderMilli", coolantRemainderMilli); t.putInt("speedUpgrades",speedUpgrades);t.putInt("efficiencyUpgrades",efficiencyUpgrades);t.putInt("coolantUpgrades",coolantUpgrades);
     }
     @Override protected void loadAdditional(CompoundTag t, HolderLookup.Provider p) {
         super.loadAdditional(t, p);
@@ -720,7 +738,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         progressTicks = t.getInt("progressTicks");
         if (t.contains("coolantTank")) coolantTank.readFromNBT(p, t.getCompound("coolantTank"));
         overheatLatched = t.getBoolean("overheatLatched");
-        coolantRemainderMilli = t.getInt("coolantRemainderMilli");
+        coolantRemainderMilli = Math.max(0,Math.min(999,t.getInt("coolantRemainderMilli"))); speedUpgrades=Math.max(0,Math.min(3,t.getInt("speedUpgrades")));efficiencyUpgrades=Math.max(0,Math.min(3,t.getInt("efficiencyUpgrades")));coolantUpgrades=Math.max(0,Math.min(3,t.getInt("coolantUpgrades"))); progressTicks=Math.max(0,progressTicks);
         revalidateRequested = true;
     }
     @Override public CompoundTag getUpdateTag(HolderLookup.Provider p) {

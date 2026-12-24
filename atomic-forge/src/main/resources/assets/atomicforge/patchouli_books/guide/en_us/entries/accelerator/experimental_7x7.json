@@ -1,0 +1,72 @@
+{
+  "name": "Experimental 7x7x5",
+  "icon": "atomicforge:accelerator_coil",
+  "category": "atomicforge:accelerator",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(bold)7x7x5$() - 1 coil layer on a Frame floor, Frame corner pillars, Frame top ring, open sides, empty chamber.$(br2)You need:$(br)$(li)85x Structural Frame$(li)19x Coil/Port cells (ports replace coils)$(li)1x Accelerator Controller$(br)105 blocks total. Interior and the space above the coils (except pillars/top ring) must be air."
+    },
+    {
+      "type": "patchouli:multiblock",
+      "name": "Experimental 7x7x5",
+      "multiblock": {
+        "pattern": [
+          [
+            "FFFFFFF",
+            "F     F",
+            "F     F",
+            "F     F",
+            "F     F",
+            "F     F",
+            "FFFFFFF"
+          ],
+          [
+            "F     F",
+            "       ",
+            "       ",
+            "       ",
+            "       ",
+            "       ",
+            "F     F"
+          ],
+          [
+            "F     F",
+            "       ",
+            "       ",
+            "       ",
+            "       ",
+            "       ",
+            "F     F"
+          ],
+          [
+            "FXXXXXF",
+            "X     X",
+            "X     X",
+            "X     0",
+            "X     X",
+            "X     X",
+            "FXXXXXF"
+          ],
+          [
+            "FFFFFFF",
+            "FFFFFFF",
+            "FFFFFFF",
+            "FFFFFFF",
+            "FFFFFFF",
+            "FFFFFFF",
+            "FFFFFFF"
+          ]
+        ],
+        "mapping": {
+          "F": "atomicforge:structural_frame",
+          "X": "#atomicforge:coil_or_port",
+          "0": "atomicforge:accelerator_controller"
+        }
+      },
+      "enable_visualize": true,
+      "text": "$(bold)F$() frame, $(bold)X$() coil $(italic)or any port$(), $(bold)C$() controller (front, facing you). Use $(bold)Visualize$() to project this in-world, or the Accelerator Blueprint item."
+    }
+  ]
+}

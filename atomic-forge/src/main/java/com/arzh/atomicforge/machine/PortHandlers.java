@@ -22,25 +22,27 @@ public final class PortHandlers {
      * out instead of locking the machine forever.
      */
     public static IItemHandler inputPort(ItemStackHandler inv,
-            Predicate<ItemStack> valid, Runnable onChange, BooleanSupplier active) {
+            Predicate<ItemStack> valid, Runnable onChange, BooleanSupplier active) { return inputPort(inv,valid,onChange,active,s->false); }
+    public static IItemHandler inputPort(ItemStackHandler inv,
+            Predicate<ItemStack> valid, Runnable onChange, BooleanSupplier active, Predicate<ItemStack> locked) {
         return new IItemHandler() {
             public int getSlots() { return 2; }
-            public ItemStack getStackInSlot(int s) { return inv.getStackInSlot(s); }
+            public ItemStack getStackInSlot(int s) { return s<0||s>=2?ItemStack.EMPTY:inv.getStackInSlot(s).copy(); }
             public ItemStack insertItem(int s, ItemStack stack, boolean sim) {
-                if (!active.getAsBoolean() || !valid.test(stack)) return stack;
+                if (s<0||s>=2||!active.getAsBoolean() || !valid.test(stack)) return stack;
                 ItemStack left = inv.insertItem(s, stack, sim);
                 if (!sim && left.getCount() != stack.getCount()) onChange.run();
                 return left;
             }
             public ItemStack extractItem(int s, int amount, boolean sim) {
-                if (!active.getAsBoolean()) return ItemStack.EMPTY;
+                if (s<0||s>=2||amount<=0||!active.getAsBoolean()||locked.test(inv.getStackInSlot(s))) return ItemStack.EMPTY;
                 ItemStack out = inv.extractItem(s, amount, sim);
                 if (!sim && !out.isEmpty()) onChange.run();
                 return out;
             }
-            public int getSlotLimit(int s) { return inv.getSlotLimit(s); }
+            public int getSlotLimit(int s) { return s<0||s>=2?0:inv.getSlotLimit(s); }
             public boolean isItemValid(int s, ItemStack stack) {
-                return active.getAsBoolean() && valid.test(stack)
+                return s>=0&&s<2&&active.getAsBoolean() && valid.test(stack)
                     && inv.isItemValid(s, stack);
             }
         };
@@ -50,15 +52,15 @@ public final class PortHandlers {
             Runnable onChange, BooleanSupplier active) {
         return new IItemHandler() {
             public int getSlots() { return 2; }
-            public ItemStack getStackInSlot(int s) { return inv.getStackInSlot(2 + s); }
+            public ItemStack getStackInSlot(int s) { return s<0||s>=2?ItemStack.EMPTY:inv.getStackInSlot(2 + s).copy(); }
             public ItemStack insertItem(int s, ItemStack stack, boolean sim) { return stack; }
             public ItemStack extractItem(int s, int amount, boolean sim) {
-                if (!active.getAsBoolean()) return ItemStack.EMPTY;
+                if (s<0||s>=2||amount<=0||!active.getAsBoolean()) return ItemStack.EMPTY;
                 ItemStack out = inv.extractItem(2 + s, amount, sim);
                 if (!sim && !out.isEmpty()) onChange.run();
                 return out;
             }
-            public int getSlotLimit(int s) { return inv.getSlotLimit(2 + s); }
+            public int getSlotLimit(int s) { return s<0||s>=2?0:inv.getSlotLimit(2 + s); }
             public boolean isItemValid(int s, ItemStack stack) { return false; }
         };
     }
@@ -71,15 +73,15 @@ public final class PortHandlers {
             Predicate<ItemStack> valid, Runnable onChange, BooleanSupplier active) {
         return new IItemHandler() {
             public int getSlots() { return 4; }
-            public ItemStack getStackInSlot(int s) { return inv.getStackInSlot(s); }
+            public ItemStack getStackInSlot(int s) { return s<0||s>=4?ItemStack.EMPTY:inv.getStackInSlot(s).copy(); }
             public ItemStack insertItem(int s, ItemStack stack, boolean sim) {
-                if (!active.getAsBoolean() || s >= 2 || !valid.test(stack)) return stack;
+                if (!active.getAsBoolean() || s < 0 || s >= 2 || !valid.test(stack)) return stack;
                 ItemStack left = inv.insertItem(s, stack, sim);
                 if (!sim && left.getCount() != stack.getCount()) onChange.run();
                 return left;
             }
             public ItemStack extractItem(int s, int amount, boolean sim) {
-                if (!active.getAsBoolean() || s < 2) return ItemStack.EMPTY;
+                if (!active.getAsBoolean() || s < 2 || s>=4 || amount<=0) return ItemStack.EMPTY;
                 ItemStack out = inv.extractItem(s, amount, sim);
                 if (!sim && !out.isEmpty()) onChange.run();
                 return out;
@@ -142,16 +144,10 @@ public final class PortHandlers {
     public static IFluidHandler controllerFluids(IFluidHandler in, IFluidHandler out,
             Runnable onChange, BooleanSupplier active) {
         return new IFluidHandler() {
-            public int getTanks() { return 2; }
-            public FluidStack getFluidInTank(int t) {
-                return (t == 0 ? in : out).getFluidInTank(0);
-            }
-            public int getTankCapacity(int t) {
-                return (t == 0 ? in : out).getTankCapacity(0);
-            }
-            public boolean isFluidValid(int t, FluidStack s) {
-                return t == 0 && active.getAsBoolean() && in.isFluidValid(0, s);
-            }
+            public int getTanks() { return in.getTanks()+out.getTanks(); }
+            public FluidStack getFluidInTank(int t) { return t<0||t>=getTanks()?FluidStack.EMPTY:t<in.getTanks()?in.getFluidInTank(t):out.getFluidInTank(t-in.getTanks()); }
+            public int getTankCapacity(int t) { return t<0||t>=getTanks()?0:t<in.getTanks()?in.getTankCapacity(t):out.getTankCapacity(t-in.getTanks()); }
+            public boolean isFluidValid(int t, FluidStack s) { return t>=0&&t<in.getTanks()&&active.getAsBoolean()&&in.isFluidValid(t,s); }
             public int fill(FluidStack s, FluidAction a) {
                 if (!active.getAsBoolean()) return 0;
                 int filled = in.fill(s, a);

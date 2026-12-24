@@ -60,14 +60,17 @@ public abstract class SimpleMachineBlock extends BaseEntityBlock {
             InteractionHand hand, BlockHitResult hit) {
         if (stack.getCapability(Capabilities.FluidHandler.ITEM) == null)
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
-        if (!level.isClientSide
-                && level.getBlockEntity(pos)
-                    instanceof SimpleMachineBlockEntity be
-                && be.bucketTank() != null
-                && FluidUtil.interactWithFluidHandler(player, hand,
-                    be.bucketTank()))
-            return ItemInteractionResult.SUCCESS;
-        return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        if (!level.isClientSide && level.getBlockEntity(pos) instanceof SimpleMachineBlockEntity be) {
+            // Empty container drains output first; full container fills input/aux.
+            if (!be.tankOut.isEmpty() && FluidUtil.interactWithFluidHandler(player, hand, be.tankOut))
+                return ItemInteractionResult.SUCCESS;
+            if (be.bucketTank()!=null && FluidUtil.interactWithFluidHandler(player, hand, be.bucketTank()))
+                return ItemInteractionResult.SUCCESS;
+            if (be.tankAux.getCapacity()>0 && FluidUtil.interactWithFluidHandler(player, hand, be.tankAux))
+                return ItemInteractionResult.SUCCESS;
+            return ItemInteractionResult.FAIL;
+        }
+        return ItemInteractionResult.SUCCESS;
     }
     @Override protected InteractionResult useWithoutItem(BlockState state,
             Level level, BlockPos pos, Player player, BlockHitResult hit) {

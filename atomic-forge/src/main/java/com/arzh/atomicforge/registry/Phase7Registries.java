@@ -7,6 +7,7 @@ import com.arzh.atomicforge.block.IceCrusherBlock;
 import com.arzh.atomicforge.block.LavaHeatGeneratorBlock;
 import com.arzh.atomicforge.block.SteamPipeBlock;
 import com.arzh.atomicforge.block.WaterPumpBlock;
+import com.arzh.atomicforge.block.SteamTurbineBlock;
 import com.arzh.atomicforge.blockentity.BoilerBlockEntity;
 import com.arzh.atomicforge.blockentity.ChillerBlockEntity;
 import com.arzh.atomicforge.blockentity.CoolingTankBlockEntity;
@@ -15,6 +16,7 @@ import com.arzh.atomicforge.blockentity.LavaHeatGeneratorBlockEntity;
 import com.arzh.atomicforge.blockentity.SimpleMachineBlockEntity;
 import com.arzh.atomicforge.blockentity.SteamPipeBlockEntity;
 import com.arzh.atomicforge.blockentity.WaterPumpBlockEntity;
+import com.arzh.atomicforge.blockentity.SteamTurbineBlockEntity;
 import com.arzh.atomicforge.machine.MachineKind;
 import com.arzh.atomicforge.machine.Phase7Handlers;
 import com.arzh.atomicforge.machine.Phase7Logic;
@@ -42,8 +44,6 @@ import net.neoforged.neoforge.registries.DeferredRegister;
  * constructor, registerCapabilities(e) inside AtomicForge's
  * capability listener, and the screen registration in ClientSetup.
  * Folding these fields into ModRegistries later is mechanical.
- * TODO(integration): add the 7 items to the creative tab
- * displayItems in ModRegistries (cannot be done from here).
  */
 public final class Phase7Registries {
     public static final DeferredRegister.Blocks BLOCKS =
@@ -79,6 +79,10 @@ public final class Phase7Registries {
     public static final DeferredBlock<LavaHeatGeneratorBlock>
         LAVA_HEAT_GENERATOR = BLOCKS.register("lava_heat_generator",
             () -> new LavaHeatGeneratorBlock(props()));
+    public static final DeferredBlock<SteamTurbineBlock> STEAM_TURBINE =
+        BLOCKS.register("steam_turbine", () -> new SteamTurbineBlock(props()));
+    public static final DeferredItem<BlockItem> STEAM_TURBINE_ITEM =
+        ITEMS.registerSimpleBlockItem(STEAM_TURBINE);
     public static final DeferredItem<BlockItem> CHILLER_ITEM =
         ITEMS.registerSimpleBlockItem(CHILLER);
     public static final DeferredItem<BlockItem> COOLING_TANK_ITEM =
@@ -129,6 +133,11 @@ public final class Phase7Registries {
             "lava_heat_generator", () -> BlockEntityType.Builder.of(
                 LavaHeatGeneratorBlockEntity::new,
                 LAVA_HEAT_GENERATOR.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>,
+        BlockEntityType<SteamTurbineBlockEntity>> STEAM_TURBINE_BE =
+        BLOCK_ENTITIES.register("steam_turbine", () ->
+            BlockEntityType.Builder.of(SteamTurbineBlockEntity::new,
+                STEAM_TURBINE.get()).build(null));
     public static final DeferredHolder<MenuType<?>,
         MenuType<SimpleMachineMenu>> SIMPLE_MACHINE_MENU =
         MENUS.register("simple_machine", () ->
@@ -156,13 +165,14 @@ public final class Phase7Registries {
         registerFor(e, STEAM_PIPE_BE.get());
         registerFor(e, WATER_PUMP_BE.get());
         registerFor(e, LAVA_HEAT_GENERATOR_BE.get());
+        registerFor(e, STEAM_TURBINE_BE.get());
     }
     private static <T extends SimpleMachineBlockEntity> void registerFor(
             RegisterCapabilitiesEvent e, BlockEntityType<T> type) {
         e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, type,
             (be, side) -> {
                 if (!be.kind.hasEnergy()) return null;
-                return be.kind == MachineKind.LAVA_HEAT_GENERATOR
+                return be.kind == MachineKind.LAVA_HEAT_GENERATOR || be.kind == MachineKind.STEAM_TURBINE
                     ? Phase7Handlers.extractOnly(be.energy,
                         be::markTransferChanged)
                     : PortHandlers.receiveOnly(be.energy,
@@ -172,7 +182,7 @@ public final class Phase7Registries {
             (be, side) -> switch (be.kind) {
                 case CHILLER -> Phase7Handlers.inOut(be.tankIn,
                     be.tankOut, be::markTransferChanged);
-                case COOLING_TANK, BOILER -> Phase7Handlers.inOut(
+                case COOLING_TANK, BOILER, STEAM_TURBINE -> Phase7Handlers.inOut(
                     be.tankIn, be.tankOut, be::markTransferChanged);
                 case STEAM_PIPE -> Phase7Handlers.bothWays(be.tankIn,
                     be::markTransferChanged);

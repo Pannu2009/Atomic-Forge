@@ -8,7 +8,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-/** FE + ice/packed/blue ice -> 2/4/8 crushed_ice over 60 ticks.
+/** FE + ice/packed/blue ice -> 24/48/64 crushed ice over 40 ticks.
  *  The input stack is only consumed on completion; swapping it
  *  mid-crush resets progress (tracked by item identity). */
 public class IceCrusherBlockEntity extends SimpleMachineBlockEntity {
@@ -46,4 +46,6 @@ public class IceCrusherBlockEntity extends SimpleMachineBlockEntity {
         }
         setChanged();
     }
+    @Override protected void saveExtra(net.minecraft.nbt.CompoundTag t,net.minecraft.core.HolderLookup.Provider p){t.putString("activeInput",activeInput==null?"":net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(activeInput).toString());}
+    @Override protected void loadExtra(net.minecraft.nbt.CompoundTag t,net.minecraft.core.HolderLookup.Provider p){String id=t.getString("activeInput");activeInput=id.isEmpty()?null:net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.tryParse(id));}
 }

@@ -1,0 +1,16 @@
+{
+  "name": "Accelerator Blueprint",
+  "icon": "atomicforge:blueprint",
+  "category": "atomicforge:accelerator",
+  "sortnum": 6,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "The blueprint projects a hologram of the ring so you can build against it - no Patchouli needed.$(br2)$(li)$(bold)Sneak + right-click:$( ) cycle size 7 / 11 / 16.$(li)$(bold)Right-click a controller:$( ) preview anchors to it and uses its facing.$(li)$(bold)Right-click the ground:$( ) preview sits on that spot, ring extending away from you.$(li)$(bold)Right-click the same spot again:$( ) preview off.$(br2)$(c:0891B2)Cyan$( ) = missing, $(c:22c55e)green$( ) = correct block already there, $(c:ef4444)red$( ) = wrong block in the way (or something inside the chamber). The preview clears itself when the ring forms."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "atomicforge:blueprint"
+    }
+  ]
+}

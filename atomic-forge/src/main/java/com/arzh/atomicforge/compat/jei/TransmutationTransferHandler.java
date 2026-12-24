@@ -42,7 +42,7 @@ public class TransmutationTransferHandler implements
             boolean doTransfer) {
         IRecipeTransferError error = basic.transferRecipe(
             menu, recipe, slots, player, maxTransfer, doTransfer);
-        if (doTransfer)
+        if (doTransfer && error == null)
             PacketDistributor.sendToServer(
                 new SelectRecipePayload(menu.pos(), recipe.id()));
         return error;

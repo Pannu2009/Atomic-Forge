@@ -41,7 +41,7 @@ public final class Phase7Logic {
     // Ice crusher: FE + ice block -> crushed_ice items.
     public static final int CRUSHER_FE_PER_TICK = 50;
     public static final int CRUSHER_TICKS = 40;
-    // Boiler: fuel heat, water|scalding -> steam (10x expansion).
+    // Boiler: fuel heat, water|scalding -> steam (1:1 conversion).
     public static final int BOILER_WATER_MB_PER_TICK = 10;
     public static final int BOILER_SCALDING_MB_PER_TICK = 20;
     public static final int BOILER_STEAM_PER_MB = 1;
@@ -60,11 +60,14 @@ public final class Phase7Logic {
     public static final int LAVA_TICKS_PER_MB = 2;    // = 120 FE/mB
     public static final int LAVA_PUSH_FE_PER_TICK = 500;
     public static final int SCALD_MB_PER_TICK = 10;
+    public static final int TURBINE_MB_PER_TICK=50;
+    public static final int TURBINE_FE_PER_MB=20;
+    public static final int TURBINE_PUSH_FE_PER_TICK=1000;
     /** Crushed ice yield, or 0 if the stack is not crushable. */
     public static int crushYield(ItemStack stack) {
         if (stack.is(Items.ICE)) return 24;
         if (stack.is(Items.PACKED_ICE)) return 48;
-        if (stack.is(Items.BLUE_ICE)) return 96;
+        if (stack.is(Items.BLUE_ICE)) return 64;
         return 0;
     }
     /** Furnace burn time in ticks, 0 if not fuel. */

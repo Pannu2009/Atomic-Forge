@@ -30,6 +30,22 @@ public class SteamPipeBlockEntity extends SimpleMachineBlockEntity {
         rateDisplay = Phase7Logic.PIPE_MB_PER_TICK;
         status = tankIn.isEmpty() ? Phase7Logic.Status.IDLE
             : Phase7Logic.Status.RUNNING;
+        // Pull from neighbouring drainable outputs so boiler/chiller/etc feed pipes.
+        if(tankIn.getFluidAmount()<tankIn.getCapacity()){
+          for(Direction dir:Direction.values()){
+            BlockPos near=pos.relative(dir);
+            if(level.getBlockEntity(near) instanceof SteamPipeBlockEntity) continue;
+            IFluidHandler src=level.getCapability(Capabilities.FluidHandler.BLOCK,near,dir.getOpposite());
+            if(src==null)continue;
+            int space=tankIn.getCapacity()-tankIn.getFluidAmount();
+            FluidStack sim=src.drain(space,IFluidHandler.FluidAction.SIMULATE);
+            if(sim.isEmpty())continue;
+            int filled=tankIn.fill(sim,IFluidHandler.FluidAction.SIMULATE);
+            if(filled<=0)continue;
+            FluidStack drained=src.drain(filled,IFluidHandler.FluidAction.EXECUTE);
+            if(!drained.isEmpty()){tankIn.fill(drained,IFluidHandler.FluidAction.EXECUTE);setChanged();break;}
+          }
+        }
         if (tankIn.isEmpty()) return;
         int budget = Phase7Logic.PIPE_MB_PER_TICK;
         for (Direction dir : Direction.values()) {
@@ -63,7 +79,7 @@ public class SteamPipeBlockEntity extends SimpleMachineBlockEntity {
         int mine = tankIn.getFluidAmount();
         int theirs = other.tankIn.getFluidAmount();
         if (mine <= theirs) return 0;
-        int move = Math.min(budget, (mine - theirs + 1) / 2);
+        int move = Math.min(budget, (mine - theirs) / 2); if(move<=0)return 0;
         FluidStack stack = tankIn.drain(move,
             IFluidHandler.FluidAction.SIMULATE);
         int filled = other.tankIn.fill(stack,
