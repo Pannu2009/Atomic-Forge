@@ -2,14 +2,17 @@ package com.arzh.atomicforge.registry;
 import com.arzh.atomicforge.AtomicForge;
 import com.arzh.atomicforge.block.AcceleratorComponentBlock;
 import com.arzh.atomicforge.block.AcceleratorControllerBlock;
+import com.arzh.atomicforge.block.CreativeEnergyInjectorBlock;
 import com.arzh.atomicforge.blockentity.AcceleratorComponentBlockEntity;
 import com.arzh.atomicforge.blockentity.AcceleratorControllerBlockEntity;
+import com.arzh.atomicforge.blockentity.CreativeEnergyInjectorBlockEntity;
 import com.arzh.atomicforge.menu.AcceleratorMenu;
 import com.arzh.atomicforge.multiblock.ComponentKind;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.SoundType;
@@ -63,6 +66,14 @@ public final class ModRegistries {
         component("fluid_input_port", ComponentKind.FLUID_INPUT_PORT, 5);
     public static final DeferredBlock<AcceleratorComponentBlock> FLUID_OUTPUT_PORT =
         component("fluid_output_port", ComponentKind.FLUID_OUTPUT_PORT, 5);
+    public static final DeferredBlock<CreativeEnergyInjectorBlock> CREATIVE_ENERGY_INJECTOR =
+        BLOCKS.register("creative_energy_injector",
+            () -> new CreativeEnergyInjectorBlock(props()
+                .lightLevel(s -> s.getValue(CreativeEnergyInjectorBlock.ACTIVE) ? 9 : 0)));
+    public static final DeferredItem<BlockItem> CREATIVE_ENERGY_INJECTOR_ITEM =
+        ITEMS.registerSimpleBlockItem(CREATIVE_ENERGY_INJECTOR);
+    public static final DeferredItem<Item> DIAMOND_FRAGMENT =
+        ITEMS.registerSimpleItem("diamond_fragment");
     public static final DeferredItem<BlockItem> CONTROLLER_ITEM =
         ITEMS.registerSimpleBlockItem(CONTROLLER);
     public static final DeferredItem<BlockItem> COIL_ITEM =
@@ -91,6 +102,11 @@ public final class ModRegistries {
                 COIL.get(), STRUCTURAL_FRAME.get(), ENERGY_PORT.get(),
                 ITEM_INPUT_PORT.get(), ITEM_OUTPUT_PORT.get(),
                 FLUID_INPUT_PORT.get(), FLUID_OUTPUT_PORT.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>,
+        BlockEntityType<CreativeEnergyInjectorBlockEntity>> INJECTOR_BE =
+        BLOCK_ENTITIES.register("creative_energy_injector", () ->
+            BlockEntityType.Builder.of(CreativeEnergyInjectorBlockEntity::new,
+                CREATIVE_ENERGY_INJECTOR.get()).build(null));
     public static final DeferredHolder<MenuType<?>, MenuType<AcceleratorMenu>>
         ACCELERATOR_MENU = MENUS.register("accelerator", () ->
             IMenuTypeExtension.create((id, inv, buf) ->
@@ -108,6 +124,8 @@ public final class ModRegistries {
                 out.accept(ITEM_OUTPUT_PORT_ITEM.get());
                 out.accept(FLUID_INPUT_PORT_ITEM.get());
                 out.accept(FLUID_OUTPUT_PORT_ITEM.get());
+                out.accept(CREATIVE_ENERGY_INJECTOR_ITEM.get());
+                out.accept(DIAMOND_FRAGMENT.get());
             }).build());
     /** Coil or any port block (non-corner perimeter requirement). */
     public static boolean isCoilOrPort(BlockState state) {

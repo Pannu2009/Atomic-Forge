@@ -8,6 +8,7 @@
     "atomicforge:item_input_port",
     "atomicforge:item_output_port",
     "atomicforge:fluid_input_port",
-    "atomicforge:fluid_output_port"
+    "atomicforge:fluid_output_port",
+    "atomicforge:creative_energy_injector"
   ]
 }

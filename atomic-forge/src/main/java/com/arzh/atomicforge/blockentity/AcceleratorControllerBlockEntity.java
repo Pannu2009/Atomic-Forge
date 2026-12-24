@@ -9,6 +9,7 @@ import com.arzh.atomicforge.multiblock.ComponentKind;
 import com.arzh.atomicforge.machine.GuiEncoding;
 import com.arzh.atomicforge.machine.Membership;
 import com.arzh.atomicforge.machine.PortCounter;
+import com.arzh.atomicforge.machine.ProcessingLogic;
 import com.arzh.atomicforge.recipe.AcceleratorRecipe;
 import com.arzh.atomicforge.registry.ModRegistries;
 import com.arzh.atomiccore.api.MachineStatus;
@@ -65,6 +66,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
     // neither lose inputs nor generate outputs twice.
     private String activeRecipeId = "";
     private int progressTicks = 0;
+    private ProcessingLogic.Detail detail = ProcessingLogic.Detail.INVALID;
     private final int[] guiCache = new int[GuiEncoding.COUNT];
 
     public AcceleratorControllerBlockEntity(BlockPos pos, BlockState state) {
@@ -76,6 +78,15 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
     }
     public AcceleratorRecipe activeRecipe() {
         return activeRecipeId.isEmpty() ? null : AcceleratorRecipe.byId(activeRecipeId);
+    }
+    public ProcessingLogic.Detail detail() { return detail; }
+    /** Input stacks matching the active recipe cannot be pulled out
+     *  mid-process (consumed inputs are already held by the recipe). */
+    public boolean isInputLocked(ItemStack stack) {
+        AcceleratorRecipe r = activeRecipe();
+        return r != null && !stack.isEmpty()
+            && BuiltInRegistries.ITEM.getKey(stack.getItem()).toString()
+                .equals(r.inputItem());
     }
     public int progressPercent() {
         AcceleratorRecipe r = activeRecipe();
@@ -154,37 +165,66 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         AcceleratorRecipe r = activeRecipe();
         if (!state.formed || formedSize != 7) {
             // Pause safely: progress + consumed inputs are kept, never lost.
+            detail = ProcessingLogic.Detail.INVALID;
             if (r != null) state.status = MachineStatus.PAUSED;
             return false;
         }
         if (r == null) {
             r = findStartableRecipe();
-            if (r == null) { state.status = MachineStatus.IDLE; return false; }
+            if (r == null) {
+                state.status = MachineStatus.IDLE;
+                detail = ingredientsPresent() ? ProcessingLogic.Detail.READY
+                    : ProcessingLogic.Detail.IDLE;
+                return false;
+            }
             consumeInputs(r); // only after every start condition passed
             activeRecipeId = r.id(); progressTicks = 0;
             setChanged();
         }
-        if (progressTicks >= r.durationTicks()) {
-            // Completion: generate exactly once, only if outputs fully fit.
-            if (!outputFits(r) || !fluidOutputFits(r)) {
+        ProcessingLogic.Decision decision = ProcessingLogic.decide(true,
+            progressTicks, r.durationTicks(), state.energy.getEnergyStored(),
+            r.energyPerTick(), outputFits(r) && fluidOutputFits(r));
+        detail = ProcessingLogic.detail(decision, true);
+        switch (decision) {
+            case PAUSE_OUTPUT -> {
+                // Output full: pause, generate nothing, lose nothing.
                 state.status = MachineStatus.BLOCKED; return false;
             }
-            insertOutput(r);
-            if (r.fluidOutAmount() > 0)
-                state.outputTank.fill(new FluidStack(Fluids.WATER, r.fluidOutAmount()),
-                    IFluidHandler.FluidAction.EXECUTE);
-            activeRecipeId = ""; progressTicks = 0;
-            state.status = MachineStatus.IDLE; setChanged();
-            return false;
+            case COMPLETE -> {
+                insertOutput(r);
+                if (r.fluidOutAmount() > 0)
+                    state.outputTank.fill(
+                        new FluidStack(Fluids.WATER, r.fluidOutAmount()),
+                        IFluidHandler.FluidAction.EXECUTE);
+                activeRecipeId = ""; progressTicks = 0;
+                state.status = MachineStatus.IDLE;
+                detail = ProcessingLogic.Detail.IDLE; setChanged();
+                return false;
+            }
+            case PAUSE_ENERGY -> {
+                // Insufficient energy: progress + inputs preserved, resumes
+                // automatically when power returns.
+                state.status = MachineStatus.PAUSED; return false;
+            }
+            default -> { }
         }
         if (!state.energy.consume(r.energyPerTick())) {
+            detail = ProcessingLogic.Detail.PAUSED_ENERGY;
             state.status = MachineStatus.PAUSED; return false;
         }
         progressTicks++;
+        detail = ProcessingLogic.Detail.PROCESSING;
         state.status = MachineStatus.RUNNING;
         state.temperature.heat(0.02);
         setChanged();
         return true;
+    }
+    private boolean ingredientsPresent() {
+        for (AcceleratorRecipe r : AcceleratorRecipe.ALL)
+            if (formedSize >= r.requiredSize()
+                    && countInput(item(r.inputItem())) >= r.inputCount())
+                return true;
+        return false;
     }
     private Item item(String id) {
         return BuiltInRegistries.ITEM.get(ResourceLocation.parse(id));
@@ -453,6 +493,8 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
                 case 17 -> r == null ? 0 : AcceleratorRecipe.ALL.indexOf(r) + 1;
                 case 18 -> GuiEncoding.fluid(state.outputTank.getCapacity());
                 case 19 -> GuiEncoding.energyLow(state.energy.getEnergyStored());
+                case 20 -> detail.ordinal();
+                case 21 -> r == null ? 0 : r.energyPerTick();
                 default -> 0;
             };
         }

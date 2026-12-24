@@ -25,6 +25,7 @@ import net.neoforged.neoforge.items.SlotItemHandler;
 public class AcceleratorMenu extends AbstractContainerMenu {
     public final ContainerData data;
     private final BlockPos pos;
+    private final AcceleratorControllerBlockEntity controller;
     public static final int INPUT_X = 188, INPUT_Y = 44;
     public static final int OUTPUT_X = 188, OUTPUT_Y = 84;
     public static final int PLAYER_X = 43, PLAYER_Y = 170;
@@ -34,6 +35,7 @@ public class AcceleratorMenu extends AbstractContainerMenu {
         AcceleratorControllerBlockEntity be =
             inv.player.level().getBlockEntity(pos)
                 instanceof AcceleratorControllerBlockEntity c ? c : null;
+        controller = be;
         data = inv.player.level().isClientSide || be == null
             ? new SimpleContainerData(GuiEncoding.COUNT) : be.guiData;
         addSlots(inv, be != null ? be.inventory : new ItemStackHandler(4));
@@ -42,6 +44,7 @@ public class AcceleratorMenu extends AbstractContainerMenu {
     public AcceleratorMenu(int id, Inventory inv, AcceleratorControllerBlockEntity be) {
         super(ModRegistries.ACCELERATOR_MENU.get(), id);
         this.pos = be.getBlockPos();
+        controller = be;
         data = be.guiData;
         addSlots(inv, be.inventory);
         addDataSlots(data);
@@ -51,6 +54,12 @@ public class AcceleratorMenu extends AbstractContainerMenu {
             addSlot(new SlotItemHandler(machine, i, INPUT_X + i * 18, INPUT_Y) {
                 @Override public boolean mayPlace(ItemStack stack) {
                     return AtomicForge.validInput(stack);
+                }
+                @Override public boolean mayPickup(Player player) {
+                    // Ingredients of the running recipe stay locked in;
+                    // anything else can be taken back before processing.
+                    return controller == null
+                        || !controller.isInputLocked(getItem());
                 }
             });
         for (int i = 0; i < 2; i++)

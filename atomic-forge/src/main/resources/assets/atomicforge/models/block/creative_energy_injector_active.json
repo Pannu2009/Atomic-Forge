@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "atomicforge:block/creative_energy_injector_side",
+    "down": "atomicforge:block/creative_energy_injector_bottom",
+    "up": "atomicforge:block/creative_energy_injector_top",
+    "north": "atomicforge:block/creative_energy_injector_front_active",
+    "south": "atomicforge:block/creative_energy_injector_side",
+    "west": "atomicforge:block/creative_energy_injector_side",
+    "east": "atomicforge:block/creative_energy_injector_side"
+  }
+}

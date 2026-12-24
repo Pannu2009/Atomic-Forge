@@ -13,7 +13,7 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 /**
  * Atomic Forge: standalone tech mod built on Atomic Core.
- * Phase 3.1: audit fixes on the functional 7x7 accelerator.
+ * Phase 4: energy + processing, Creative Energy Injector, JEI recipes. No steam.
  */
 @Mod(AtomicForge.ID)
 public class AtomicForge {

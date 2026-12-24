@@ -31,7 +31,7 @@ class Phase3LogicTest {
         assertTrue(GuiEncoding.fluid(64000) <= Short.MAX_VALUE);
     }
     @Test void recipesDefinedFor7x7() {
-        assertEquals(4, AcceleratorRecipe.ALL.size());
+        assertEquals(6, AcceleratorRecipe.ALL.size());
         var gold = AcceleratorRecipe.byId("iron_to_gold");
         assertNotNull(gold);
         assertEquals("minecraft:iron_ingot", gold.inputItem());

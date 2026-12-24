@@ -1,24 +1,36 @@
-# Atomic Forge 0.3.1 — Audit Fix Testing Report
+# Atomic Forge 0.4.0 — Testing Report
 
-Builder has no Minecraft runtime in this environment. Logic/compile
-tests run in GitHub Actions CI (./gradlew build incl. JUnit). Runtime
-items are honestly marked NOT TESTED until Ajay boots it.
+Automated = JUnit logic tests in CI + clean Gradle build.
+In-game = actual Minecraft runtime. Builder did NOT boot Minecraft;
+runtime items are NOT TESTED, never claimed working.
 
-| # | Test | Result |
-|---|------|--------|
-| B1 | Pipe handler cached, break coil: transfers stop; reform: pipes work again | NOT TESTED runtime; code: active-check per transfer + invalidateCapabilities on formation/membership/removal |
-| B2 | Break controller mid-recipe: inventory + consumed inputs drop, components unlight | NOT TESTED runtime; code reviewed, drop-once guard |
-| B4 | Replace a port with a coil while formed: old link cleared, counts update | NOT TESTED runtime; PASS logic (Membership orphan diff unit test) |
-| B5 | Pipe FE/water in, save+quit, reload: amounts kept | NOT TESTED runtime; code: onChange -> setChanged on every real transfer |
-| B6 | Pipe on controller: cannot extract FE, drain input tank, or pull input items | NOT TESTED runtime; code: direction-restricted controller handlers |
-| B8 | Replace component while formed: new block lights; break ring: all go dark | NOT TESTED runtime; code: visuals reconciled every revalidation |
-| B9 | Idle formed machine: no per-tick block packets | NOT TESTED runtime; code: 10-tick throttle + structural-only immediate |
-| Jam | Wrong item in input: extract via port or GUI slot | NOT TESTED runtime; input port extraction + GUI slots added |
-| GUI | Slots work, shift-click, progress bar inside panel, fluid lines fit | NOT TESTED runtime; PASS logic (compact text unit test), layout coordinates checked |
-| - | Port counts / GUI encoding / recipes / layout | PASS logic (unit tests, CI) |
-| - | Clean Gradle build | CI result in release run |
+## Automated (CI)
+| Test | Result |
+|---|---|
+| Clean Gradle build (Core built first, Forge build+test) | see release run |
+| Recipe validation (all 6 validate(), low-tier present, bulk-first) | PASS (logic) |
+| Energy consumption / never negative | PASS (logic) |
+| Insufficient-energy pause decision | PASS (logic) |
+| Resume after energy returns (same progress) | PASS (logic) |
+| Output-full pause decision | PASS (logic) |
+| Input consumption shape / output fit / duplicate prevention shape | PASS (logic) |
+| Creative Injector restrictions (creative-placed + enabled only) | PASS (logic) |
+| Injector rates cycle/clamp/push cap | PASS (logic) |
+| Status detail labels/codes | PASS (logic) |
+| Phase 2 layout + Phase 3 logic regression | PASS (logic) |
+| Save/load processing progress (NBT activeRecipe+progressTicks) | NOT TESTED runtime (code from Phase 3, unchanged) |
+| Jar contains no Atomic Core classes | checked in CI step |
 
-Ajay runtime checklist: form 7x7, feed FE + 8 coal, break a coil
-mid-run (pipes stop, progress pauses), reform (resumes), break the
-controller mid-recipe (coal drops back), open GUI and shift-click
-ingredients in / diamond out.
+## In-game checklist for Ajay (all NOT TESTED by builder)
+1. Boot Core 1.0.0 + Forge 0.4.0 (+JEI, +Majium optional). No missing-texture purple/black; injector + diamond fragment in Atomic Forge tab.
+2. Form 7x7 (frame corners, coils, controller south centre facing out, ports anywhere). GUI: FORMED, Idle/Ready.
+3. Place Creative Energy Injector beside Energy Port (creative). It lights active; GUI energy climbs. Right-click toggles off/on (energy stops/starts), sneak-click cycles FE/t shown in action bar.
+4. Survival: right-click injector = creative-only message; place injector in survival (give command) = never generates.
+5. Put 1 iron ingot in input: recipe iron_to_gold_nugget, Processing, 200 FE/t, gold nugget out in ~5s.
+6. Put 4 coal: diamond fragment out; craft 9 fragments = diamond. Put 8 coal: bulk diamond recipe wins.
+7. Mid-recipe toggle injector off / drain energy: Paused: Insufficient Energy, progress frozen; power back = resumes, finishes once.
+8. Fill both output slots with dirt, run recipe: Paused: Output Full, nothing deleted; clear space = completes.
+9. Break a coil mid-recipe: Invalid Structure, pause; replace: resumes. Break controller mid-recipe: inputs drop back.
+10. JEI: U on controller/coil, R on iron ingot / gold nugget / coal: all 6 recipes with FE, FE/t, time, ring.
+11. Shift-click ingredients in, outputs out; running ingredient cannot be taken from input slot.
+12. Save/quit/reload mid-recipe: progress kept, output exactly once.

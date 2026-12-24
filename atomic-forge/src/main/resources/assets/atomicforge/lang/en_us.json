@@ -7,5 +7,18 @@
   "block.atomicforge.item_input_port": "Item Input Port",
   "block.atomicforge.item_output_port": "Item Output Port",
   "block.atomicforge.fluid_input_port": "Fluid Input Port",
-  "block.atomicforge.fluid_output_port": "Fluid Output Port"
+  "block.atomicforge.fluid_output_port": "Fluid Output Port",
+  "block.atomicforge.creative_energy_injector": "Creative Energy Injector",
+  "item.atomicforge.diamond_fragment": "Diamond Fragment",
+  "message.atomicforge.injector_creative_only": "Creative Energy Injector: creative mode only",
+  "message.atomicforge.injector_on": "Injector ON: %s FE/t (sneak-click to change rate)",
+  "message.atomicforge.injector_off": "Injector OFF (was %s FE/t)",
+  "message.atomicforge.injector_rate": "Injector rate: %s FE/t",
+  "jei.atomicforge.transmutation": "Atomic Transmutation",
+  "jei.atomicforge.input": "Input",
+  "jei.atomicforge.output": "Output",
+  "jei.atomicforge.energy": "%s FE (%s FE/t)",
+  "jei.atomicforge.time": "Time: %ss",
+  "jei.atomicforge.ring": "Ring: %sx%s+",
+  "jei.atomicforge.water": "Water: %s mB"
 }

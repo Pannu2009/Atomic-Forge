@@ -2,7 +2,7 @@ package com.arzh.atomicforge.machine;
 /** ContainerData syncs values as shorts; large FE/mB values are encoded
  *  so they survive sync instead of overflowing. Pure and unit-tested. */
 public final class GuiEncoding {
-    public static final int COUNT = 20;
+    public static final int COUNT = 22;
     private GuiEncoding() {}
     public static int energyHigh(int fe) { return fe / 1000; }
     public static int energyLow(int fe) { return fe % 1000; }

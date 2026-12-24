@@ -2,6 +2,7 @@ package com.arzh.atomicforge.client;
 import com.arzh.atomiccore.api.MachineStatus;
 import com.arzh.atomiccore.client.GuiHelpers;
 import com.arzh.atomicforge.machine.GuiEncoding;
+import com.arzh.atomicforge.machine.ProcessingLogic;
 import com.arzh.atomicforge.menu.AcceleratorMenu;
 import com.arzh.atomicforge.recipe.AcceleratorRecipe;
 import net.minecraft.client.gui.GuiGraphics;
@@ -30,9 +31,16 @@ public class AcceleratorScreen extends AbstractContainerScreen<AcceleratorMenu> 
         line(g, "Accelerator: " + size + " " + tier, x, y);
         line(g, (d.get(4) == 1 ? "Structure: FORMED" : "Structure: unformed")
             + " (" + d.get(15) + "%)", x, y + 11);
-        line(g, "Status: " + MachineStatus.values()[
-            Math.max(0, Math.min(d.get(5), MachineStatus.values().length - 1))],
-            x, y + 22);
+        ProcessingLogic.Detail detail = ProcessingLogic.Detail.byCode(d.get(20));
+        int dot = switch (detail) {
+            case PROCESSING -> 0xFF3FD2C0;
+            case READY -> 0xFF22D3EE;
+            case PAUSED_ENERGY, PAUSED_OUTPUT -> 0xFFF59E0B;
+            case INVALID -> 0xFFEF4444;
+            case IDLE -> 0xFF94A3B8;
+        };
+        g.fill(x, y + 24, x + 6, y + 30, dot);
+        line(g, detail.label, x + 10, y + 22);
         int energy = GuiEncoding.decodeEnergy(d.get(0), d.get(19));
         int cap = GuiEncoding.decodeEnergy(d.get(1), 0);
         GuiHelpers.gauge(g, x, y + 34, 10, 44,
@@ -55,7 +63,8 @@ public class AcceleratorScreen extends AbstractContainerScreen<AcceleratorMenu> 
             x, y + 117);
         String recipe = d.get(17) >= 1 && d.get(17) <= AcceleratorRecipe.ALL.size()
             ? AcceleratorRecipe.ALL.get(d.get(17) - 1).id() : "none";
-        line(g, "Recipe: " + recipe + "  " + d.get(16) + "%", x, y + 130);
+        line(g, "Recipe: " + recipe + "  " + d.get(16) + "%"
+            + (d.get(21) > 0 ? "  " + d.get(21) + " FE/t" : ""), x, y + 130);
         // Progress bar: 160 wide, 8 tall, fully inside the panel.
         int barY = y + 141;
         g.fill(x, barY, x + 160, barY + 8, 0xFF0D161A);
