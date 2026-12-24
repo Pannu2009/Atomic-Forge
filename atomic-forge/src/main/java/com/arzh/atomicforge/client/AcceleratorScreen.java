@@ -25,20 +25,23 @@ import net.minecraft.world.entity.player.Inventory;
  * bar is a full 8px tall inside the panel.
  */
 public class AcceleratorScreen extends AbstractContainerScreen<AcceleratorMenu> {
-    private Button recipeButton;
+    private Button plusButton;
+    private boolean listOpen;
+    private static final int LIST_W = 150, ROW_H = 14;
     public AcceleratorScreen(AcceleratorMenu menu, Inventory inv, Component title) {
         super(menu, inv, title);
         imageWidth = 248; imageHeight = 248;
     }
     @Override protected void init() {
         super.init();
-        // Recipe selection: cycles valid recipes for the current input
-        // (or all enabled recipes when empty, to pre-select a target).
-        // The server re-validates the choice from the packet.
-        recipeButton = Button.builder(Component.literal("Recipe: none"),
-                b -> cycleRecipe())
-            .bounds(leftPos + 12, topPos + 148, 164, 12).build();
-        addRenderableWidget(recipeButton);
+        // Small "+" beside the input slots; shown only when the current
+        // input has multiple valid recipes. Opens the selection list.
+        // Server re-validates the choice from the packet.
+        plusButton = Button.builder(Component.literal("+"),
+                b -> listOpen = !listOpen)
+            .bounds(leftPos + AcceleratorMenu.INPUT_X + 38,
+                topPos + AcceleratorMenu.INPUT_Y, 12, 12).build();
+        addRenderableWidget(plusButton);
     }
     private List<RecipeHolder<TransmutationRecipe>> candidates() {
         var level = Minecraft.getInstance().level;
@@ -48,23 +51,30 @@ public class AcceleratorScreen extends AbstractContainerScreen<AcceleratorMenu> 
             for (var h : RecipeCatalog.forInput(level, stack))
                 if (!out.contains(h)) out.add(h);
         }
-        if (out.isEmpty()) out.addAll(RecipeCatalog.all(level));
         return out;
     }
-    private void cycleRecipe() {
-        List<RecipeHolder<TransmutationRecipe>> list = candidates();
-        String current = menu.controller() == null ? ""
-            : menu.controller().selectedRecipeId();
-        ResourceLocation next = RecipeCatalog.NONE;
-        boolean foundCurrent = current.isEmpty();
-        for (var h : list) {
-            if (foundCurrent) { next = h.id(); break; }
-            if (h.id().toString().equals(current)) foundCurrent = true;
+    private int listX() { return leftPos + 86; }
+    private int listY() { return topPos + 62; }
+    @Override public boolean mouseClicked(double mx, double my, int button) {
+        if (listOpen && button == 0) {
+            List<RecipeHolder<TransmutationRecipe>> list = candidates();
+            for (int i = 0; i < list.size(); i++) {
+                int ry = listY() + 14 + i * ROW_H;
+                if (mx >= listX() && mx < listX() + LIST_W
+                        && my >= ry && my < ry + ROW_H) {
+                    PacketDistributor.sendToServer(
+                        new SelectRecipePayload(menu.pos(), list.get(i).id()));
+                    listOpen = false;
+                    return true;
+                }
+            }
+            listOpen = false;
+            return true;
         }
-        PacketDistributor.sendToServer(new SelectRecipePayload(menu.pos(), next));
+        return super.mouseClicked(mx, my, button);
     }
     private String pretty(String id) {
-        if (id == null || id.isEmpty()) return "none - click to select";
+        if (id == null || id.isEmpty()) return "none";
         String path = id.substring(id.indexOf(':') + 1).replace('_', ' ');
         return path;
     }
@@ -85,7 +95,7 @@ public class AcceleratorScreen extends AbstractContainerScreen<AcceleratorMenu> 
             case PROCESSING -> 0xFF3FD2C0;
             case READY -> 0xFF22D3EE;
             case PAUSED_ENERGY, PAUSED_OUTPUT -> 0xFFF59E0B;
-            case INVALID -> 0xFFEF4444;
+            case INVALID, RING_TOO_SMALL -> 0xFFEF4444;
             case IDLE -> 0xFF94A3B8;
         };
         g.fill(x, y + 24, x + 6, y + 30, dot);
@@ -114,10 +124,15 @@ public class AcceleratorScreen extends AbstractContainerScreen<AcceleratorMenu> 
             : menu.controller().selectedRecipeId();
         String active = menu.controller() == null ? ""
             : menu.controller().activeRecipeId();
-        if (recipeButton != null)
-            recipeButton.setMessage(Component.literal("Recipe: " + pretty(selected)
-                + (d.get(22) > 0 ? " (" + d.get(22) + "x" + d.get(22) + "+)" : "")
-                + (d.get(21) > 0 ? " " + d.get(21) + " FE/t" : "")));
+        line(g, "Recipe: " + pretty(selected)
+            + (d.get(22) > 0 ? " (" + d.get(22) + "x" + d.get(22) + "+)" : "")
+            + (d.get(21) > 0 ? " " + d.get(21) + " FE/t" : ""),
+            x, topPos + 148);
+        if (plusButton != null) {
+            boolean multi = candidates().size() > 1;
+            plusButton.visible = multi;
+            if (!multi) listOpen = false;
+        }
         line(g, (active.isEmpty() ? "" : "Running ") + d.get(16) + "%",
             leftPos + 182, y + 130);
         // Progress bar: 160 wide, 8 tall, fully inside the panel.
@@ -159,6 +174,27 @@ public class AcceleratorScreen extends AbstractContainerScreen<AcceleratorMenu> 
     }
     @Override public void render(GuiGraphics g, int mx, int my, float partial) {
         super.render(g, mx, my, partial);
+        if (listOpen) {
+            List<RecipeHolder<TransmutationRecipe>> list = candidates();
+            String selected = menu.controller() == null ? ""
+                : menu.controller().selectedRecipeId();
+            int lx = listX(), ly = listY(), lh = 14 + list.size() * ROW_H + 2;
+            g.fill(lx - 1, ly - 1, lx + LIST_W + 1, ly + lh, 0xFF3FA7C4);
+            g.fill(lx, ly, lx + LIST_W, ly + lh - 1, 0xFF0D161A);
+            line(g, "Select recipe", lx + 4, ly + 3);
+            for (int i = 0; i < list.size(); i++) {
+                var h = list.get(i);
+                int ry = ly + 14 + i * ROW_H;
+                boolean hover = mx >= lx && mx < lx + LIST_W
+                    && my >= ry && my < ry + ROW_H;
+                if (hover) g.fill(lx, ry, lx + LIST_W, ry + ROW_H, 0xFF164E63);
+                String mark = h.id().toString().equals(selected) ? "> " : "  ";
+                line(g, mark + pretty(h.id().toString())
+                    + " " + h.value().minRing() + "x" + h.value().minRing()
+                    + "+ " + h.value().energyPerTick() + " FE/t",
+                    lx + 4, ry + 3);
+            }
+        }
         renderTooltip(g, mx, my);
     }
 }

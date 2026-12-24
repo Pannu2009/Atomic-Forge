@@ -6,7 +6,8 @@ public final class ProcessingLogic {
         IDLE("Idle"), READY("Ready"), PROCESSING("Processing"),
         PAUSED_ENERGY("Paused: Insufficient Energy"),
         PAUSED_OUTPUT("Paused: Output Full"),
-        INVALID("Invalid Structure");
+        INVALID("Invalid Structure"),
+        RING_TOO_SMALL("Unavailable: Ring Too Small");
         public final String label;
         Detail(String label) { this.label = label; }
         public static Detail byCode(int code) {
@@ -45,6 +46,10 @@ public final class ProcessingLogic {
             if (remaining <= 0) return true;
         }
         return remaining <= 0;
+    }
+    /** Larger rings run smaller-ring recipes; smaller never runs higher. */
+    public static boolean ringAllows(int formedSize, int minRing) {
+        return formedSize >= minRing && minRing > 0;
     }
     /** Energy after one running tick; never negative, no duplication. */
     public static int energyAfterTick(int stored, int perTick) {

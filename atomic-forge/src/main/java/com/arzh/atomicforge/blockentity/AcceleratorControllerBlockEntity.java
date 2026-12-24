@@ -223,6 +223,18 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
             refundActive(false); setChanged();
         }
         TransmutationRecipe r = activeRecipe();
+        // Exactly one recipe for the input: select it (unambiguous).
+        // Multiple recipes: never auto-pick; player uses + list / JEI.
+        if (r == null && selectedRecipeId.isEmpty()) {
+            var matches = new java.util.LinkedHashMap<String, TransmutationRecipe>();
+            for (int s2 = 0; s2 < 2; s2++)
+                for (var h : RecipeCatalog.forInput(level, inventory.getStackInSlot(s2)))
+                    matches.put(h.id().toString(), h.value());
+            if (matches.size() == 1) {
+                selectedRecipeId = matches.keySet().iterator().next();
+                setChanged();
+            }
+        }
         if (!state.formed) {
             detail = ProcessingLogic.Detail.INVALID;
             if (r != null) state.status = MachineStatus.PAUSED;
@@ -232,16 +244,20 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
             r = findStartableRecipe();
             if (r == null) {
                 state.status = MachineStatus.IDLE;
-                detail = ingredientsPresent() ? ProcessingLogic.Detail.READY
-                    : ProcessingLogic.Detail.IDLE;
+                TransmutationRecipe sel = selectedRecipe();
+                if (sel != null && !ProcessingLogic.ringAllows(formedSize, sel.minRing()))
+                    detail = ProcessingLogic.Detail.RING_TOO_SMALL;
+                else
+                    detail = ingredientsPresent() ? ProcessingLogic.Detail.READY
+                        : ProcessingLogic.Detail.IDLE;
                 return false;
             }
             consumeInputs(r); // only after every start condition passed
             activeRecipeId = selectedRecipeId; progressTicks = 0;
             setChanged();
         }
-        if (formedSize < r.minRing()) {
-            detail = ProcessingLogic.Detail.INVALID;
+        if (!ProcessingLogic.ringAllows(formedSize, r.minRing())) {
+            detail = ProcessingLogic.Detail.RING_TOO_SMALL;
             state.status = MachineStatus.PAUSED;
             return false;
         }
@@ -328,7 +344,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
     private TransmutationRecipe findStartableRecipe() {
         TransmutationRecipe r = selectedRecipe();
         if (r == null) return null;
-        if (formedSize < r.minRing()) return null;
+        if (!ProcessingLogic.ringAllows(formedSize, r.minRing())) return null;
         if (countInput(r) < r.input().count()) return null;
         if (state.energy.getEnergyStored() < r.energyPerTick()) return null;
         if (r.fluidInput().isPresent()) {

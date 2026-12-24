@@ -3,7 +3,7 @@
 Standalone NeoForge 1.21.1 technology mod built on Atomic Core 1.0.0
 (separate required jar, never bundled).
 
-Phase 5 (0.5.0): data-driven transmutation recipe engine + selection.
+Phase 5 (0.5.1): data-driven transmutation recipe engine, "+" recipe list, ring validation. Phase 6 3D diagrams in docs/PHASE6-DIAGRAMS.md (proposal).
 Phase 4: energy + processing, Creative Energy Injector. No steam.
 Phase 2: Particle Accelerator multiblock (7x7 / 11x11 / 16x16).
 - Controller on the ring perimeter, front facing out, ring behind it

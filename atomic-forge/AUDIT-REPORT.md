@@ -1,19 +1,15 @@
-# Atomic Forge 0.5.0 — Audit Report (bug-by-bug)
+# Atomic Forge 0.5.1 — Audit Report (bug-by-bug)
 
-Phase 5 is a feature phase; no new Claude audit findings were supplied.
-Carry-over status from the 0.3.1 audit (B1-B9) is unchanged by Phase 5
-except where noted. "Confirmed" = faulty code path present by inspection.
+Carry-over Claude B1-B9: fixes from 0.3.1 retained unchanged in 0.5.1
+(capability invalidation, break refunds, orphan unlink, setChanged,
+controller direction rules, visuals, packet throttle, input jam,
+progress bar). Runtime status unchanged: NOT TESTED by builder;
+Phase 5 in-game testing passed per Ajay/Charger.
 
-| Bug | Claude finding | Confirmed | Files changed (0.5.0) | Fix / status | Test |
+| Item | Finding / spec | Confirmed | Files changed (0.5.1) | Fix / status | Test |
 |---|---|---|---|---|---|
-| B1 | Stale port capabilities | Yes (0.3.0) | Controller BE (processing rewrite keeps invalidation) | Fixed 0.3.1, preserved | NOT TESTED runtime |
-| B2 | Controller break destroys items | Yes (0.3.0) | Controller BE refund snapshot | Fixed 0.3.1; 0.5.0 refunds exact consumed items/fluid | NOT TESTED runtime |
-| B3 | Zero port counts GUI | Yes | Screen/GuiEncoding (24 values) | Fixed 0.3.0/0.3.1, preserved | NOT TESTED runtime |
-| B4 | Orphaned components | Yes | — | Fixed 0.3.1, preserved | PASS logic |
-| B5 | Changes not marked saving | Yes | Controller BE setChanged on selection/process | Fixed 0.3.1, preserved | NOT TESTED runtime |
-| B6 | Controller bypasses port rules | Yes | AtomicForge validInput now datapack-driven | Fixed 0.3.1, preserved | NOT TESTED runtime |
-| B7 | GUI never closes | Yes | — | Fixed 0.3.0 | NOT TESTED runtime |
-| B8 | Same-tick replacement visuals | Yes | — | Fixed 0.3.1 | NOT TESTED runtime |
-| B9 | Redundant update packets | Yes | Sync hash now includes selection | Fixed 0.3.1, preserved | NOT TESTED runtime |
-| P5-1 | Recipe choice ambiguity (copper x3) | Design review | Screen button, payload, JEI transfer, controller | Explicit selection only, server-validated, persisted | NOT TESTED runtime |
-| P5-2 | Removed recipe after datapack reload | Design review | Controller BE | Selection cleared; active refunded from snapshot | NOT TESTED runtime |
+| GUI selection | Cycle button clunky; want "+" list | Spec | AcceleratorScreen | "+" beside input, list only when multi-recipe, hidden single | CI PASS logic, runtime NOT TESTED |
+| Single recipe | Hiding "+" would strand coal etc. | Design gap | Controller BE | Server auto-selects exactly-one recipe; multi never auto | CI PASS, runtime NOT TESTED |
+| Ring gate | Smaller ring must never run higher tier | Already gated 0.5.0, status unclear | ProcessingLogic, Controller BE | ringAllows gate pre-consume + "Unavailable: Ring Too Small" | PASS JUnit matrix, runtime NOT TESTED |
+| Recipes | Preserve all 10, no rebalance | Spec | none (JSON untouched) | Exact catalogue retained, netherite off default | PASS JUnit exact |
+| Phase 6 3D | Diagrams approval before implement | Spec order | docs/PHASE6-DIAGRAMS.md, docs/phase6-3d-diagrams.png | Diagrams only, no 3D code | N/A proposal |
