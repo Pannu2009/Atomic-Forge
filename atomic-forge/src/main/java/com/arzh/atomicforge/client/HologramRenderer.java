@@ -59,8 +59,11 @@ public class HologramRenderer
         VertexConsumer vc = buffers.getBuffer(RenderType.debugQuads());
         sphere(pose, vc, radius, 34, 211, 238, alpha);
         sphere(pose, vc, radius * 0.45, 190, 250, 255, running ? 200 : 120);
-        ring(pose, vc, radius * 1.45, time * 2.0, 0.5, 34, 211, 238, 180);
-        ring(pose, vc, radius * 1.7, -time * 1.4, -0.9, 125, 240, 255, 130);
+        // Both rings tumble a full 360 around the orb (opposite
+        // directions), with marker nodes so the rotation is visible.
+        double spin = (time * (running ? 4.0 : 2.0)) % 360.0;
+        ring(pose, vc, radius * 1.45, spin, spin * 0.7, 34, 211, 238, 190);
+        ring(pose, vc, radius * 1.7, -spin * 0.8, -spin, 125, 240, 255, 140);
         pose.popPose();
     }
     private void sphere(PoseStack pose, VertexConsumer vc, double r,
@@ -90,25 +93,38 @@ public class HologramRenderer
         float z = (float) (r * Math.sin(theta) * Math.sin(phi));
         vc.addVertex(m, x, y, z).setColor(red, green, blue, alpha);
     }
-    /** Tilted orbit ring as thin quads. */
+    /** Orbit ring tumbling 360 degrees around the orb, with 4 marker
+     *  nodes riding it so the rotation reads clearly. */
     private void ring(PoseStack pose, VertexConsumer vc, double r,
-            double spinDeg, double tilt, int red, int green, int blue,
+            double spinDeg, double tumbleDeg, int red, int green, int blue,
             int alpha) {
         pose.pushPose();
-        pose.mulPose(com.mojang.math.Axis.XP.rotation((float) tilt));
         pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees((float) spinDeg));
+        pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees((float) tumbleDeg));
+        pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees((float) (spinDeg * 0.5)));
         var m = pose.last().pose();
-        int seg = 40; double w = 0.045;
+        int seg = 48; double w = 0.045;
         for (int i = 0; i < seg; i++) {
             double a0 = 2 * Math.PI * i / seg, a1 = 2 * Math.PI * (i + 1) / seg;
+            int a = alpha;
             vc.addVertex(m, (float) ((r - w) * Math.cos(a0)), 0,
-                (float) ((r - w) * Math.sin(a0))).setColor(red, green, blue, alpha);
+                (float) ((r - w) * Math.sin(a0))).setColor(red, green, blue, a);
             vc.addVertex(m, (float) ((r + w) * Math.cos(a0)), 0,
-                (float) ((r + w) * Math.sin(a0))).setColor(red, green, blue, alpha);
+                (float) ((r + w) * Math.sin(a0))).setColor(red, green, blue, a);
             vc.addVertex(m, (float) ((r + w) * Math.cos(a1)), 0,
-                (float) ((r + w) * Math.sin(a1))).setColor(red, green, blue, alpha);
+                (float) ((r + w) * Math.sin(a1))).setColor(red, green, blue, a);
             vc.addVertex(m, (float) ((r - w) * Math.cos(a1)), 0,
-                (float) ((r - w) * Math.sin(a1))).setColor(red, green, blue, alpha);
+                (float) ((r - w) * Math.sin(a1))).setColor(red, green, blue, a);
+        }
+        // Marker nodes at 0/90/180/270 degrees on the ring.
+        double s = 0.11;
+        for (int k = 0; k < 4; k++) {
+            double ang = Math.PI / 2 * k;
+            float cx = (float) (r * Math.cos(ang)), cz = (float) (r * Math.sin(ang));
+            vc.addVertex(m, cx - (float) s, (float) -s, cz).setColor(220, 250, 255, 230);
+            vc.addVertex(m, cx + (float) s, (float) -s, cz).setColor(220, 250, 255, 230);
+            vc.addVertex(m, cx + (float) s, (float) s, cz).setColor(220, 250, 255, 230);
+            vc.addVertex(m, cx - (float) s, (float) s, cz).setColor(220, 250, 255, 230);
         }
         pose.popPose();
     }

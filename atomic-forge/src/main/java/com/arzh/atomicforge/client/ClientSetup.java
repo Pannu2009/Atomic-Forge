@@ -3,11 +3,9 @@ import com.arzh.atomicforge.AtomicForge;
 import com.arzh.atomicforge.registry.ModRegistries;
 import com.arzh.atomicforge.registry.Phase7Registries;
 import com.arzh.atomicforge.fluid.ThermalFluids;
-import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -24,9 +22,6 @@ public final class ClientSetup {
             EntityRenderersEvent.RegisterRenderers e) {
         e.registerBlockEntityRenderer(ModRegistries.CONTROLLER_BE.get(),
             HologramRenderer::new);
-    }
-    @SubscribeEvent public static void clientSetup(FMLClientSetupEvent e) {
-        NeoForge.EVENT_BUS.addListener(BlueprintPreviewRenderer::onRenderStage);
     }
     @SubscribeEvent public static void fluidExtensions(RegisterClientExtensionsEvent e) {
         e.registerFluidType(ext("cold_water",0xFF7FD4FF), ThermalFluids.COLD_TYPE.get());

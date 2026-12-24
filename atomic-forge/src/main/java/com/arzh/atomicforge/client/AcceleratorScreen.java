@@ -107,26 +107,24 @@ public class AcceleratorScreen extends AbstractContainerScreen<AcceleratorMenu> 
         line(g, detail.label, x + 10, y + 22);
         int energy = GuiEncoding.decodeEnergy(d.get(0), d.get(19));
         int cap = GuiEncoding.decodeEnergy(d.get(1), 0);
-        GuiHelpers.gauge(g, x, y + 34, 10, 44,
-            cap == 0 ? 0 : (double) energy / cap, 0xFF22D3EE);
-        line(g, "Energy:", x + 16, y + 34);
-        line(g, GuiEncoding.energyText(energy, cap), x + 16, y + 45);
-        line(g, "Pressure: " + GuiHelpers.pressureText(d.get(2) / 10.0).getString(),
-            x + 16, y + 56);
-        line(g, "Temp: " + GuiHelpers.temperatureText(d.get(3) / 10.0).getString(),
-            x + 16, y + 67);
+        line(g, "Energy: " + GuiEncoding.energyText(energy, cap), x, y + 34);
+        g.fill(x, y + 44, x + 160, y + 49, 0xFF8B8B8B);
+        g.fill(x, y + 44, x + (cap == 0 ? 0
+            : 160 * Math.max(0, Math.min(cap, energy)) / cap), y + 49, 0xFF22D3EE);
+        line(g, "Pressure: " + GuiHelpers.pressureText(d.get(2) / 10.0).getString()
+            + "  Temp: " + GuiHelpers.temperatureText(d.get(3) / 10.0).getString(),
+            x, y + 54);
         line(g, "Fluid in: " + GuiEncoding.fluidText(
             GuiEncoding.decodeFluid(d.get(12)),
-            GuiEncoding.decodeFluid(d.get(13))), x, y + 82);
+            GuiEncoding.decodeFluid(d.get(13))), x, y + 65);
         line(g, "Fluid out: " + GuiEncoding.fluidText(
             GuiEncoding.decodeFluid(d.get(14)),
-            GuiEncoding.decodeFluid(d.get(18))), x, y + 93);
-        line(g, "Coolant: " + GuiEncoding.fluidText(GuiEncoding.decodeFluid(d.get(24)), GuiEncoding.decodeFluid(d.get(25)))
-            + " " + d.get(27) + " mB/s" + (d.get(28)==1?" OVERHEATED":""), x, y + 104);
-        line(g, "Ports  energy:" + d.get(7) + " item-in:" + d.get(8)
-            + " item-out:" + d.get(9), x, y + 106);
-        line(g, "         fluid-in:" + d.get(10) + " fluid-out:" + d.get(11),
-            x, y + 117);
+            GuiEncoding.decodeFluid(d.get(18))), x, y + 76);
+        line(g, "Coolant: " + GuiEncoding.fluidText(
+            GuiEncoding.decodeFluid(d.get(24)),
+            GuiEncoding.decodeFluid(d.get(25))) + " " + d.get(27) + "/s", x, y + 87);
+        line(g, "Ports E:" + d.get(7) + " Item:" + d.get(8) + "/" + d.get(9)
+            + " Fluid:" + d.get(10) + "/" + d.get(11), x, y + 98);
         String selected = menu.controller() == null ? ""
             : menu.controller().selectedRecipeId();
         String active = menu.controller() == null ? ""
@@ -134,17 +132,16 @@ public class AcceleratorScreen extends AbstractContainerScreen<AcceleratorMenu> 
         line(g, "Recipe: " + pretty(selected)
             + (d.get(22) > 0 ? " (" + d.get(22) + "x" + d.get(22) + "+)" : "")
             + (d.get(21) > 0 ? " " + d.get(21) + " FE/t" : ""),
-            x, topPos + 148);
+            x, y + 112);
         if (plusButton != null) {
             boolean multi = candidates().size() > 1;
             plusButton.visible = multi;
             if (!multi) listOpen = false;
         }
-        line(g, (active.isEmpty() ? "" : "Running ") + d.get(16) + "%",
-            leftPos + 182, y + 130);
-        // Progress bar: 160 wide, 8 tall, fully inside the panel.
-        int barY = y + 141;
-        g.fill(x, barY, x + 160, barY + 8, 0xFF0D161A);
+        line(g, (active.isEmpty() ? "Progress: " : "Running: ")
+            + d.get(16) + "%", x, y + 123);
+        int barY = y + 133;
+        g.fill(x, barY, x + 160, barY + 8, 0xFF8B8B8B);
         g.fill(x + 1, barY + 1,
             x + 1 + 158 * Math.max(0, Math.min(100, d.get(16))) / 100,
             barY + 7, 0xFF22D3EE);
@@ -170,11 +167,13 @@ public class AcceleratorScreen extends AbstractContainerScreen<AcceleratorMenu> 
     private void slotFrame(GuiGraphics g, int sx, int sy) {
         int px = leftPos + sx - 1, py = topPos + sy - 1;
         g.fill(px, py, px + 18, py + 18, 0xFF8B8B8B);
-        g.fill(px, py, px + 18, py + 1, 0xFF3FA7C4);
-        g.fill(px, py, px + 1, py + 18, 0xFF3FA7C4);
+        g.fill(px, py, px + 18, py + 1, 0xFF373737);
+        g.fill(px, py, px + 1, py + 18, 0xFF373737);
+        g.fill(px, py + 17, px + 18, py + 18, 0xFFFFFFFF);
+        g.fill(px + 17, py, px + 18, py + 18, 0xFFFFFFFF);
     }
     private void line(GuiGraphics g, String text, int x, int y) {
-        g.drawString(font, text, x, y, 0xFF404040);
+        g.drawString(font, font.plainSubstrByWidth(text, 168), x, y, 0xFF404040);
     }
     @Override protected void renderLabels(GuiGraphics g, int mx, int my) {
         g.drawString(font, title, 12, 8, 0xFF404040);
@@ -186,15 +185,15 @@ public class AcceleratorScreen extends AbstractContainerScreen<AcceleratorMenu> 
             String selected = menu.controller() == null ? ""
                 : menu.controller().selectedRecipeId();
             int lx = listX(), ly = listY(), lh = 14 + list.size() * ROW_H + 2;
-            g.fill(lx - 1, ly - 1, lx + LIST_W + 1, ly + lh, 0xFF3FA7C4);
-            g.fill(lx, ly, lx + LIST_W, ly + lh - 1, 0xFF0D161A);
+            g.fill(lx - 1, ly - 1, lx + LIST_W + 1, ly + lh, 0xFF555555);
+            g.fill(lx, ly, lx + LIST_W, ly + lh - 1, 0xFFC6C6C6);
             line(g, "Select recipe", lx + 4, ly + 3);
             for (int i = 0; i < list.size(); i++) {
                 var h = list.get(i);
                 int ry = ly + 14 + i * ROW_H;
                 boolean hover = mx >= lx && mx < lx + LIST_W
                     && my >= ry && my < ry + ROW_H;
-                if (hover) g.fill(lx, ry, lx + LIST_W, ry + ROW_H, 0xFF164E63);
+                if (hover) g.fill(lx, ry, lx + LIST_W, ry + ROW_H, 0xFFA8D8EA);
                 String mark = h.id().toString().equals(selected) ? "> " : "  ";
                 line(g, mark + pretty(h.id().toString())
                     + " " + h.value().minRing() + "x" + h.value().minRing()

@@ -7,12 +7,8 @@ import com.arzh.atomicforge.blockentity.AcceleratorComponentBlockEntity;
 import com.arzh.atomicforge.blockentity.AcceleratorControllerBlockEntity;
 import com.arzh.atomicforge.blockentity.CreativeEnergyInjectorBlockEntity;
 import com.arzh.atomicforge.menu.AcceleratorMenu;
-import com.arzh.atomicforge.item.AcceleratorBlueprintItem;
 import com.arzh.atomicforge.registry.Phase7Registries;
 import com.arzh.atomicforge.fluid.ThermalFluids;
-import com.mojang.serialization.Codec;
-import net.minecraft.core.component.DataComponentType;
-import net.minecraft.network.codec.ByteBufCodecs;
 import com.arzh.atomicforge.recipe.TransmutationRecipe;
 import com.arzh.atomicforge.multiblock.ComponentKind;
 import net.minecraft.core.registries.Registries;
@@ -49,11 +45,6 @@ public final class ModRegistries {
         DeferredRegister.create(Registries.CREATIVE_MODE_TAB, AtomicForge.ID);
     public static final DeferredRegister<RecipeType<?>> RECIPE_TYPES =
         DeferredRegister.create(Registries.RECIPE_TYPE, AtomicForge.ID);
-    public static final DeferredRegister.DataComponents DATA_COMPONENTS =
-        DeferredRegister.createDataComponents(AtomicForge.ID);
-    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> BLUEPRINT_SIZE =
-        DATA_COMPONENTS.registerComponentType("blueprint_size",
-            b -> b.persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT));
     public static final DeferredRegister<RecipeSerializer<?>> RECIPE_SERIALIZERS =
         DeferredRegister.create(Registries.RECIPE_SERIALIZER, AtomicForge.ID);
     public static final DeferredHolder<RecipeType<?>, RecipeType<TransmutationRecipe>>
@@ -98,9 +89,6 @@ public final class ModRegistries {
                 .lightLevel(s -> s.getValue(CreativeEnergyInjectorBlock.ACTIVE) ? 9 : 0)));
     public static final DeferredItem<BlockItem> CREATIVE_ENERGY_INJECTOR_ITEM =
         ITEMS.registerSimpleBlockItem(CREATIVE_ENERGY_INJECTOR);
-    public static final DeferredItem<AcceleratorBlueprintItem> BLUEPRINT =
-        ITEMS.register("blueprint", () -> new AcceleratorBlueprintItem(
-            new Item.Properties().stacksTo(1)));
     public static final DeferredItem<Item> DIAMOND_FRAGMENT =
         ITEMS.registerSimpleItem("diamond_fragment");
     public static final DeferredItem<BlockItem> CONTROLLER_ITEM =
@@ -154,7 +142,7 @@ public final class ModRegistries {
                 out.accept(FLUID_INPUT_PORT_ITEM.get());
                 out.accept(FLUID_OUTPUT_PORT_ITEM.get());
                 out.accept(CREATIVE_ENERGY_INJECTOR_ITEM.get());
-                out.accept(DIAMOND_FRAGMENT.get()); out.accept(BLUEPRINT.get());
+                out.accept(DIAMOND_FRAGMENT.get());
                 out.accept(Phase7Registries.CHILLER_ITEM.get()); out.accept(Phase7Registries.COOLING_TANK_ITEM.get());
                 out.accept(Phase7Registries.ICE_CRUSHER_ITEM.get()); out.accept(Phase7Registries.BOILER_ITEM.get());
                 out.accept(Phase7Registries.STEAM_PIPE_ITEM.get()); out.accept(Phase7Registries.WATER_PUMP_ITEM.get());
@@ -171,7 +159,7 @@ public final class ModRegistries {
     public static void register(IEventBus bus) {
         BLOCKS.register(bus); ITEMS.register(bus);
         BLOCK_ENTITIES.register(bus); MENUS.register(bus); TABS.register(bus);
-        RECIPE_TYPES.register(bus); RECIPE_SERIALIZERS.register(bus); DATA_COMPONENTS.register(bus);
+        RECIPE_TYPES.register(bus); RECIPE_SERIALIZERS.register(bus);
     }
     private ModRegistries() {}
 }

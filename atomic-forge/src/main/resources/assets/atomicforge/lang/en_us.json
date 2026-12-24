@@ -34,7 +34,6 @@
   "block.atomicforge.water_pump": "Water Pump",
   "block.atomicforge.lava_heat_generator": "Lava Heat Generator",
   "item.atomicforge.crushed_ice": "Crushed Ice",
-  "item.atomicforge.blueprint": "Blueprint",
   "item.atomicforge.cold_water_bucket": "Cold Water Bucket",
   "item.atomicforge.ice_water_bucket": "Ice Water Bucket",
   "item.atomicforge.scalding_water_bucket": "Scalding Water Bucket",
@@ -42,6 +41,5 @@
   "fluid.atomicforge.cold_water": "Cold Water",
   "fluid.atomicforge.ice_water": "Ice Water",
   "fluid.atomicforge.scalding_water": "Scalding Water",
-  "fluid.atomicforge.steam": "Steam",
-  "item.atomicforge.accelerator_blueprint": "Accelerator Blueprint"
+  "fluid.atomicforge.steam": "Steam"
 }

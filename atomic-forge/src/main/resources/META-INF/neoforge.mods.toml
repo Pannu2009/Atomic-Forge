@@ -3,7 +3,7 @@ loaderVersion="[4,)"
 license="MIT"
 [[mods]]
 modId="atomicforge"
-version="0.7.0"
+version="0.7.1"
 displayName="Atomic Forge"
 authors="Arzh"
 description="Standalone technology mod built on Atomic Core. Particle accelerator transmutation (in development)."
@@ -32,9 +32,3 @@ versionRange="[19.21,)"
 ordering="AFTER"
 side="CLIENT"
 
-[[dependencies.atomicforge]]
-modId="patchouli"
-type="optional"
-versionRange="[1.21.1-92,)"
-ordering="AFTER"
-side="CLIENT"

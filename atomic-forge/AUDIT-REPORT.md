@@ -1,2 +1,6 @@
-# Audit
-Swarm chunks integrated with spec values overriding chunk drafts (temps, chiller, crushed 24, boiler 1:1 no 10x loop, pump 50FE/t, pipe 1000). Known limits: steam consumer/turbine none, pressure display/simple, blueprint/Patchouli runtime NOT TESTED, repo public check.
+# Atomic Forge 0.7.1 Audit Report (bug-by-bug, Ajay screenshots 2026-12-23)
+1. GUI text overlap / weird — CONFIRMED: coolant line at y+104 and ports line at y+106 overlapped; recipe popup drew dark text on dark panel. Files: client/AcceleratorScreen.java. Fix: respaced single column (11px rows), compact ports line, width truncation, vanilla slot frames, light popup. Test: CI PASS, runtime NOT TESTED.
+2. Orb rings not visibly rotating — CONFIRMED: uniform circular rings spun in their own plane, rotation invisible. Files: client/HologramRenderer.java. Fix: both rings tumble 360 degrees around orb (Y+X+Z axes, opposite directions) with marker nodes. Test: CI PASS, runtime NOT TESTED.
+3. Blueprint item unwanted + raw tooltip keys — CONFIRMED in screenshot. Files: registry/ModRegistries.java, client/ClientSetup.java, lang, deleted item/preview/recipe/model/texture. Fix: removed entirely. Test: source scan PASS, runtime NOT TESTED.
+4. Patchouli book "Loading error!" — CONFIRMED in screenshot. Files: deleted patchouli_books data/assets, guide_book recipe, mods.toml dependency. Fix: book removed entirely, no Patchouli dependency. Test: source scan PASS, runtime NOT TESTED.
+Known limits: no steam consumer/turbine yet; pressure simple/display; repo visibility public — Ajay to check.

@@ -1,2 +1,7 @@
-# Atomic Forge 0.7.0 Build Report
-Phase 7 all stages: fixed-temp fluids cold 4C/ice -15C/scalding 85C/steam 100C; Chiller cold 100FE/t 4s, ice 400FE/t 10s per 1000mB; Cooling Tank crushed-ice 250mB batches (1 crushed water->cold, 1 more cold->ice; 24 crushed/ice block = 6000mB); Ice Crusher 24/48/96; accelerator coolant 50/100/200 mB/s, heat, overheat latch 1000/850 pause-preserve, scalding 1:1 output; Boiler water/scalding->steam 1:1, scalding heat fraction 15/80; Steam Pipe 1000mB/t; Water Pump 50FE/t 100mB/t; Lava Heat Generator finite 200FE/mB lava; Patchouli guide optional + blueprint hologram preview; formed red particles 1.5s config; vanilla-style GUI. 10 recipes + 3D structures preserved. Atomic Core unchanged, not bundled.
+# Atomic Forge 0.7.1 Build Report
+Fix build from Ajay's 0.7.0 in-game screenshots (boot OK, structure formed, orb present).
+- GUI: coolant/ports text overlap removed; single-column vanilla layout, every line on its own row, truncated to column width; vanilla slot frames; recipe-select popup now light vanilla panel with dark text (was dark-on-dark).
+- Orb: both orbit rings now tumble a full 360 degrees around the orb in opposite directions, with 4 marker nodes per ring so rotation is visible.
+- Blueprint item removed completely (item, preview renderer/state, recipe, model, texture, lang, creative tab entry, data component).
+- Patchouli guide book removed completely (book data, entries, guide_book recipe, optional dependency) — no more "Loading error!".
+- 10 recipes, 3D structures, thermal systems, Atomic Core unchanged; Core not bundled.
