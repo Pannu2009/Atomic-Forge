@@ -6,7 +6,7 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "$(bold)11x11x7$() - 2 coil layers on a Frame floor, Frame corner pillars, Frame top ring, open sides, empty chamber.$(br2)You need:$(br)$(li)181x Structural Frame$(li)71x Coil/Port cells (ports replace coils)$(li)1x Accelerator Controller$(br)253 blocks total. Interior and the space above the coils (except pillars/top ring) must be air."
+      "text": "$(bold)11x11x7$() - 2 coil layer(s) on a Frame floor, Frame corner pillars, tinted-glass sides above the coils, Frame top ring with tinted-glass roof, empty chamber.$(br2)You need:$(br)$(li)181x Structural Frame$(li)71x Coil/Port cells (ports replace coils)$(li)189x Tinted Glass$(li)1x Accelerator Controller$(br)442 blocks total. Chamber interior must be air."
     },
     {
       "type": "patchouli:multiblock",
@@ -15,55 +15,55 @@
         "pattern": [
           [
             "FFFFFFFFFFF",
-            "F         F",
-            "F         F",
-            "F         F",
-            "F         F",
-            "F         F",
-            "F         F",
-            "F         F",
-            "F         F",
-            "F         F",
+            "FGGGGGGGGGF",
+            "FGGGGGGGGGF",
+            "FGGGGGGGGGF",
+            "FGGGGGGGGGF",
+            "FGGGGGGGGGF",
+            "FGGGGGGGGGF",
+            "FGGGGGGGGGF",
+            "FGGGGGGGGGF",
+            "FGGGGGGGGGF",
             "FFFFFFFFFFF"
           ],
           [
-            "F         F",
-            "           ",
-            "           ",
-            "           ",
-            "           ",
-            "           ",
-            "           ",
-            "           ",
-            "           ",
-            "           ",
-            "F         F"
+            "FGGGGGGGGGF",
+            "G         G",
+            "G         G",
+            "G         G",
+            "G         G",
+            "G         G",
+            "G         G",
+            "G         G",
+            "G         G",
+            "G         G",
+            "FGGGGGGGGGF"
           ],
           [
-            "F         F",
-            "           ",
-            "           ",
-            "           ",
-            "           ",
-            "           ",
-            "           ",
-            "           ",
-            "           ",
-            "           ",
-            "F         F"
+            "FGGGGGGGGGF",
+            "G         G",
+            "G         G",
+            "G         G",
+            "G         G",
+            "G         G",
+            "G         G",
+            "G         G",
+            "G         G",
+            "G         G",
+            "FGGGGGGGGGF"
           ],
           [
-            "F         F",
-            "           ",
-            "           ",
-            "           ",
-            "           ",
-            "           ",
-            "           ",
-            "           ",
-            "           ",
-            "           ",
-            "F         F"
+            "FGGGGGGGGGF",
+            "G         G",
+            "G         G",
+            "G         G",
+            "G         G",
+            "G         G",
+            "G         G",
+            "G         G",
+            "G         G",
+            "G         G",
+            "FGGGGGGGGGF"
           ],
           [
             "FXXXXXXXXXF",
@@ -84,12 +84,12 @@
             "X         X",
             "X         X",
             "X         X",
-            "X         0",
             "X         X",
             "X         X",
             "X         X",
             "X         X",
-            "FXXXXXXXXXF"
+            "X         X",
+            "FXXXX0XXXXF"
           ],
           [
             "FFFFFFFFFFF",
@@ -108,11 +108,12 @@
         "mapping": {
           "F": "atomicforge:structural_frame",
           "X": "#atomicforge:coil_or_port",
+          "G": "minecraft:tinted_glass",
           "0": "atomicforge:accelerator_controller"
         }
       },
       "enable_visualize": true,
-      "text": "$(bold)F$() frame, $(bold)X$() coil $(italic)or any port$(), $(bold)C$() controller (front, facing you). Use $(bold)Visualize$() to project this in-world, or the Accelerator Blueprint item."
+      "text": "$(bold)F$() frame, $(bold)X$() coil $(italic)or any port$(), $(bold)G$() tinted glass, controller front facing you. Use $(bold)Visualize$() or the Accelerator Blueprint item."
     }
   ]
 }

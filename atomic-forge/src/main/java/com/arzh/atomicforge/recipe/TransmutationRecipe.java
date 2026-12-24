@@ -28,10 +28,8 @@ import net.minecraft.world.level.material.Fluid;
 /**
  * Data-driven transmutation recipe (Phase 5). Datapack JSON type
  * {@code atomicforge:transmutation}; see README for the schema.
- * Outputs are always fixed quantities. Temperature/pressure/waste are
- * reserved fields: waste, when a datapack defines it, is produced as a
- * fixed item output; temperature/pressure are parsed and validated but
- * not enforced yet. No waste quantities are invented by default recipes.
+ * Outputs are always fixed quantities. Pressure is the fixed chamber pressure (bar, min 20) enforced
+ * before a recipe starts; waste, when defined, is a fixed output. No waste quantities are invented by default recipes.
  */
 public record TransmutationRecipe(Category category, InputSpec input,
         OutputSpec output, int energyPerTick, int durationTicks, int minRing,
@@ -154,7 +152,7 @@ public record TransmutationRecipe(Category category, InputSpec input,
             if (!Double.isFinite(t) || t < 0) errors.add("temperature must be a finite non-negative number");
         });
         pressure.ifPresent(p -> {
-            if (!Double.isFinite(p) || p < 0) errors.add("pressure must be a finite non-negative number");
+            if (!Double.isFinite(p) || p < 20 || p > 250) errors.add("pressure must be 20..250 bar");
         });
         waste.ifPresent(w -> {
             if (ResourceLocation.tryParse(w.id()) == null) errors.add("waste.id is not a valid id");
@@ -162,6 +160,8 @@ public record TransmutationRecipe(Category category, InputSpec input,
         });
         return errors;
     }
+    /** Fixed chamber pressure this recipe needs (bar), minimum 20. */
+    public double requiredPressure() { return Math.max(20.0, pressure.orElse(20.0)); }
     public long totalEnergy() { return (long)energyPerTick * durationTicks; }
     /** Pure output-fit check across the two output slots. */
     public static boolean outputFits(String[] slotItems, int[] slotCounts,

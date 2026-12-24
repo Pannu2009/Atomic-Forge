@@ -109,6 +109,7 @@ public final class BlueprintPreviewRenderer {
             case FRAME -> st.is(ModRegistries.STRUCTURAL_FRAME.get());
             case COIL_OR_PORT -> ModRegistries.isCoilOrPort(st);
             case CONTROLLER -> st.is(ModRegistries.CONTROLLER.get());
+            case GLASS -> st.is(net.minecraft.world.level.block.Blocks.TINTED_GLASS);
             case INTERIOR -> st.isAir() || st.canBeReplaced();
         };
     }

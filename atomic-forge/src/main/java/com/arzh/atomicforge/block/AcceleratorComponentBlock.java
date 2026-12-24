@@ -8,6 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
@@ -50,6 +51,8 @@ public class AcceleratorComponentBlock extends BaseEntityBlock {
     }
     @Override protected InteractionResult useWithoutItem(BlockState state, Level level,
             BlockPos pos, Player player, BlockHitResult hit) {
+        if (!player.getMainHandItem().isEmpty())
+            return InteractionResult.PASS;
         if (!level.isClientSide
                 && level.getBlockEntity(pos) instanceof AcceleratorComponentBlockEntity be) {
             AcceleratorControllerBlockEntity c = be.linkedController();

@@ -16,5 +16,6 @@
   "fluid_input": {
     "fluid": "minecraft:water",
     "amount": 1000
-  }
+  },
+  "pressure": 70
 }

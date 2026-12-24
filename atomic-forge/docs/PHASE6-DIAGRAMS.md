@@ -1,25 +1,25 @@
-# Atomic Forge 3D structure (0.6.1, current)
+# Atomic Forge 3D structure (1.0.1, current)
 
 Vision layout approved by Ajay: frame floor, coil ring layer(s) directly
-on the floor, frame corner pillars rising to a frame top ring, open sides
-above the coils, empty central chamber with hologram orb when formed.
+on the floor, frame corner pillars rising to a frame top ring, tinted-glass sides
+above the coils + tinted-glass roof, empty central chamber with hologram orb when formed.
 Controller front-centre in the first coil layer. Ports replace any
 non-corner perimeter cell of a coil layer.
 
-| Tier | Bounds | Coil layers | Frame | Coil/Port cells | Controller | Total blocks |
-|---|---|---|---|---|---|---|
-| Experimental | 7x7x5 | 1 | 85 | 19 | 1 | 105 |
-| Industrial | 11x11x7 | 2 | 181 | 71 | 1 | 253 |
-| Advanced | 16x16x9 | 3 | 344 | 167 | 1 | 512 |
+| Tier | Bounds | Coil layers | Frame | Coil/Port cells | Tinted Glass | Controller | Total blocks |
+|---|---|---|---|---|---|---|---|
+| Experimental | 7x7x5 | 1 | 85 | 19 | 65 | 1 | 170 |
+| Industrial | 11x11x7 | 2 | 181 | 71 | 189 | 1 | 442 |
+| Advanced | 16x16x9 | 3 | 344 | 167 | 420 | 1 | 932 |
 
 7x7 layer by layer (y=0 floor):
 - y0: full Structural Frame floor (7x7)
 - y1: ONE coil ring: frame corners, coils/ports on sides, controller front-centre, empty chamber
-- y2-y3: frame corner pillars only, sides open
-- y4: frame top ring, open centre
+- y2-y3: frame corner pillars, tinted-glass sides
+- y4: frame top ring, tinted-glass roof
 
-11x11: y0 frame floor, y1-y2 coil rings (controller y1), y3-y5 pillars, y6 top ring.
-16x16: y0 frame floor, y1-y3 coil rings (controller y1, either centre cell), y4-y7 pillars, y8 top ring.
+11x11: y0 frame floor, y1-y2 coil rings (controller y1), y3-y5 pillars + tinted-glass sides, y6 top ring + tinted-glass roof.
+16x16: y0 frame floor, y1-y3 coil rings (controller y1, either centre cell), y4-y7 pillars + tinted-glass sides, y8 top ring + tinted-glass roof.
 
 Flat-ring and 0.6.0 multi-coil-wall builds no longer form; rebuild to this layout.
 

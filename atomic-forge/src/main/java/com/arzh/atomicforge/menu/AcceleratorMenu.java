@@ -28,7 +28,7 @@ public class AcceleratorMenu extends AbstractContainerMenu {
     private final AcceleratorControllerBlockEntity controller;
     public static final int INPUT_X = 188, INPUT_Y = 44;
     public static final int OUTPUT_X = 188, OUTPUT_Y = 84;
-    public static final int PLAYER_X = 43, PLAYER_Y = 170;
+    public static final int PLAYER_X = 43, PLAYER_Y = 188;
     public AcceleratorMenu(int id, Inventory inv, BlockPos pos) {
         super(ModRegistries.ACCELERATOR_MENU.get(), id);
         this.pos = pos;

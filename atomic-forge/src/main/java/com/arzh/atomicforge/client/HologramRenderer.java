@@ -1,42 +1,75 @@
 package com.arzh.atomicforge.client;
 import com.arzh.atomicforge.block.AcceleratorControllerBlock;
 import com.arzh.atomicforge.blockentity.AcceleratorControllerBlockEntity;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
 /**
- * Hologram energy orb in the central chamber of a formed 3D accelerator
- * (vision image): translucent cyan sphere, rotating orbit rings, bright
- * cyan-white core. Cheap geometry, no particles. Brighter/pulsing while a
- * recipe is running.
+ * Hologram reactor core in the chamber of a formed accelerator:
+ * see-through shell with a bright rim, rotating wire globe, soft glowing
+ * core, three fixed-tilt orbits with comet particles, a projector beam and
+ * a progress ring. Everything is sized from the chamber height, so nothing
+ * cuts into the coils or the top frame.
  */
 public class HologramRenderer
         implements BlockEntityRenderer<AcceleratorControllerBlockEntity> {
+
     public HologramRenderer(BlockEntityRendererProvider.Context ctx) {}
-    @Override public boolean shouldRenderOffScreen(
-            AcceleratorControllerBlockEntity be) { return true; }
+
+    @Override public boolean shouldRenderOffScreen(AcceleratorControllerBlockEntity be) { return true; }
     @Override public int getViewDistance() { return 128; }
-    @Override public net.minecraft.world.phys.AABB getRenderBoundingBox(
-            AcceleratorControllerBlockEntity be) {
-        return new net.minecraft.world.phys.AABB(be.getBlockPos()).inflate(18);
+    @Override public AABB getRenderBoundingBox(AcceleratorControllerBlockEntity be) {
+        return new AABB(be.getBlockPos()).inflate(18);
     }
-    @Override public void render(AcceleratorControllerBlockEntity be,
-            float partial, PoseStack pose, MultiBufferSource buffers,
-            int light, int overlay) {
+
+    /** Two blend modes, neither writes depth (that caused the hard-edged holes). */
+    private static final class Types extends RenderType {
+        private Types(String n, VertexFormat f, VertexFormat.Mode m, int size,
+                      boolean crumbling, boolean sort, Runnable setup, Runnable clear) {
+            super(n, f, m, size, crumbling, sort, setup, clear);
+        }
+        /** Normal translucency: still visible against a bright sky. */
+        static final RenderType VEIL = make("atomicforge_holo_veil", TRANSLUCENT_TRANSPARENCY, true);
+        /** Additive: the glow. */
+        static final RenderType GLOW = make("atomicforge_holo_glow", LIGHTNING_TRANSPARENCY, false);
+
+        private static RenderType make(String name, TransparencyStateShard blend, boolean sort) {
+            return create(name, DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS,
+                1536, false, sort, CompositeState.builder()
+                    .setShaderState(POSITION_COLOR_SHADER)
+                    .setTransparencyState(blend)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .setCullState(NO_CULL)
+                    .createCompositeState(false));
+        }
+    }
+
+    /** Per-frame drawing context. cam = camera position relative to the orb. */
+    private record Ctx(Matrix4f m, Vector3f cam) {}
+
+    @Override public void render(AcceleratorControllerBlockEntity be, float partial,
+            PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
         int n = be.formedSize();
         if (n == 0 || be.getLevel() == null) return;
         if (!be.getBlockState().hasProperty(AcceleratorControllerBlock.FORMED)
-                || !be.getBlockState().getValue(AcceleratorControllerBlock.FORMED))
-            return;
-        Direction facing = be.getBlockState()
-            .getValue(HorizontalDirectionalBlock.FACING);
-        // Chamber centre relative to controller (front-centre, first coil
-        // layer): orb floats at structure mid-height above the coil ring.
+                || !be.getBlockState().getValue(AcceleratorControllerBlock.FORMED)) return;
+
+        Direction facing = be.getBlockState().getValue(HorizontalDirectionalBlock.FACING);
         double back = (n - 1) / 2.0;
         double cx = 0.5, cz = 0.5;
         switch (facing) {
@@ -46,86 +79,201 @@ public class HologramRenderer
             case WEST -> cx += back;
             default -> { }
         }
-        double time = be.getLevel().getGameTime() + partial;
+        // Half the open chamber height: 7x7 = 1.5, 11x11 = 2.5, 16x16 = 3.5.
+        float half = n == 7 ? 1.5f : n == 11 ? 2.5f : 3.5f;
+
+        float time = (be.getLevel().getGameTime() % 240000L) + partial;
         boolean running = !be.activeRecipeId().isEmpty();
-        double radius = switch (n) { case 7 -> 1.15; case 11 -> 1.8;
-            case 16 -> 2.6; default -> 1.0; };
-        radius *= 1.0 + 0.05 * Math.sin(time * (running ? 0.35 : 0.12));
-        int alpha = running ? 150 : 90;
+        float speed = running ? 2.4f : 1.0f;
+        float bob = (float) Math.sin(time * 0.05f) * half * 0.03f;
+        float pulse = 1f + (running ? 0.07f : 0.03f) * (float) Math.sin(time * (running ? 0.3f : 0.1f));
+        float r = half * 0.55f * pulse;
+
+        BlockPos pos = be.getBlockPos();
+        Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        Vector3f camLocal = new Vector3f(
+            (float) (cam.x - (pos.getX() + cx)),
+            (float) (cam.y - (pos.getY() + half + bob)),
+            (float) (cam.z - (pos.getZ() + cz)));
+
         pose.pushPose();
-        double dy = switch (n) { case 7 -> 1.5; case 11 -> 2.5;
-            case 16 -> 3.5; default -> 0.5; };
-        pose.translate(cx, dy, cz);
-        VertexConsumer vc = buffers.getBuffer(RenderType.debugQuads());
-        sphere(pose, vc, radius, 34, 211, 238, alpha);
-        sphere(pose, vc, radius * 0.45, 190, 250, 255, running ? 200 : 120);
-        // Both rings tumble a full 360 around the orb (opposite
-        // directions), with marker nodes so the rotation is visible.
-        double spin = (time * (running ? 4.0 : 2.0)) % 360.0;
-        ring(pose, vc, radius * 1.45, spin, spin * 0.7, 34, 211, 238, 190);
-        ring(pose, vc, radius * 1.7, -spin * 0.8, -spin, 125, 240, 255, 140);
+        pose.translate(cx, half + bob, cz);
+        Ctx c = new Ctx(pose.last().pose(), camLocal);
+
+        // All VEIL geometry first, then all GLOW: never interleave the two buffers.
+        VertexConsumer veil = buffers.getBuffer(Types.VEIL);
+        beam(c, veil, half, bob, r);
+        shell(c, veil, r, time * speed);
+        for (int i = 0; i < 3; i++) orbit(c, veil, i, half, time * speed, 0.010f, 110);
+
+        VertexConsumer glow = buffers.getBuffer(Types.GLOW);
+        globe(c, glow, r * 1.02f, half * 0.006f, time * speed);
+        disc(c, glow, new Vector3f(), r * 0.85f, 30, 180, 230, running ? 110 : 70);
+        disc(c, glow, new Vector3f(), r * 0.48f, 110, 230, 255, running ? 190 : 130);
+        disc(c, glow, new Vector3f(), r * 0.22f, 255, 255, 255, 255);
+        for (int i = 0; i < 3; i++) {
+            orbit(c, glow, i, half, time * speed, 0.022f, 45);
+            comet(c, glow, i, half, time * speed, running);
+        }
+        if (running) progressRing(c, glow, half, bob, r, be.progressPercent() / 100f);
         pose.popPose();
     }
-    private void sphere(PoseStack pose, VertexConsumer vc, double r,
-            int red, int green, int blue, int alpha) {
-        int lat = 10, lon = 14;
-        var m = pose.last().pose();
+
+    /** Sphere that is clear in the middle and bright at the rim, with a rising scan band. */
+    private void shell(Ctx c, VertexConsumer vc, float r, float time) {
+        int lat = 20, lon = 32;
+        float scan = (time * 0.012f) % 1.4f - 0.2f;
         for (int i = 0; i < lat; i++) {
-            double t0 = Math.PI * i / lat, t1 = Math.PI * (i + 1) / lat;
             for (int j = 0; j < lon; j++) {
-                double p0 = 2 * Math.PI * j / lon, p1 = 2 * Math.PI * (j + 1) / lon;
-                quad(vc, m, r, t0, p0, t1, p1, red, green, blue, alpha);
+                shellVertex(c, vc, r, i, j, lat, lon, scan);
+                shellVertex(c, vc, r, i + 1, j, lat, lon, scan);
+                shellVertex(c, vc, r, i + 1, j + 1, lat, lon, scan);
+                shellVertex(c, vc, r, i, j + 1, lat, lon, scan);
             }
         }
     }
-    private void quad(VertexConsumer vc, org.joml.Matrix4f m, double r,
-            double t0, double p0, double t1, double p1,
-            int red, int green, int blue, int alpha) {
-        vertex(vc, m, r, t0, p0, red, green, blue, alpha);
-        vertex(vc, m, r, t1, p0, red, green, blue, alpha);
-        vertex(vc, m, r, t1, p1, red, green, blue, alpha);
-        vertex(vc, m, r, t0, p1, red, green, blue, alpha);
+
+    private void shellVertex(Ctx c, VertexConsumer vc, float r, int i, int j,
+            int lat, int lon, float scan) {
+        Vector3f normal = spherePoint(1f, (float) Math.PI * i / lat, (float) (Math.PI * 2) * j / lon);
+        Vector3f p = new Vector3f(normal).mul(r);
+        Vector3f view = new Vector3f(c.cam).sub(p).normalize();
+        float rim = 1f - Math.abs(normal.dot(view));
+        float height = (normal.y + 1f) * 0.5f;
+        float band = Math.max(0f, 1f - Math.abs(height - scan) * 9f);
+        int alpha = Math.min(200, (int) (10 + 150 * rim * rim * rim + 70 * band));
+        vertex(c, vc, p, (int) (20 + 120 * band), (int) (170 + 70 * band), 235, alpha);
     }
-    private void vertex(VertexConsumer vc, org.joml.Matrix4f m, double r,
-            double theta, double phi, int red, int green, int blue, int alpha) {
-        float x = (float) (r * Math.sin(theta) * Math.cos(phi));
-        float y = (float) (r * Math.cos(theta));
-        float z = (float) (r * Math.sin(theta) * Math.sin(phi));
-        vc.addVertex(m, x, y, z).setColor(red, green, blue, alpha);
+
+    /** Slowly turning latitude and longitude lines. */
+    private void globe(Ctx c, VertexConsumer vc, float r, float width, float time) {
+        float turn = time * 0.012f;
+        int seg = 40;
+        for (int k = 0; k < 6; k++) {
+            float phi = turn + (float) Math.PI * k / 6;
+            for (int i = 0; i < seg; i++) {
+                float t0 = (float) (Math.PI * 2) * i / seg, t1 = (float) (Math.PI * 2) * (i + 1) / seg;
+                line(c, vc, spherePoint(r, t0, phi), spherePoint(r, t1, phi), width, 40, 190, 230, 60, 60);
+            }
+        }
+        for (int k = 1; k < 4; k++) {
+            float theta = (float) Math.PI * k / 4;
+            for (int i = 0; i < seg; i++) {
+                float p0 = (float) (Math.PI * 2) * i / seg, p1 = (float) (Math.PI * 2) * (i + 1) / seg;
+                line(c, vc, spherePoint(r, theta, p0), spherePoint(r, theta, p1), width, 40, 190, 230, 60, 60);
+            }
+        }
     }
-    /** Orbit ring tumbling 360 degrees around the orb, with 4 marker
-     *  nodes riding it so the rotation reads clearly. */
-    private void ring(PoseStack pose, VertexConsumer vc, double r,
-            double spinDeg, double tumbleDeg, int red, int green, int blue,
-            int alpha) {
-        pose.pushPose();
-        pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees((float) spinDeg));
-        pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees((float) tumbleDeg));
-        pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees((float) (spinDeg * 0.5)));
-        var m = pose.last().pose();
-        int seg = 48; double w = 0.045;
+
+    /** Point on orbit i. Tilts stay shallow enough to clear floor and ceiling. */
+    private Vector3f orbitPoint(int i, float half, float time, float angle) {
+        float radius = half * 1.3f;
+        float tilt = (float) Math.toRadians(i == 0 ? 8 : i == 1 ? 34 : -34);
+        float yaw = (float) Math.toRadians(i * 60) + time * 0.004f;
+        Vector3f p = new Vector3f((float) Math.cos(angle) * radius, 0f, (float) Math.sin(angle) * radius);
+        return p.rotate(new Quaternionf().rotationY(yaw).rotateX(tilt));
+    }
+
+    private void orbit(Ctx c, VertexConsumer vc, int i, float half, float time,
+            float widthFactor, int alpha) {
+        int seg = 72;
+        for (int s = 0; s < seg; s++) {
+            float a0 = (float) (Math.PI * 2) * s / seg, a1 = (float) (Math.PI * 2) * (s + 1) / seg;
+            line(c, vc, orbitPoint(i, half, time, a0), orbitPoint(i, half, time, a1),
+                half * widthFactor, 30, 200, 235, alpha, alpha);
+        }
+    }
+
+    /** A bright particle with a tapering, fading tail. */
+    private void comet(Ctx c, VertexConsumer vc, int i, float half, float time, boolean running) {
+        boolean warm = running && i == 1;
+        int red = warm ? 255 : 130, green = warm ? 160 : 235, blue = warm ? 50 : 255;
+        float head = time * (0.055f + i * 0.012f) + i * 2.1f;
+        int seg = 24;
+        float tail = 1.9f;
+        for (int s = 0; s < seg; s++) {
+            float f0 = (float) s / seg, f1 = (float) (s + 1) / seg;
+            line(c, vc, orbitPoint(i, half, time, head - tail * f0), orbitPoint(i, half, time, head - tail * f1),
+                half * 0.035f * (1f - f0), red, green, blue,
+                (int) (230 * (1f - f0)), (int) (230 * (1f - f1)));
+        }
+        Vector3f p = orbitPoint(i, half, time, head);
+        disc(c, vc, p, half * 0.11f, red, green, blue, 220);
+        disc(c, vc, p, half * 0.045f, 255, 255, 255, 255);
+    }
+
+    /** Faint light cone rising from the floor into the orb. */
+    private void beam(Ctx c, VertexConsumer vc, float half, float bob, float r) {
+        int seg = 32;
+        float floor = -half - bob + 0.02f, top = -r * 0.8f;
         for (int i = 0; i < seg; i++) {
-            double a0 = 2 * Math.PI * i / seg, a1 = 2 * Math.PI * (i + 1) / seg;
-            int a = alpha;
-            vc.addVertex(m, (float) ((r - w) * Math.cos(a0)), 0,
-                (float) ((r - w) * Math.sin(a0))).setColor(red, green, blue, a);
-            vc.addVertex(m, (float) ((r + w) * Math.cos(a0)), 0,
-                (float) ((r + w) * Math.sin(a0))).setColor(red, green, blue, a);
-            vc.addVertex(m, (float) ((r + w) * Math.cos(a1)), 0,
-                (float) ((r + w) * Math.sin(a1))).setColor(red, green, blue, a);
-            vc.addVertex(m, (float) ((r - w) * Math.cos(a1)), 0,
-                (float) ((r - w) * Math.sin(a1))).setColor(red, green, blue, a);
+            float a0 = (float) (Math.PI * 2) * i / seg, a1 = (float) (Math.PI * 2) * (i + 1) / seg;
+            float x0 = (float) Math.cos(a0), z0 = (float) Math.sin(a0);
+            float x1 = (float) Math.cos(a1), z1 = (float) Math.sin(a1);
+            vertex(c, vc, new Vector3f(x0 * r * 0.25f, floor, z0 * r * 0.25f), 60, 220, 245, 75);
+            vertex(c, vc, new Vector3f(x1 * r * 0.25f, floor, z1 * r * 0.25f), 60, 220, 245, 75);
+            vertex(c, vc, new Vector3f(x1 * r * 0.65f, top, z1 * r * 0.65f), 60, 220, 245, 0);
+            vertex(c, vc, new Vector3f(x0 * r * 0.65f, top, z0 * r * 0.65f), 60, 220, 245, 0);
         }
-        // Marker nodes at 0/90/180/270 degrees on the ring.
-        double s = 0.11;
-        for (int k = 0; k < 4; k++) {
-            double ang = Math.PI / 2 * k;
-            float cx = (float) (r * Math.cos(ang)), cz = (float) (r * Math.sin(ang));
-            vc.addVertex(m, cx - (float) s, (float) -s, cz).setColor(220, 250, 255, 230);
-            vc.addVertex(m, cx + (float) s, (float) -s, cz).setColor(220, 250, 255, 230);
-            vc.addVertex(m, cx + (float) s, (float) s, cz).setColor(220, 250, 255, 230);
-            vc.addVertex(m, cx - (float) s, (float) s, cz).setColor(220, 250, 255, 230);
+    }
+
+    /** Orange arc under the orb that fills as the recipe progresses. */
+    private void progressRing(Ctx c, VertexConsumer vc, float half, float bob, float r, float progress) {
+        int seg = 64;
+        float y = -half * 0.82f - bob, radius = r * 1.15f;
+        for (int i = 0; i < seg; i++) {
+            float a0 = (float) (Math.PI * 2) * i / seg, a1 = (float) (Math.PI * 2) * (i + 1) / seg;
+            boolean done = (i + 0.5f) / seg <= progress;
+            line(c, vc,
+                new Vector3f((float) Math.cos(a0) * radius, y, (float) Math.sin(a0) * radius),
+                new Vector3f((float) Math.cos(a1) * radius, y, (float) Math.sin(a1) * radius),
+                half * (done ? 0.03f : 0.008f), 255, done ? 160 : 200, done ? 50 : 140,
+                done ? 230 : 60, done ? 230 : 60);
         }
-        pose.popPose();
+    }
+
+    /** Ribbon from a to b that always turns its face to the camera. */
+    private void line(Ctx c, VertexConsumer vc, Vector3f a, Vector3f b, float width,
+            int red, int green, int blue, int alphaA, int alphaB) {
+        Vector3f dir = new Vector3f(b).sub(a);
+        Vector3f side = dir.cross(new Vector3f(c.cam).sub(a));
+        if (side.lengthSquared() < 1.0e-8f) return;
+        side.normalize(width);
+        vertex(c, vc, new Vector3f(a).add(side), red, green, blue, alphaA);
+        vertex(c, vc, new Vector3f(a).sub(side), red, green, blue, alphaA);
+        vertex(c, vc, new Vector3f(b).sub(side), red, green, blue, alphaB);
+        vertex(c, vc, new Vector3f(b).add(side), red, green, blue, alphaB);
+    }
+
+    /** Soft round glow facing the camera: solid centre, transparent edge. */
+    private void disc(Ctx c, VertexConsumer vc, Vector3f centre, float radius,
+            int red, int green, int blue, int alpha) {
+        Vector3f view = new Vector3f(c.cam).sub(centre).normalize();
+        Vector3f ref = Math.abs(view.y) > 0.99f ? new Vector3f(1, 0, 0) : new Vector3f(0, 1, 0);
+        Vector3f u = new Vector3f(ref).cross(view).normalize(radius);
+        Vector3f v = new Vector3f(view).cross(u);
+        int seg = 24;
+        for (int i = 0; i < seg; i++) {
+            float a0 = (float) (Math.PI * 2) * i / seg, a1 = (float) (Math.PI * 2) * (i + 1) / seg;
+            Vector3f e0 = new Vector3f(centre).add(new Vector3f(u).mul((float) Math.cos(a0)))
+                .add(new Vector3f(v).mul((float) Math.sin(a0)));
+            Vector3f e1 = new Vector3f(centre).add(new Vector3f(u).mul((float) Math.cos(a1)))
+                .add(new Vector3f(v).mul((float) Math.sin(a1)));
+            vertex(c, vc, centre, red, green, blue, alpha);
+            vertex(c, vc, e0, red, green, blue, 0);
+            vertex(c, vc, e1, red, green, blue, 0);
+            vertex(c, vc, centre, red, green, blue, alpha);
+        }
+    }
+
+    private static Vector3f spherePoint(float r, float theta, float phi) {
+        return new Vector3f(
+            (float) (r * Math.sin(theta) * Math.cos(phi)),
+            (float) (r * Math.cos(theta)),
+            (float) (r * Math.sin(theta) * Math.sin(phi)));
+    }
+
+    private void vertex(Ctx c, VertexConsumer vc, Vector3f p, int red, int green, int blue, int alpha) {
+        vc.addVertex(c.m, p.x, p.y, p.z).setColor(red, green, blue, alpha);
     }
 }

@@ -27,6 +27,7 @@ public final class AcceleratorMultiblock {
                     case CONTROLLER -> 'C';
                     case FRAME -> 'F';
                     case COIL_OR_PORT -> 'X';
+                    case GLASS -> 'G';
                     case INTERIOR -> ' ';
                 });
             }

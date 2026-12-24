@@ -1,5 +1,6 @@
-# Atomic Forge 1.0.0 Audit Report
-Swarm audit (6 agents): accelerator/recipes, thermal/steam, GUI/assets, Patchouli, reliability, build/docs.
-Fixed: blueprint/Patchouli loading error root cause (wrong item/recipe id), machine outputs trapped, coolant routing/grade, stale selection, ender-pearl overstack, blue-ice uncrushable, JEI error transfer, menu cross-dimension/shift-click, payload checks, recipe validation, boiler heat/fuel, pipe oscillation, free buckets, GUI overlaps/popup overflow, missing lang/tooltips.
-Added: wrench, upgrades, redstone pause, Jade, sounds config, steam turbine.
-NOT TESTED runtime: all in-game behaviour.
+# Atomic Forge 1.0.1 Audit Report
+- Jade Invalid bug: detail was never synced to client; now saved + update-tagged + in sync hash.
+- Placement bug: GUI opened on any click; now empty-hand only, holding a block places it.
+- Pressure gate checked before consuming inputs; compressor costs FE; reaction consumes pressure.
+- Temp GUI encoding split (100k overflows short x10); compact number text.
+- Known: pressure/temp values are first balance pass; runtime unverified.

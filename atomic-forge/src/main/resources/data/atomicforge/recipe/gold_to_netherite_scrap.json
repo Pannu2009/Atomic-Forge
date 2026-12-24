@@ -12,5 +12,6 @@
   "energy_per_tick": 3000,
   "duration_ticks": 1200,
   "min_ring": 16,
-  "enabled": false
+  "enabled": false,
+  "pressure": 100
 }

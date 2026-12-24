@@ -39,22 +39,19 @@ class Phase7CoolingTest {
         assertFalse(CoolingLogic.isCoolant("atomicforge:scalding_water"));
     }
     @Test void dryTickClimbsByRingHeat() {
-        assertEquals(600.60, CoolingLogic.tempAfterRunningTick(
+        assertEquals(602.5, CoolingLogic.tempAfterRunningTick(
             600, 7, Kind.NONE, 1.0), 1e-9);
-        assertEquals(601.30, CoolingLogic.tempAfterRunningTick(
+        assertEquals(610.0, CoolingLogic.tempAfterRunningTick(
             600, 16, Kind.NONE, 1.0), 1e-9);
     }
     @Test void cooledTickSettlesAtFloorNeverJumps() {
-        // Cold: 0.15/tick toward 400 from either side.
-        assertEquals(899.85, CoolingLogic.tempAfterRunningTick(
-            900, 11, Kind.COLD, 1.0), 1e-9);
-        assertEquals(20.15, CoolingLogic.tempAfterRunningTick(
-            20, 11, Kind.COLD, 1.0), 1e-9);
-        assertEquals(400.0, CoolingLogic.tempAfterRunningTick(
-            400, 11, Kind.COLD, 1.0), 1e-9);
-        // Ice: faster, lower floor; clamps exactly at the floor.
-        assertEquals(100.0, CoolingLogic.tempAfterRunningTick(
-            100.5, 16, Kind.ICE, 1.0), 1e-9);
+        // Cold settles at 90C (below slow threshold), ice at 40C.
+        assertEquals(90.0, CoolingLogic.tempAfterRunningTick(
+            92, 11, Kind.COLD, 1.0), 1e-9);
+        assertEquals(90.0, CoolingLogic.tempAfterRunningTick(
+            90, 11, Kind.COLD, 1.0), 1e-9);
+        assertEquals(40.0, CoolingLogic.tempAfterRunningTick(
+            45, 16, Kind.ICE, 1.0), 1e-9);
     }
     @Test void latchHysteresisNoFlicker() {
         assertFalse(CoolingLogic.updateLatch(false, 999, 1000, 850));
@@ -82,5 +79,14 @@ class Phase7CoolingTest {
         assertFalse(CoolingLogic.scaldingBlocked(100, 5, plan));
         // No coolant: dry-run/heat path, not a scalding pause.
         assertFalse(CoolingLogic.scaldingBlocked(0, 0, plan));
+    }
+    @Test void heatSlowdownAndIdleDrain() {
+        assertEquals(1.0, CoolingLogic.speedFactor(100), 1e-9);
+        assertEquals(0.7, CoolingLogic.speedFactor(1000), 1e-9);
+        assertEquals(0.4, CoolingLogic.speedFactor(10000), 1e-9);
+        assertEquals(0.1, CoolingLogic.speedFactor(100000), 1e-9);
+        assertEquals(5, CoolingLogic.idleDrainFePerTick(7));
+        assertEquals(20, CoolingLogic.idleDrainFePerTick(16));
+        assertEquals(100000.0, CoolingLogic.MAX_TEMP_C, 1e-9);
     }
 }

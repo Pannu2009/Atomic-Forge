@@ -11,9 +11,19 @@ public final class GuiEncoding {
     public static int decodeFluid(int v) { return v * 10; }
     /** Compact fluid text that fits the GUI column (no overflow line). */
     public static String fluidText(int mb, int cap) {
-        return mb + "/" + cap + " mB";
+        return compact(mb) + "/" + compact(cap) + " mB";
     }
     public static String energyText(int fe, int cap) {
-        return fe + "/" + cap + " FE";
+        return compact(fe) + "/" + compact(cap) + " FE";
+    }
+    /** 950, 12.5k, 4.0M - short enough for GUI columns. */
+    public static String compact(long v) {
+        if (v < 1000) return Long.toString(v);
+        if (v < 1_000_000) return trim(v / 1000.0) + "k";
+        return trim(v / 1_000_000.0) + "M";
+    }
+    private static String trim(double d) {
+        String s = String.format(java.util.Locale.ROOT, "%.1f", d);
+        return s.endsWith(".0") ? s.substring(0, s.length() - 2) : s;
     }
 }

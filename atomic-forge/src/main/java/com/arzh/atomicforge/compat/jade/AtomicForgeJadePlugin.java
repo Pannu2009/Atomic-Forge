@@ -28,6 +28,7 @@ public class AtomicForgeJadePlugin implements IWailaPlugin {
    if(accessor.getBlockEntity() instanceof AcceleratorControllerBlockEntity c){
     tooltip.add(c.isFormed()?Component.translatable("jade.atomicforge.formed",c.formedSize(),c.formedSize()):Component.translatable("jade.atomicforge.unformed"));
     tooltip.add(Component.translatable("jade.atomicforge.status",c.detail().label));
+    tooltip.add(Component.literal(String.format("Pressure: %.1f bar  Temp: %.0f C",c.state.pressure.current(),c.state.temperature.current())));
    } else if(accessor.getBlockEntity() instanceof SimpleMachineBlockEntity m){
     tooltip.add(Component.translatable("jade.atomicforge.status",m.status().label));
     tooltip.add(Component.translatable("jade.atomicforge.temp",String.format("%.0f",m.temperature.current())));

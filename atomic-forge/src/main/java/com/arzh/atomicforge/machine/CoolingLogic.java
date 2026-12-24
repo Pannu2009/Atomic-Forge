@@ -10,10 +10,12 @@ public final class CoolingLogic {
     public static final String ICE_ID = "atomicforge:ice_water";
     public static final String SCALDING_ID = "atomicforge:scalding_water";
 
-    public static final double OVERHEAT_C = 1000.0;
-    public static final double RESUME_C = 850.0;
-    public static final double COLD_FLOOR_C = 400.0;
-    public static final double ICE_FLOOR_C = 100.0;
+    public static final double OVERHEAT_C = 100000.0;
+    public static final double MAX_TEMP_C = 100000.0;
+    public static final double SLOW_ABOVE_C = 100.0;
+    public static final double RESUME_C = 90000.0;
+    public static final double COLD_FLOOR_C = 90.0;
+    public static final double ICE_FLOOR_C = 40.0;
     /** Emergency cool-down while overheat-latched, degC per tick. */
     public static final double EMERGENCY_COOL_PER_TICK = 2.0;
 
@@ -54,9 +56,9 @@ public final class CoolingLogic {
     /** Heat generated per running tick, degC, by formed ring size. */
     public static double heatGenPerTick(int formedSize) {
         return switch (formedSize) {
-            case 7 -> 0.60;
-            case 11 -> 0.90;
-            case 16 -> 1.30;
+            case 7 -> 2.5;
+            case 11 -> 5.0;
+            case 16 -> 10.0;
             default -> 0.0;
         };
     }
@@ -87,7 +89,7 @@ public final class CoolingLogic {
         double gen = heatGenPerTick(formedSize) * heatMultiplier;
         if (kind == Kind.NONE) return tempC + gen;
         double floor = kind == Kind.ICE ? ICE_FLOOR_C : COLD_FLOOR_C;
-        double step = kind == Kind.ICE ? gen * 1.2 : 0.15;
+        double step = kind == Kind.ICE ? gen * 1.5 : gen * 1.15;
         if (tempC > floor) return Math.max(floor, tempC - step);
         if (tempC < floor) return Math.min(floor, tempC + step);
         return tempC;
@@ -122,5 +124,19 @@ public final class CoolingLogic {
     public static boolean scaldingBlocked(int coolantMb, int scaldingSpaceMb,
             TickPlan plan) {
         return canCool(coolantMb, plan) && scaldingSpaceMb < plan.drainMb();
+    }
+
+    /** Progress multiplier above 100C: 1.0 at 100C, 0.5 at 1000C,
+     *  0.25 at 10000C, 0.1 at 100000C (log scale). Coolant prevents it. */
+    public static double speedFactor(double tempC) {
+        if (tempC <= SLOW_ABOVE_C) return 1.0;
+        double f = 1.0 - 0.3 * Math.log10(tempC / SLOW_ABOVE_C);
+        return Math.max(0.1, Math.min(1.0, f));
+    }
+    public static int idleDrainFePerTick(int formedSize) {
+        return switch (formedSize) { case 7 -> 5; case 11 -> 10; case 16 -> 20; default -> 0; };
+    }
+    public static int pressurizeFePerTick(int formedSize) {
+        return switch (formedSize) { case 7 -> 20; case 11 -> 40; case 16 -> 80; default -> 0; };
     }
 }

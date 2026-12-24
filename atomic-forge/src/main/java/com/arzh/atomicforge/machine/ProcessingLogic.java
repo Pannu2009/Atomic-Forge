@@ -9,7 +9,8 @@ public final class ProcessingLogic {
         INVALID("Invalid Structure"),
         RING_TOO_SMALL("Unavailable: Ring Too Small"),
         PAUSED_OVERHEAT("Paused: Overheated - Needs Coolant"),
-        PAUSED_SCALDING("Paused: Scalding Output Full");
+        PAUSED_SCALDING("Paused: Scalding Output Full"),
+        PRESSURIZING("Pressurizing");
         public final String label;
         Detail(String label) { this.label = label; }
         public static Detail byCode(int code) {

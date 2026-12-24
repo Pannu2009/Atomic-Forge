@@ -8,7 +8,7 @@ import java.util.List;
  * coil-or-port, interior is the empty central chamber.
  */
 public final class AcceleratorLayout {
-    public enum CellKind { CONTROLLER, FRAME, COIL_OR_PORT, INTERIOR }
+    public enum CellKind { CONTROLLER, FRAME, COIL_OR_PORT, GLASS, INTERIOR }
     public record Cell(int x, int z, CellKind kind) {}
     public record Cell3(int x, int y, int z, CellKind kind) {}
     private AcceleratorLayout() {}
@@ -60,8 +60,8 @@ public final class AcceleratorLayout {
     /** 3D kind (vision image): y=0 full frame floor; coil/port ring
      *  layer(s) directly on the floor (7x7: exactly one), controller
      *  front-centre in the first coil layer; frame corner pillars rise
-     *  to a frame top ring; sides above the coils and the central
-     *  chamber stay open/empty for the hologram orb. */
+     *  to a frame top ring; tinted-glass sides above coils and tinted-glass roof;
+     *  central chamber stays empty for the hologram orb. */
     public static CellKind kindAt3(int size, int controllerX, int x, int y, int z) {
         AcceleratorSize tier = null;
         for (AcceleratorSize s : AcceleratorSize.values())
@@ -72,13 +72,13 @@ public final class AcceleratorLayout {
         if (y == 0) return CellKind.FRAME;
         boolean corner = (x == 0 || x == size - 1) && (z == 0 || z == size - 1);
         boolean perimeter = x == 0 || z == 0 || x == size - 1 || z == size - 1;
-        if (y == h - 1) return perimeter ? CellKind.FRAME : CellKind.INTERIOR;
+        if (y == h - 1) return perimeter ? CellKind.FRAME : CellKind.GLASS;
         if (corner) return CellKind.FRAME;
         if (y == tier.controllerLayer() && z == size - 1 && x == controllerX)
             return CellKind.CONTROLLER;
         if (y <= tier.coilLayers())
             return perimeter ? CellKind.COIL_OR_PORT : CellKind.INTERIOR;
-        return CellKind.INTERIOR;
+        return perimeter ? CellKind.GLASS : CellKind.INTERIOR;
     }
     public static List<Cell3> cells3d(int size, int controllerX) {
         int h = heightFor(size);

@@ -1,9 +1,9 @@
 {
   "parent": "minecraft:block/cube",
   "textures": {
-    "particle": "atomicforge:block/accelerator_coil_side",
-    "down": "atomicforge:block/accelerator_coil_side",
-    "up": "atomicforge:block/accelerator_coil_side",
+    "particle": "atomicforge:block/accelerator_coil",
+    "down": "atomicforge:block/accelerator_coil_bottom",
+    "up": "atomicforge:block/accelerator_coil_top",
     "north": "atomicforge:block/accelerator_coil",
     "south": "atomicforge:block/accelerator_coil_side",
     "west": "atomicforge:block/accelerator_coil_side",

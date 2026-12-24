@@ -15,17 +15,16 @@ import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import net.neoforged.neoforge.items.SlotItemHandler;
 /**
- * One menu for all Phase 7 machines, vanilla 176x166 layout:
- * input slot (62,35), output slot (98,35), player inventory at
- * (8,84), hotbar at (8,142). Kinds without a slot still get the
+ * One menu for all Phase 7 machines, 220x214 layout: info left, slots right,
+ * player inventory centred at (29,132). Kinds without a slot still get the
  * slot object (mayPlace/mayPickup false, screen draws no frame)
  * so slot indices and shift-click ranges never change per kind.
  * Slot layout must match SimpleMachineScreen coordinates.
  */
 public class SimpleMachineMenu extends AbstractContainerMenu {
-    public static final int INPUT_X = 62, INPUT_Y = 35;
-    public static final int OUTPUT_X = 98, OUTPUT_Y = 35;
-    public static final int PLAYER_X = 8, PLAYER_Y = 84;
+    public static final int INPUT_X = 168, INPUT_Y = 48;
+    public static final int OUTPUT_X = 168, OUTPUT_Y = 88;
+    public static final int PLAYER_X = 29, PLAYER_Y = 132;
     public final ContainerData data;
     public final MachineKind kind;
     private final BlockPos pos;

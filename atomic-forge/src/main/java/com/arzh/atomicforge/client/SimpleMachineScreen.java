@@ -1,5 +1,4 @@
 package com.arzh.atomicforge.client;
-import com.arzh.atomiccore.client.GuiHelpers;
 import com.arzh.atomicforge.blockentity.SimpleMachineBlockEntity;
 import com.arzh.atomicforge.machine.GuiEncoding;
 import com.arzh.atomicforge.machine.MachineKind;
@@ -11,46 +10,45 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
-/**
- * One screen for all Phase 7 machines, simple vanilla layout
- * (176x166, no GUI texture: Atomic Core panel + gauges + text,
- * same drawing style as AcceleratorScreen). Amounts come from
- * ContainerData; fluid names come from the client block entity
- * update tag. Tank lines are labelled by role per kind.
- */
+/** All Phase 7 machines: 220x214, info column left, slots right,
+ *  player inventory centred below. No text/slot overlap. */
 public class SimpleMachineScreen
         extends AbstractContainerScreen<SimpleMachineMenu> {
     public SimpleMachineScreen(SimpleMachineMenu menu, Inventory inv,
             Component title) {
         super(menu, inv, title);
-        imageWidth = 176;
-        imageHeight = 166;
+        imageWidth = 220;
+        imageHeight = 214;
     }
     @Override protected void renderBg(GuiGraphics g, float partial,
             int mx, int my) {
-        g.fill(leftPos,topPos,leftPos+imageWidth,topPos+imageHeight,0xFFC6C6C6);g.fill(leftPos,topPos,leftPos+imageWidth,topPos+2,0xFFFFFFFF);g.fill(leftPos,topPos,leftPos+2,topPos+imageHeight,0xFFFFFFFF);g.fill(leftPos,topPos+imageHeight-2,leftPos+imageWidth,topPos+imageHeight,0xFF555555);g.fill(leftPos+imageWidth-2,topPos,leftPos+imageWidth,topPos+imageHeight,0xFF555555);
+        g.fill(leftPos, topPos, leftPos + imageWidth, topPos + imageHeight, 0xFFC6C6C6);
+        g.fill(leftPos, topPos, leftPos + imageWidth, topPos + 2, 0xFFFFFFFF);
+        g.fill(leftPos, topPos, leftPos + 2, topPos + imageHeight, 0xFFFFFFFF);
+        g.fill(leftPos, topPos + imageHeight - 2, leftPos + imageWidth, topPos + imageHeight, 0xFF555555);
+        g.fill(leftPos + imageWidth - 2, topPos, leftPos + imageWidth, topPos + imageHeight, 0xFF555555);
+        g.fill(leftPos + 8, topPos + 18, leftPos + 158, topPos + 124, 0xFFB8B8B8);
         var d = menu.data;
         MachineKind kind = menu.kind;
         SimpleMachineBlockEntity be = menu.machine();
-        int x = leftPos + 8, y = topPos + 18;
+        int x = leftPos + 12, y = topPos + 22;
         Phase7Logic.Status status = Phase7Logic.Status.byCode(d.get(11));
         int dot = switch (status) {
-            case RUNNING -> 0xFF3FD2C0;
-            case IDLE -> 0xFF94A3B8;
-            case HEATING -> 0xFFF59E0B;
-            default -> 0xFFEF4444;
+            case RUNNING -> 0xFF2E9E8B;
+            case IDLE -> 0xFF64748B;
+            case HEATING -> 0xFFD97706;
+            default -> 0xFFDC2626;
         };
         g.fill(x, y + 1, x + 6, y + 7, dot);
         line(g, status.label, x + 10, y);
-        y += 12;
+        y += 14;
         if (kind.hasEnergy()) {
             int energy = GuiEncoding.decodeEnergy(d.get(0), d.get(2));
             int cap = GuiEncoding.decodeEnergy(d.get(1), 0);
-            GuiHelpers.gauge(g, x, y, 8, 34,
-                cap == 0 ? 0 : (double) energy / cap, 0xFF22D3EE);
-            line(g, "Energy: " + GuiEncoding.energyText(energy, cap),
-                x + 12, y);
+            line(g, "Energy  " + GuiEncoding.energyText(energy, cap), x, y);
             y += 11;
+            bar(g, x, y, 140, cap == 0 ? 0 : (double) energy / cap, 0xFF1B8FBF);
+            y += 10;
         }
         y = tankLine(g, x, y, inLabel(kind),
             be != null ? be.tankIn : null, d.get(3), d.get(4));
@@ -58,28 +56,23 @@ public class SimpleMachineScreen
             be != null ? be.tankAux : null, d.get(5), d.get(6));
         y = tankLine(g, x, y, outLabel(kind),
             be != null ? be.tankOut : null, d.get(7), d.get(8));
-        line(g, "Temp: " + GuiHelpers.temperatureText(d.get(10) / 10.0)
-            .getString(), x + (kind.hasEnergy() ? 12 : 0), y);
-        y += 11;
-        if (d.get(12) > 0)
-            line(g, "Rate: " + d.get(12) + rateUnit(kind), x, y);
-        // Progress bar above the player inventory.
-        int barY = topPos + 70;
-        GuiHelpers.progressBar(g, x, barY, 160, 8, d.get(9) / 100.0,
-            0xFF22D3EE);
-        // Slots (coordinates shared with SimpleMachineMenu).
+        line(g, "Temp  " + (d.get(10) / 10) + " C", x, y);
+        y += 12;
+        if (d.get(12) > 0) {
+            line(g, "Rate  " + d.get(12) + rateUnit(kind), x, y);
+            y += 12;
+        }
+        line(g, "Progress  " + d.get(9) + "%", x, topPos + 106);
+        bar(g, x, topPos + 117, 140, d.get(9) / 100.0, 0xFF2E9E8B);
         if (kind.hasInputSlot) {
-            line(g, inputLabel(kind),
-                leftPos + SimpleMachineMenu.INPUT_X - 4,
-                topPos + SimpleMachineMenu.INPUT_Y - 11);
-            slotFrame(g, SimpleMachineMenu.INPUT_X,
-                SimpleMachineMenu.INPUT_Y);
+            line(g, inputLabel(kind), leftPos + SimpleMachineMenu.INPUT_X - 2,
+                topPos + SimpleMachineMenu.INPUT_Y - 12);
+            slotFrame(g, SimpleMachineMenu.INPUT_X, SimpleMachineMenu.INPUT_Y);
         }
         if (kind.hasOutputSlot) {
-            line(g, "Output", leftPos + SimpleMachineMenu.OUTPUT_X - 4,
-                topPos + SimpleMachineMenu.OUTPUT_Y - 11);
-            slotFrame(g, SimpleMachineMenu.OUTPUT_X,
-                SimpleMachineMenu.OUTPUT_Y);
+            line(g, "Output", leftPos + SimpleMachineMenu.OUTPUT_X - 2,
+                topPos + SimpleMachineMenu.OUTPUT_Y - 12);
+            slotFrame(g, SimpleMachineMenu.OUTPUT_X, SimpleMachineMenu.OUTPUT_Y);
         }
         for (int row = 0; row < 3; row++)
             for (int col = 0; col < 9; col++)
@@ -88,6 +81,11 @@ public class SimpleMachineScreen
         for (int col = 0; col < 9; col++)
             slotFrame(g, SimpleMachineMenu.PLAYER_X + col * 18,
                 SimpleMachineMenu.PLAYER_Y + 58);
+    }
+    private void bar(GuiGraphics g, int x, int y, int w, double frac, int colour) {
+        g.fill(x, y, x + w, y + 6, 0xFF8B8B8B);
+        int filled = (int) (w * Math.max(0, Math.min(1, frac)));
+        if (filled > 0) g.fill(x, y, x + filled, y + 6, colour);
     }
     private int tankLine(GuiGraphics g, int x, int y, String label,
             FluidTank tank, int amountDiv10, int capDiv10) {
@@ -98,8 +96,12 @@ public class SimpleMachineScreen
             fluid = stack.getFluid().getFluidType()
                 .getDescription(stack).getString();
         }
-        line(g, label + ": " + fluid + " " + GuiEncoding.fluidText(GuiEncoding.decodeFluid(amountDiv10),GuiEncoding.decodeFluid(capDiv10)), x + 12, y);
-        return y + 11;
+        String shortFluid = fluid.replace(" Water", "")
+            .replace("minecraft:", "");
+        line(g, label + "  " + shortFluid + "  " + GuiEncoding.fluidText(
+            GuiEncoding.decodeFluid(amountDiv10),
+            GuiEncoding.decodeFluid(capDiv10)), x, y);
+        return y + 12;
     }
     private String inLabel(MachineKind k) {
         return switch (k) {
@@ -135,14 +137,18 @@ public class SimpleMachineScreen
     }
     private void slotFrame(GuiGraphics g, int sx, int sy) {
         int px = leftPos + sx - 1, py = topPos + sy - 1;
-        g.fill(px, py, px + 18, py + 18, 0xFF8B8B8B);g.fill(px, py, px + 18, py + 1, 0xFF373737);g.fill(px, py, px + 1, py + 18, 0xFF373737);g.fill(px, py+17, px+18, py+18, 0xFFFFFFFF);g.fill(px+17, py, px+18, py+18, 0xFFFFFFFF);
+        g.fill(px, py, px + 18, py + 18, 0xFF8B8B8B);
+        g.fill(px, py, px + 18, py + 1, 0xFF373737);
+        g.fill(px, py, px + 1, py + 18, 0xFF373737);
+        g.fill(px, py + 17, px + 18, py + 18, 0xFFFFFFFF);
+        g.fill(px + 17, py, px + 18, py + 18, 0xFFFFFFFF);
     }
     private void line(GuiGraphics g, String text, int x, int y) {
-        g.drawString(font, font.plainSubstrByWidth(text,160), x, y, 0xFF404040);
+        g.drawString(font, font.plainSubstrByWidth(text, 142), x, y, 0xFF404040);
     }
     @Override protected void renderLabels(GuiGraphics g, int mx, int my) {
-        g.drawString(font, title, 8, 6, 0xFF404040);
-        g.drawString(font, playerInventoryTitle, 8,
+        g.drawString(font, title, 12, 8, 0xFF404040);
+        g.drawString(font, playerInventoryTitle, SimpleMachineMenu.PLAYER_X,
             SimpleMachineMenu.PLAYER_Y - 11, 0xFF404040);
     }
     @Override public void render(GuiGraphics g, int mx, int my,

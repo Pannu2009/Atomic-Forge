@@ -122,7 +122,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
     };}
     public AcceleratorControllerBlockEntity(BlockPos pos, BlockState state) {
         super(ModRegistries.CONTROLLER_BE.get(), pos, state,
-            new MachineState(4_000_000, 64_000, 250.0, 1200.0), 4);
+            new MachineState(4_000_000, 64_000, 250.0, 100_000.0), 4);
         // Datapack recipes decide which fluid they need (water by default);
         // tanks accept any fluid, processing checks the exact fluid id.
     }
@@ -246,9 +246,37 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         formedParticles.tick(level);
         if (level == null || level.isClientSide) return;
         boolean running = processTick();
-        if (!running) state.temperature.driftToAmbient(0.05);
-        if (!state.formed) state.pressure.remove(0.1);
+        if (!running) {
+            state.temperature.driftToAmbient(
+                Math.max(0.05, state.temperature.current() * 0.0005));
+            if (state.formed) {
+                // Idle drain: formed chamber systems always draw a little.
+                state.energy.consume(Math.min(
+                    state.energy.getEnergyStored(),
+                    CoolingLogic.idleDrainFePerTick(formedSize)));
+                pressurizeTick();
+            } else state.pressure.remove(0.05);
+        }
     }
+    /** Compressor: builds chamber pressure toward the selected recipe's
+     *  fixed requirement (minimum 20 bar), costing FE. No energy = no
+     *  pressure gain; pressure slowly leaks when unpowered/unformed. */
+    private void pressurizeTick() {
+        TransmutationRecipe sel = activeRecipe() != null
+            ? activeRecipe() : selectedRecipe();
+        double target = sel != null ? sel.requiredPressure() : 20.0;
+        state.pressure.setTarget(target);
+        if (state.pressure.current() < target) {
+            int cost = CoolingLogic.pressurizeFePerTick(formedSize);
+            if (state.energy.consume(cost))
+                state.pressure.add(0.05); // 1 bar/s
+            else state.pressure.remove(0.005);
+        } else if (sel == null) {
+            state.pressure.remove(0.002); // slow leak toward idle 20
+            if (state.pressure.current() < 20.0) state.pressure.set(20.0);
+        }
+    }
+    private double progressRemainder = 0;
     /** Transactional processing. Returns true while actively running.
      *  Server-authoritative: recipes come from the server datapack
      *  catalogue, only the explicitly selected recipe can start, larger
@@ -290,13 +318,16 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
                 TransmutationRecipe sel = selectedRecipe();
                 if (sel != null && !ProcessingLogic.ringAllows(formedSize, sel.minRing()))
                     detail = ProcessingLogic.Detail.RING_TOO_SMALL;
+                else if (sel != null && ingredientsPresent()
+                        && state.pressure.current() < sel.requiredPressure())
+                    detail = ProcessingLogic.Detail.PRESSURIZING;
                 else
                     detail = ingredientsPresent() ? ProcessingLogic.Detail.READY
                         : ProcessingLogic.Detail.IDLE;
                 return false;
             }
             consumeInputs(r); // only after every start condition passed
-            activeRecipeId = selectedRecipeId; progressTicks = 0;
+            activeRecipeId = selectedRecipeId; progressTicks = 0; progressRemainder = 0;
             setChanged();
         }
         if (!ProcessingLogic.ringAllows(formedSize, r.minRing())) {
@@ -356,7 +387,15 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
             detail = ProcessingLogic.Detail.PAUSED_ENERGY;
             state.status = MachineStatus.PAUSED; return false;
         }
-        progressTicks += 1 + (speedUpgrades>0 && (progressTicks % Math.max(1,4-speedUpgrades)==0) ? 1:0);
+        // Pressure is consumed by the reaction; compressor tops it up.
+        state.pressure.remove(r.requiredPressure() / (r.durationTicks() * 2.0));
+        pressurizeTick();
+        double speed = CoolingLogic.speedFactor(state.temperature.current())
+            * (1.0 + 0.25 * speedUpgrades);
+        progressRemainder += speed;
+        int advance = (int) progressRemainder;
+        progressRemainder -= advance;
+        progressTicks += advance;
         if(progressTicks%40==0) playSound(SoundEvents.BEACON_AMBIENT,0.25f,1.4f);
         detail = ProcessingLogic.Detail.PROCESSING;
         state.status = MachineStatus.RUNNING;
@@ -416,6 +455,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         if (r == null) return null;
         if (!ProcessingLogic.ringAllows(formedSize, r.minRing())) return null;
         if (countInput(r) < r.input().count()) return null;
+        if (state.pressure.current() < r.requiredPressure()) return null;
         if (state.energy.getEnergyStored() < effectiveEnergy(r)) return null;
         if (r.fluidInput().isPresent()) {
             var f = r.fluidInput().get();
@@ -500,9 +540,14 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
                             kinds.add(b.kind());
                     }
                 }
+                case GLASS -> {
+                    totalCells++;
+                    if (st.is(net.minecraft.world.level.block.Blocks.TINTED_GLASS))
+                        matchedCells++;
+                }
                 case INTERIOR -> {
                     totalCells++;
-                    if (st.isAir()) matchedCells++;
+                    if (st.isAir() || st.canBeReplaced()) matchedCells++;
                 }
             }
         }
@@ -615,7 +660,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
     @Override public void syncIfChanged() {
         if (level == null || level.isClientSide) return;
         int important = formedSize * 31 + (state.formed ? 1 : 0) * 7
-            + state.status.ordinal() * 13 + activeRecipeId.hashCode() * 31
+            + state.status.ordinal() * 13 + detail.ordinal() * 101 + activeRecipeId.hashCode() * 31
             + selectedRecipeId.hashCode();
         for (ComponentKind k : ComponentKind.values())
             if (k.isPort()) important = important * 31 + portCount(k);
@@ -653,7 +698,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
                 case 0 -> GuiEncoding.energyHigh(state.energy.getEnergyStored());
                 case 1 -> GuiEncoding.energyHigh(state.energy.getMaxEnergyStored());
                 case 2 -> (int) (state.pressure.current() * 10);
-                case 3 -> (int) (state.temperature.current() * 10);
+                case 3 -> (int) state.temperature.current() / 1000;
                 case 4 -> state.formed ? 1 : 0;
                 case 5 -> state.status.ordinal();
                 case 6 -> formedSize;
@@ -683,6 +728,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
                 case 28 -> overheatLatched ? 1 : 0;
                 case 29 -> speedUpgrades*100+efficiencyUpgrades*10+coolantUpgrades;
                 case 30 -> level!=null&&level.hasNeighborSignal(worldPosition)?1:0;
+                case 31 -> (int) state.temperature.current() % 1000;
                 default -> 0;
             };
         }
@@ -716,6 +762,8 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         t.putString("activeFluidId", activeFluidId);
         t.putInt("activeFluidAmount", activeFluidAmount);
         t.putInt("progressTicks", progressTicks);
+        t.putInt("detail", detail.ordinal());
+        t.putDouble("progressRemainder", progressRemainder);
         t.put("coolantTank", coolantTank.writeToNBT(p, new CompoundTag()));
         t.putBoolean("overheatLatched", overheatLatched);
         t.putInt("coolantRemainderMilli", coolantRemainderMilli); t.putInt("speedUpgrades",speedUpgrades);t.putInt("efficiencyUpgrades",efficiencyUpgrades);t.putInt("coolantUpgrades",coolantUpgrades);
@@ -736,6 +784,8 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         activeFluidId = t.getString("activeFluidId");
         activeFluidAmount = t.getInt("activeFluidAmount");
         progressTicks = t.getInt("progressTicks");
+        detail = ProcessingLogic.Detail.byCode(t.getInt("detail"));
+        progressRemainder = t.getDouble("progressRemainder");
         if (t.contains("coolantTank")) coolantTank.readFromNBT(p, t.getCompound("coolantTank"));
         overheatLatched = t.getBoolean("overheatLatched");
         coolantRemainderMilli = Math.max(0,Math.min(999,t.getInt("coolantRemainderMilli"))); speedUpgrades=Math.max(0,Math.min(3,t.getInt("speedUpgrades")));efficiencyUpgrades=Math.max(0,Math.min(3,t.getInt("efficiencyUpgrades")));coolantUpgrades=Math.max(0,Math.min(3,t.getInt("coolantUpgrades"))); progressTicks=Math.max(0,progressTicks);
@@ -750,6 +800,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         t.putString("activeRecipe", activeRecipeId);
         t.putString("selectedRecipe", selectedRecipeId);
         t.putInt("progressTicks", progressTicks);
+        t.putInt("detail", detail.ordinal());
         return t;
     }
 }
