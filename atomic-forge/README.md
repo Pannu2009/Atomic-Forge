@@ -19,3 +19,7 @@ Recipes: coal/copper/iron/sugar transmutation + iron->gold nugget, coal->diamond
 Creative Energy Injector (creative tab): right-click on/off, sneak-click rate, pushes FE into Energy Port.
 Not yet: boiler/steam, coolant, waste, 11x11/16x16 processing, animation.
 Build: GitHub Actions `atomic-forge.yml` (builds Atomic Core first into libs/).
+
+## Design vision
+
+![Atomic Forge design vision](../docs/design/atomic-forge-vision.png)

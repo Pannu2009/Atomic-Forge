@@ -34,3 +34,11 @@ slot: pressure builds, then 1 iron + 100 mB water -> 1 gold over
 
 `./gradlew build` (Java 21). Produces `build/libs/atomiccore-1.0.0.jar`
 and a sources jar. `./gradlew test` runs the logic tests.
+
+## Atomic Forge design vision
+
+Target look for Atomic Forge (built on Atomic Core): graphite/cyan/orange
+industrial identity, connected accelerator ring, hologram energy orb,
+controller GUI. Design reference, not in-game screenshots.
+
+![Atomic Forge design vision](docs/design/atomic-forge-vision.png)
