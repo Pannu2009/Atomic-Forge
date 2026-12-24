@@ -7,6 +7,7 @@ import com.arzh.atomicforge.multiblock.AcceleratorMultiblock;
 import com.arzh.atomicforge.multiblock.AcceleratorSize;
 import com.arzh.atomicforge.multiblock.ComponentKind;
 import com.arzh.atomicforge.machine.GuiEncoding;
+import com.arzh.atomicforge.machine.Membership;
 import com.arzh.atomicforge.machine.PortCounter;
 import com.arzh.atomicforge.recipe.AcceleratorRecipe;
 import com.arzh.atomicforge.registry.ModRegistries;
@@ -27,7 +28,9 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.Containers;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
@@ -54,6 +57,9 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
     private boolean revalidateRequested = true;
     private List<BlockPos> linkedCells = List.of();
     private int lastExtraHash = Integer.MIN_VALUE;
+    private int lastImportantHash = Integer.MIN_VALUE;
+    private long lastPacketTick = -100;
+    private boolean contentsDropped = false;
     // Processing (Phase 3, 7x7 only). Inputs are consumed once at start;
     // activeRecipeId + elapsed persist in NBT so pause/unload/reload can
     // neither lose inputs nor generate outputs twice.
@@ -83,6 +89,59 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
     public int formedSize() { return formedSize; }
     public int portCount(ComponentKind kind) { return portCounts.getOrDefault(kind, 0); }
     public void requestRevalidate() { revalidateRequested = true; }
+    /** A pipe/port transfer changed shared state: mark dirty so it saves
+     *  (audit B5). Sync packets stay throttled in syncIfChanged (B9). */
+    public void markTransferChanged() { setChanged(); }
+    /**
+     * Controller block broken (audit B2): drop everything it holds —
+     * inventory, the active recipe's already-consumed inputs, and stored
+     * water as buckets — then unlink/unform every component so no orphan
+     * links or energised visuals remain (B4/B8). Guarded to run once.
+     */
+    public void onControllerRemoved() {
+        if (level == null || level.isClientSide || contentsDropped) return;
+        contentsDropped = true;
+        for (int slot = 0; slot < inventory.getSlots(); slot++) {
+            ItemStack stack = inventory.getStackInSlot(slot);
+            if (!stack.isEmpty()) drop(stack.copy());
+            inventory.setStackInSlot(slot, ItemStack.EMPTY);
+        }
+        AcceleratorRecipe r = activeRecipe();
+        if (r != null) {
+            drop(new ItemStack(item(r.inputItem()), r.inputCount()));
+            dropWaterBuckets(r.fluidInAmount());
+            activeRecipeId = ""; progressTicks = 0;
+        }
+        dropWaterBuckets(state.inputTank.getFluidAmount());
+        dropWaterBuckets(state.outputTank.getFluidAmount());
+        state.inputTank.setFluid(net.neoforged.neoforge.fluids.FluidStack.EMPTY);
+        state.outputTank.setFluid(net.neoforged.neoforge.fluids.FluidStack.EMPTY);
+        List<BlockPos> cells = linkedCells;
+        setFormedVisuals(cells, false);
+        unlinkAll(cells);
+        invalidateCapabilities(cells);
+        linkedCells = List.of();
+        portCounts.clear();
+        formedSize = 0;
+        state.formed = false;
+        state.status = MachineStatus.UNFORMED;
+        setChanged();
+    }
+    private void drop(ItemStack stack) {
+        if (!stack.isEmpty())
+            Containers.dropItemStack(level, worldPosition.getX() + 0.5,
+                worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5, stack);
+    }
+    private void dropWaterBuckets(int mb) {
+        for (int i = 0; i < mb / 1000; i++) drop(new ItemStack(Items.WATER_BUCKET));
+    }
+    /** Force pipes to re-query capabilities after formation/link changes
+     *  instead of keeping a stale cached handler (audit B1). */
+    private void invalidateCapabilities(List<BlockPos> cells) {
+        if (level == null || level.isClientSide) return;
+        level.invalidateCapabilities(worldPosition);
+        for (BlockPos pos : cells) level.invalidateCapabilities(pos);
+    }
     @Override protected void machineTick() {
         if (revalidateRequested) { revalidateRequested = false; revalidate(); }
         if (level == null || level.isClientSide) return;
@@ -245,7 +304,14 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         if (level.getBlockEntity(pos) instanceof AcceleratorComponentBlockEntity be
                 && be.controllerPos != null && !be.controllerPos.equals(worldPosition)) {
             AcceleratorControllerBlockEntity other = be.linkedController();
-            return other != null && other.state.formed;
+            // A real claim: other controller formed AND this cell is in
+            // its membership. Anything else is an orphan link (controller
+            // broken, unformed, or membership moved on) — clear it so the
+            // component can be claimed again (audit B4).
+            if (other != null && other.state.formed
+                    && other.linkedCells.contains(pos)) return true;
+            be.unlink(be.controllerPos);
+            level.invalidateCapabilities(pos);
         }
         return false;
     }
@@ -263,6 +329,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         }
         if (best == null) return;
         boolean wasFormed = state.formed;
+        List<BlockPos> before = linkedCells;
         matched = best.matched(); total = best.total();
         portCounts.clear();
         if (best.complete()) portCounts.putAll(best.ports());
@@ -270,13 +337,26 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
             formedSize = best.size().size();
             state.formed = true;
             if (activeRecipe() == null) state.status = MachineStatus.IDLE;
-            linkAll(best.components());
-            if (!wasFormed) setFormedVisuals(best.components(), true);
-        } else {
-            if (wasFormed) {
-                setFormedVisuals(linkedCells, false);
-                unlinkAll(linkedCells);
+            // Orphans: cells linked before that are no longer members
+            // get unlinked, unlit and capability-invalidated (B4/B8/B1).
+            List<BlockPos> orphans = Membership.orphans(before, best.components());
+            if (!orphans.isEmpty()) {
+                setFormedVisuals(orphans, false);
+                unlinkAll(orphans);
+                invalidateCapabilities(orphans);
             }
+            linkAll(best.components());
+            // Always reconcile visuals: a component replaced while formed
+            // must light up, a stale lit block must go dark (audit B8).
+            setFormedVisuals(best.components(), true);
+            if (!wasFormed || Membership.changed(before, best.components()))
+                invalidateCapabilities(best.components());
+        } else {
+            // Unform: every previously linked cell is unlit + unlinked,
+            // even if it was already replaced (audit B4/B8).
+            setFormedVisuals(before, false);
+            unlinkAll(before);
+            if (wasFormed || !before.isEmpty()) invalidateCapabilities(before);
             formedSize = 0;
             state.formed = false;
             state.status = best.conflict() ? MachineStatus.ERROR : MachineStatus.UNFORMED;
@@ -310,17 +390,34 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
                     st.setValue(AcceleratorComponentBlock.FORMED, formed), 3);
         }
     }
+    /**
+     * Block-entity sync packets, throttled (audit B9): immediate only when
+     * something structural changes (formed/status/size/ports/recipe),
+     * otherwise at most one packet per 10 ticks and only when the
+     * quantised values actually moved. The open GUI still gets live
+     * values every tick through ContainerData data slots.
+     */
     @Override public void syncIfChanged() {
-        super.syncIfChanged();
         if (level == null || level.isClientSide) return;
-        int h = formedSize * 31 + matched * 7 + total + progressTicks * 17
-            + activeRecipeId.hashCode();
+        int important = formedSize * 31 + (state.formed ? 1 : 0) * 7
+            + state.status.ordinal() * 13 + activeRecipeId.hashCode();
         for (ComponentKind k : ComponentKind.values())
-            if (k.isPort()) h = h * 31 + portCount(k);
-        if (h != lastExtraHash) {
-            lastExtraHash = h;
-            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
-        }
+            if (k.isPort()) important = important * 31 + portCount(k);
+        int h = important * 31 + matched * 7 + total
+            + progressPercent() * 17
+            + state.energy.getEnergyStored() / 1000
+            + state.inputTank.getFluidAmount() / 100
+            + state.outputTank.getFluidAmount() / 100
+            + (int) state.temperature.current()
+            + (int) (state.pressure.current() * 10);
+        boolean structural = important != lastImportantHash;
+        if (h == lastExtraHash && !structural) return;
+        if (!structural && tickCount - lastPacketTick < 10) return;
+        lastImportantHash = important;
+        lastExtraHash = h;
+        lastPacketTick = tickCount;
+        setChanged();
+        level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
     }
     /** GUI data (20), short-safe encoding (see GuiEncoding):
      *  0 energyHigh 1 capHigh 2 pressureX10 3 tempX10 4 formed 5 status

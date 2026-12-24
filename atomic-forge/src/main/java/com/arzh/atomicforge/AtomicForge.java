@@ -13,7 +13,7 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 /**
  * Atomic Forge: standalone tech mod built on Atomic Core.
- * Phase 3: functional 7x7 accelerator (ports, processing, recipes).
+ * Phase 3.1: audit fixes on the functional 7x7 accelerator.
  */
 @Mod(AtomicForge.ID)
 public class AtomicForge {
@@ -24,47 +24,61 @@ public class AtomicForge {
         bus.addListener(this::capabilities);
     }
     private void capabilities(RegisterCapabilitiesEvent e) {
-        // Controller exposes the shared state directly.
+        // Controller capabilities are direction-restricted exactly like the
+        // ports (audit B6) and only transfer while formed (audit B1):
+        // energy receive-only, items in to input slots / out of output
+        // slots, fluid fill to input tank / drain from output tank.
         e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK,
-            ModRegistries.CONTROLLER_BE.get(), (be, side) -> be.state.energy);
+            ModRegistries.CONTROLLER_BE.get(), (be, side) ->
+                PortHandlers.receiveOnly(be.state.energy, be::markTransferChanged,
+                    () -> be.state.formed));
         e.registerBlockEntity(Capabilities.FluidHandler.BLOCK,
-            ModRegistries.CONTROLLER_BE.get(), (be, side) -> be.state.inputTank);
+            ModRegistries.CONTROLLER_BE.get(), (be, side) ->
+                PortHandlers.controllerFluids(be.state.inputTank, be.state.outputTank,
+                    be::markTransferChanged, () -> be.state.formed));
         e.registerBlockEntity(Capabilities.ItemHandler.BLOCK,
-            ModRegistries.CONTROLLER_BE.get(), (be, side) -> be.inventory);
-        // Ports delegate to the linked controller's shared state, direction
-        // restricted, and only while the structure is formed.
+            ModRegistries.CONTROLLER_BE.get(), (be, side) ->
+                PortHandlers.controllerItems(be.inventory, AtomicForge::validInput,
+                    be::markTransferChanged, () -> be.state.formed));
+        // Ports delegate to the linked controller's shared state. The
+        // handler is returned while linked; every transfer re-checks the
+        // formed state, and formation changes invalidate capabilities so
+        // pipes re-query instead of keeping a stale handler (audit B1).
         e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK,
             ModRegistries.COMPONENT_BE.get(), (be, side) -> {
-                AcceleratorControllerBlockEntity c = formed(be);
+                AcceleratorControllerBlockEntity c = be.linkedController();
                 return c != null && be.kind().name().equals("ENERGY_PORT")
-                    ? PortHandlers.receiveOnly(c.state.energy) : null;
+                    ? PortHandlers.receiveOnly(c.state.energy, c::markTransferChanged,
+                        () -> c.state.formed) : null;
             });
         e.registerBlockEntity(Capabilities.ItemHandler.BLOCK,
             ModRegistries.COMPONENT_BE.get(), (be, side) -> {
-                AcceleratorControllerBlockEntity c = formed(be);
+                AcceleratorControllerBlockEntity c = be.linkedController();
                 if (c == null) return null;
                 return switch (be.kind()) {
-                    case ITEM_INPUT_PORT -> PortHandlers.insertOnly(c.inventory, 0, 2,
-                        stack -> AcceleratorRecipe.validInputItems().contains(
-                            BuiltInRegistries.ITEM.getKey(stack.getItem()).toString()));
-                    case ITEM_OUTPUT_PORT -> PortHandlers.extractOnly(c.inventory, 2, 4);
+                    case ITEM_INPUT_PORT -> PortHandlers.inputPort(c.inventory,
+                        AtomicForge::validInput, c::markTransferChanged,
+                        () -> c.state.formed);
+                    case ITEM_OUTPUT_PORT -> PortHandlers.extractOnly(c.inventory,
+                        c::markTransferChanged, () -> c.state.formed);
                     default -> null;
                 };
             });
         e.registerBlockEntity(Capabilities.FluidHandler.BLOCK,
             ModRegistries.COMPONENT_BE.get(), (be, side) -> {
-                AcceleratorControllerBlockEntity c = formed(be);
+                AcceleratorControllerBlockEntity c = be.linkedController();
                 if (c == null) return null;
                 return switch (be.kind()) {
-                    case FLUID_INPUT_PORT -> PortHandlers.fillOnly(c.state.inputTank);
-                    case FLUID_OUTPUT_PORT -> PortHandlers.drainOnly(c.state.outputTank);
+                    case FLUID_INPUT_PORT -> PortHandlers.fillOnly(c.state.inputTank,
+                        c::markTransferChanged, () -> c.state.formed);
+                    case FLUID_OUTPUT_PORT -> PortHandlers.drainOnly(c.state.outputTank,
+                        c::markTransferChanged, () -> c.state.formed);
                     default -> null;
                 };
             });
     }
-    private static AcceleratorControllerBlockEntity formed(
-            AcceleratorComponentBlockEntity be) {
-        AcceleratorControllerBlockEntity c = be.linkedController();
-        return c != null && c.state.formed ? c : null;
+    public static boolean validInput(net.minecraft.world.item.ItemStack stack) {
+        return AcceleratorRecipe.validInputItems().contains(
+            BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
     }
 }

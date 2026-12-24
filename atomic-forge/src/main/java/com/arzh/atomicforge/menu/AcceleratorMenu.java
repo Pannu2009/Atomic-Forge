@@ -1,4 +1,5 @@
 package com.arzh.atomicforge.menu;
+import com.arzh.atomicforge.AtomicForge;
 import com.arzh.atomicforge.blockentity.AcceleratorControllerBlockEntity;
 import com.arzh.atomicforge.machine.GuiEncoding;
 import com.arzh.atomicforge.registry.ModRegistries;
@@ -8,14 +9,25 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.SimpleContainerData;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-/** Info-only controller menu: no slots, synced ContainerData only.
- *  Client uses a SimpleContainerData cache that DataSlot sync writes into;
- *  server reads live controller values. (Phase 2 shared the controller's
- *  ContainerData on the client, whose set() dropped synced values.) */
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.ItemStackHandler;
+import net.neoforged.neoforge.items.SlotItemHandler;
+/**
+ * Controller menu: synced info data plus real slots — 2 input slots
+ * (valid ingredients only, take back out any time to clear a jam),
+ * 2 take-only output slots, and the player inventory with shift-click.
+ * Client uses a SimpleContainerData cache that DataSlot sync writes into;
+ * server reads live controller values.
+ * Slot layout must match AcceleratorScreen coordinates.
+ */
 public class AcceleratorMenu extends AbstractContainerMenu {
     public final ContainerData data;
     private final BlockPos pos;
+    public static final int INPUT_X = 188, INPUT_Y = 44;
+    public static final int OUTPUT_X = 188, OUTPUT_Y = 84;
+    public static final int PLAYER_X = 43, PLAYER_Y = 170;
     public AcceleratorMenu(int id, Inventory inv, BlockPos pos) {
         super(ModRegistries.ACCELERATOR_MENU.get(), id);
         this.pos = pos;
@@ -24,15 +36,54 @@ public class AcceleratorMenu extends AbstractContainerMenu {
                 instanceof AcceleratorControllerBlockEntity c ? c : null;
         data = inv.player.level().isClientSide || be == null
             ? new SimpleContainerData(GuiEncoding.COUNT) : be.guiData;
+        addSlots(inv, be != null ? be.inventory : new ItemStackHandler(4));
         addDataSlots(data);
     }
     public AcceleratorMenu(int id, Inventory inv, AcceleratorControllerBlockEntity be) {
         super(ModRegistries.ACCELERATOR_MENU.get(), id);
         this.pos = be.getBlockPos();
         data = be.guiData;
+        addSlots(inv, be.inventory);
         addDataSlots(data);
     }
-    @Override public ItemStack quickMoveStack(Player p, int i) { return ItemStack.EMPTY; }
+    private void addSlots(Inventory inv, IItemHandler machine) {
+        for (int i = 0; i < 2; i++)
+            addSlot(new SlotItemHandler(machine, i, INPUT_X + i * 18, INPUT_Y) {
+                @Override public boolean mayPlace(ItemStack stack) {
+                    return AtomicForge.validInput(stack);
+                }
+            });
+        for (int i = 0; i < 2; i++)
+            addSlot(new SlotItemHandler(machine, 2 + i, OUTPUT_X + i * 18, OUTPUT_Y) {
+                @Override public boolean mayPlace(ItemStack stack) { return false; }
+            });
+        for (int row = 0; row < 3; row++)
+            for (int col = 0; col < 9; col++)
+                addSlot(new Slot(inv, col + row * 9 + 9,
+                    PLAYER_X + col * 18, PLAYER_Y + row * 18));
+        for (int col = 0; col < 9; col++)
+            addSlot(new Slot(inv, col, PLAYER_X + col * 18, PLAYER_Y + 58));
+    }
+    @Override public ItemStack quickMoveStack(Player player, int index) {
+        Slot slot = slots.get(index);
+        if (!slot.hasItem()) return ItemStack.EMPTY;
+        ItemStack stack = slot.getItem();
+        ItemStack original = stack.copy();
+        if (index < 4) {
+            // Machine -> player inventory.
+            if (!moveItemStackTo(stack, 4, slots.size(), true))
+                return ItemStack.EMPTY;
+        } else if (AtomicForge.validInput(stack)) {
+            // Player -> input slots only.
+            if (!moveItemStackTo(stack, 0, 2, false))
+                return ItemStack.EMPTY;
+        } else {
+            return ItemStack.EMPTY;
+        }
+        if (stack.isEmpty()) slot.setByPlayer(ItemStack.EMPTY);
+        else slot.setChanged();
+        return original;
+    }
     @Override public boolean stillValid(Player p) {
         return p.level().getBlockEntity(pos) instanceof AcceleratorControllerBlockEntity
             && p.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 256;

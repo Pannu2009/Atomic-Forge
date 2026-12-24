@@ -63,6 +63,7 @@ public class AcceleratorComponentBlock extends BaseEntityBlock {
                 && level.getBlockEntity(pos) instanceof AcceleratorComponentBlockEntity be) {
             AcceleratorControllerBlockEntity c = be.linkedController();
             if (c != null) c.requestRevalidate();
+            if (!level.isClientSide) level.invalidateCapabilities(pos);
         }
         super.onRemove(state, level, pos, newState, moved);
     }

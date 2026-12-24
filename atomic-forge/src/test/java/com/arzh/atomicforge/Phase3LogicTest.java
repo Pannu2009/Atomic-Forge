@@ -1,5 +1,6 @@
 package com.arzh.atomicforge;
 import com.arzh.atomicforge.machine.GuiEncoding;
+import com.arzh.atomicforge.machine.Membership;
 import com.arzh.atomicforge.machine.PortCounter;
 import com.arzh.atomicforge.multiblock.ComponentKind;
 import com.arzh.atomicforge.recipe.AcceleratorRecipe;
@@ -43,6 +44,21 @@ class Phase3LogicTest {
             assertTrue(r.energyPerTick() > 0 && r.durationTicks() > 0);
             assertEquals(r.energyPerTick() * r.durationTicks(), r.totalEnergy());
         }
+    }
+    @Test void membershipOrphansUnlinked() {
+        // Audit B4: cells no longer in the structure are orphans.
+        assertEquals(List.of("c", "d"),
+            Membership.orphans(List.of("a", "b", "c", "d"), List.of("a", "b")));
+        assertTrue(Membership.orphans(List.of("a"), List.of("a", "b")).isEmpty());
+        assertFalse(Membership.changed(List.of("a", "b"), List.of("b", "a")));
+        assertTrue(Membership.changed(List.of("a", "b"), List.of("a", "c")));
+        assertTrue(Membership.changed(List.of("a"), List.of("a", "b")));
+    }
+    @Test void guiTextCompact() {
+        assertEquals("64000/64000 mB", GuiEncoding.fluidText(64000, 64000));
+        assertEquals("0/4000000 FE", GuiEncoding.energyText(0, 4000000));
+        // Longest fluid line fits the 160px info column (~6px/char).
+        assertTrue(("Fluid out: " + GuiEncoding.fluidText(64000, 64000)).length() * 6 <= 170);
     }
     @Test void outputFitBlocksWhenFull() {
         assertTrue(AcceleratorRecipe.outputFits(

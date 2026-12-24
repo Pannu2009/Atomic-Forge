@@ -51,4 +51,5 @@ jobs:
           JAR=$(ls build/libs/atomicforge-*.jar | grep -v sources | head -1)
           TAG="atomicforge-${{ github.run_number }}"
           zip -qr atomicforge-source.zip . -x "build/*" ".gradle/*" "libs/*"
-          gh release create "$TAG" "$JAR" build/libs/*-sources.jar atomicforge-source.zip BUILD-REPORT.md TESTING-REPORT.md --repo "${{ github.repository }}" --title "Atomic Forge $TAG" --notes "Atomic Forge 0.3.0 Phase 3 functional 7x7 accelerator. Requires Atomic Core 1.0.0 (separate jar). NeoForge 1.21.1. Not boot-tested." || gh release upload "$TAG" "$JAR" atomicforge-source.zip BUILD-REPORT.md TESTING-REPORT.md TESTING-REPORT.md --repo "${{ github.repository }}" --clobber
+          VERSION=$(basename "$JAR" .jar | sed 's/^atomicforge-//')
+          gh release create "$TAG" "$JAR" build/libs/*-sources.jar atomicforge-source.zip BUILD-REPORT.md TESTING-REPORT.md --repo "${{ github.repository }}" --title "Atomic Forge $VERSION ($TAG)" --notes "Atomic Forge $VERSION. Requires Atomic Core 1.0.0 (separate jar). NeoForge 1.21.1. See BUILD-REPORT.md and TESTING-REPORT.md. Not boot-tested." || gh release upload "$TAG" "$JAR" build/libs/*-sources.jar atomicforge-source.zip BUILD-REPORT.md TESTING-REPORT.md --repo "${{ github.repository }}" --clobber

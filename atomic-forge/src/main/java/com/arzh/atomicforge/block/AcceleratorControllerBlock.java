@@ -57,6 +57,15 @@ public class AcceleratorControllerBlock extends BaseEntityBlock {
         }
         return InteractionResult.SUCCESS;
     }
+    @Override protected void onRemove(BlockState state, Level level, BlockPos pos,
+            BlockState newState, boolean moved) {
+        // Broken (not just formed-state toggle): drop held items and the
+        // active recipe's consumed inputs, unlink components (audit B2).
+        if (!state.is(newState.getBlock())
+                && level.getBlockEntity(pos) instanceof AcceleratorControllerBlockEntity be)
+            be.onControllerRemoved();
+        super.onRemove(state, level, pos, newState, moved);
+    }
     @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(
             Level level, BlockState state, BlockEntityType<T> type) {
         if (level.isClientSide) return null;

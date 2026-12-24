@@ -8,16 +8,20 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
-/** Controller info screen: size, formed, energy, pressure, temp, ports, status. */
+/**
+ * Controller screen: info column, input/output slots, player inventory.
+ * Fluid in/out are separate compact lines (no overflow), and the progress
+ * bar is a full 8px tall inside the panel.
+ */
 public class AcceleratorScreen extends AbstractContainerScreen<AcceleratorMenu> {
     public AcceleratorScreen(AcceleratorMenu menu, Inventory inv, Component title) {
         super(menu, inv, title);
-        imageWidth = 220; imageHeight = 170;
+        imageWidth = 248; imageHeight = 248;
     }
     @Override protected void renderBg(GuiGraphics g, float partial, int mx, int my) {
         GuiHelpers.panel(g, leftPos, topPos, imageWidth, imageHeight);
         var d = menu.data;
-        int x = leftPos + 12, y = topPos + 22;
+        int x = leftPos + 12, y = topPos + 20;
         String size = d.get(6) == 0 ? "—" : d.get(6) + "x" + d.get(6);
         String tier = switch (d.get(6)) {
             case 7 -> "Experimental"; case 11 -> "Industrial";
@@ -25,33 +29,63 @@ public class AcceleratorScreen extends AbstractContainerScreen<AcceleratorMenu> 
         };
         line(g, "Accelerator: " + size + " " + tier, x, y);
         line(g, (d.get(4) == 1 ? "Structure: FORMED" : "Structure: unformed")
-            + " (" + d.get(15) + "%)", x, y + 14);
+            + " (" + d.get(15) + "%)", x, y + 11);
         line(g, "Status: " + MachineStatus.values()[
-            Math.min(d.get(5), MachineStatus.values().length - 1)], x, y + 28);
+            Math.max(0, Math.min(d.get(5), MachineStatus.values().length - 1))],
+            x, y + 22);
         int energy = GuiEncoding.decodeEnergy(d.get(0), d.get(19));
         int cap = GuiEncoding.decodeEnergy(d.get(1), 0);
-        GuiHelpers.gauge(g, x, y + 46, 10, 40,
+        GuiHelpers.gauge(g, x, y + 34, 10, 44,
             cap == 0 ? 0 : (double) energy / cap, 0xFF22D3EE);
-        line(g, GuiHelpers.energyText(energy, cap).getString(), x + 16, y + 46);
+        line(g, "Energy:", x + 16, y + 34);
+        line(g, GuiEncoding.energyText(energy, cap), x + 16, y + 45);
         line(g, "Pressure: " + GuiHelpers.pressureText(d.get(2) / 10.0).getString(),
-            x + 16, y + 60);
-        line(g, "Temperature: " + GuiHelpers.temperatureText(d.get(3) / 10.0).getString(),
-            x + 16, y + 74);
-        line(g, "Fluid in: " + GuiHelpers.fluidText(
-                GuiEncoding.decodeFluid(d.get(12)),
-                GuiEncoding.decodeFluid(d.get(13))).getString()
-            + "  out: " + GuiHelpers.fluidText(
-                GuiEncoding.decodeFluid(d.get(14)),
-                GuiEncoding.decodeFluid(d.get(18))).getString(), x + 16, y + 88);
-        String recipe = d.get(17) >= 1 && d.get(17) <= AcceleratorRecipe.ALL.size()
-            ? AcceleratorRecipe.ALL.get(d.get(17) - 1).id() : "none";
-        line(g, "Recipe: " + recipe + "  Progress: " + d.get(16) + "%", x, y + 132);
-        g.fill(x, y + 146, x + 176, y + 152, 0xFF1E293B);
-        g.fill(x, y + 146, x + 176 * Math.min(100, d.get(16)) / 100, y + 152, 0xFF22D3EE);
+            x + 16, y + 56);
+        line(g, "Temp: " + GuiHelpers.temperatureText(d.get(3) / 10.0).getString(),
+            x + 16, y + 67);
+        line(g, "Fluid in: " + GuiEncoding.fluidText(
+            GuiEncoding.decodeFluid(d.get(12)),
+            GuiEncoding.decodeFluid(d.get(13))), x, y + 82);
+        line(g, "Fluid out: " + GuiEncoding.fluidText(
+            GuiEncoding.decodeFluid(d.get(14)),
+            GuiEncoding.decodeFluid(d.get(18))), x, y + 93);
         line(g, "Ports  energy:" + d.get(7) + " item-in:" + d.get(8)
             + " item-out:" + d.get(9), x, y + 106);
         line(g, "         fluid-in:" + d.get(10) + " fluid-out:" + d.get(11),
-            x, y + 118);
+            x, y + 117);
+        String recipe = d.get(17) >= 1 && d.get(17) <= AcceleratorRecipe.ALL.size()
+            ? AcceleratorRecipe.ALL.get(d.get(17) - 1).id() : "none";
+        line(g, "Recipe: " + recipe + "  " + d.get(16) + "%", x, y + 130);
+        // Progress bar: 160 wide, 8 tall, fully inside the panel.
+        int barY = y + 141;
+        g.fill(x, barY, x + 160, barY + 8, 0xFF0D161A);
+        g.fill(x + 1, barY + 1,
+            x + 1 + 158 * Math.max(0, Math.min(100, d.get(16))) / 100,
+            barY + 7, 0xFF22D3EE);
+        // Machine slots (coordinates shared with AcceleratorMenu).
+        line(g, "Input", leftPos + AcceleratorMenu.INPUT_X,
+            topPos + AcceleratorMenu.INPUT_Y - 12);
+        line(g, "Output", leftPos + AcceleratorMenu.OUTPUT_X,
+            topPos + AcceleratorMenu.OUTPUT_Y - 12);
+        slotFrames(g, AcceleratorMenu.INPUT_X, AcceleratorMenu.INPUT_Y);
+        slotFrames(g, AcceleratorMenu.OUTPUT_X, AcceleratorMenu.OUTPUT_Y);
+        for (int row = 0; row < 3; row++)
+            for (int col = 0; col < 9; col++)
+                slotFrame(g, AcceleratorMenu.PLAYER_X + col * 18,
+                    AcceleratorMenu.PLAYER_Y + row * 18);
+        for (int col = 0; col < 9; col++)
+            slotFrame(g, AcceleratorMenu.PLAYER_X + col * 18,
+                AcceleratorMenu.PLAYER_Y + 58);
+    }
+    private void slotFrames(GuiGraphics g, int sx, int sy) {
+        slotFrame(g, sx, sy);
+        slotFrame(g, sx + 18, sy);
+    }
+    private void slotFrame(GuiGraphics g, int sx, int sy) {
+        int px = leftPos + sx - 1, py = topPos + sy - 1;
+        g.fill(px, py, px + 18, py + 18, 0xFF0D161A);
+        g.fill(px, py, px + 18, py + 1, 0xFF3FA7C4);
+        g.fill(px, py, px + 1, py + 18, 0xFF3FA7C4);
     }
     private void line(GuiGraphics g, String text, int x, int y) {
         g.drawString(font, text, x, y, 0xFFE8F4F8);
