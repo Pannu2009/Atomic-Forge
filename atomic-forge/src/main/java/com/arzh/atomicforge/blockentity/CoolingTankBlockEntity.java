@@ -15,6 +15,7 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
  *  ice_water over 200 ticks, no FE. Also just a big cold buffer:
  *  with no crushed ice it stores cold_water unchanged. */
 public class CoolingTankBlockEntity extends SimpleMachineBlockEntity {
+    private String lastInputFluid="";
     public CoolingTankBlockEntity(BlockPos pos, BlockState state) {
         super(Phase7Registries.COOLING_TANK_BE.get(), pos, state,
             MachineKind.COOLING_TANK);
