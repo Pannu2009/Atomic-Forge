@@ -1,11 +1,10 @@
-# Atomic Forge 0.6.1 — Audit Report (texture pass)
+# Atomic Forge 0.6.1 — Audit Report
 
-| Item | Finding / spec | Confirmed | Files changed | Fix / status | Test |
-|---|---|---|---|---|---|
-| Coil look | 0.6.0 coil was copper/orange bands; vision coil is cyan crystal | Yes, vs vision image | `tools/gen_vision_textures.py`, coil PNGs + mcmeta | Cyan crystal lattice, rings, animated nodes/pulse | PASS script / NOT TESTED in-game |
-| Frame formed faces | Only north face used formed texture | Yes, model JSON | `structural_frame_formed.json` model | All faces formed | PASS script |
-| Controller/port sides | Formed models reused unformed casing/port_side | Yes, model JSON | new `machine_casing_formed`, `port_side_formed` + 6 models | Lit formed sides | PASS script |
-| Injector active | Only front changed when active | Yes, model JSON | new side/top active PNGs + active model | Active sides/top | PASS script |
-| Port glyphs | Plain squares/arrows, weak identity | Yes, preview | 10 port PNGs | Socket ring + bolt/droplet/arrow, cyan in / orange out | PASS preview |
-| Fragment | Flat diamond icon | Yes, preview | `diamond_fragment.png` | Faceted cyan shard | PASS preview |
-| Gameplay | No logic changes intended | n/a | none in `src/main/java` | Textures/models/version only | CI JUnit |
+| Item | Finding | Fix | Test |
+|---|---|---|---|
+| Orange in formed textures | Confirmed, Ajay rejected | Orange removed from all textures + orb core | PASS pixel scan, runtime NOT TESTED |
+| Arrows on item/fluid ports | Confirmed, Ajay rejected | Filled/hollow cube & droplet glyphs; energy bolt kept | PASS preview, runtime NOT TESTED |
+| Coil walls 3 layers vs vision 1 layer | Confirmed mismatch | 7x7 one coil layer on frame floor; 11 two, 16 three; pillars/top ring/open sides | PASS JUnit counts, runtime NOT TESTED |
+| Orb at controller layer | Would sit in coil ring after layout change | Orb floats at structure mid-height | NOT TESTED runtime |
+| Recipes | All 10 planned verified present, exact values | No change | PASS |
+| Atomic Core | Untouched, not bundled | No change | PASS jar check in CI |

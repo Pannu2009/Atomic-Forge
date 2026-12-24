@@ -11,8 +11,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 /**
  * Hologram energy orb in the central chamber of a formed 3D accelerator
- * (vision image): translucent cyan sphere, rotating orbit rings, orange
- * core accents. Cheap geometry, no particles. Brighter/pulsing while a
+ * (vision image): translucent cyan sphere, rotating orbit rings, bright
+ * cyan-white core. Cheap geometry, no particles. Brighter/pulsing while a
  * recipe is running.
  */
 public class HologramRenderer
@@ -35,8 +35,8 @@ public class HologramRenderer
             return;
         Direction facing = be.getBlockState()
             .getValue(HorizontalDirectionalBlock.FACING);
-        // Chamber centre relative to controller (front-centre, middle
-        // layer): local dx~0, dz=-(n-1)/2, dy=0; rotate by facing.
+        // Chamber centre relative to controller (front-centre, first coil
+        // layer): orb floats at structure mid-height above the coil ring.
         double back = (n - 1) / 2.0;
         double cx = 0.5, cz = 0.5;
         switch (facing) {
@@ -53,10 +53,12 @@ public class HologramRenderer
         radius *= 1.0 + 0.05 * Math.sin(time * (running ? 0.35 : 0.12));
         int alpha = running ? 150 : 90;
         pose.pushPose();
-        pose.translate(cx, 0.5, cz);
+        double dy = switch (n) { case 7 -> 1.5; case 11 -> 2.5;
+            case 16 -> 3.5; default -> 0.5; };
+        pose.translate(cx, dy, cz);
         VertexConsumer vc = buffers.getBuffer(RenderType.debugQuads());
         sphere(pose, vc, radius, 34, 211, 238, alpha);
-        sphere(pose, vc, radius * 0.45, 249, 115, 22, running ? 200 : 120);
+        sphere(pose, vc, radius * 0.45, 190, 250, 255, running ? 200 : 120);
         ring(pose, vc, radius * 1.45, time * 2.0, 0.5, 34, 211, 238, 180);
         ring(pose, vc, radius * 1.7, -time * 1.4, -0.9, 125, 240, 255, 130);
         pose.popPose();

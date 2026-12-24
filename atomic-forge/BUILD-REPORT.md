@@ -1,36 +1,31 @@
-# Atomic Forge 0.6.1 — Vision Textures Build Report
+# Atomic Forge 0.6.1 — Build Report
 
-Every block and item texture regenerated to match the accepted hologram
-vision image (repo root `docs/design/atomic-forge-vision.png`): near-black
-blue-graphite casing, bright cyan energy inlay / crystal, small orange
-accents. No gameplay, recipe, multiblock or Atomic Core changes.
+Minecraft 1.21.1, NeoForge 21.1.268, Java 21. Requires Atomic Core 1.0.0
+(separate jar, unchanged, not bundled).
 
-## What changed
-- New generator `tools/gen_vision_textures.py` — single source for the
-  whole set (32x32; animated coil strips 32x128, 4 frames, frametime 3).
-  Labelled preview sheet: `docs/textures-preview.png`.
-- Structural Frame: heavy riveted graphite, diagonal braces, cyan inlay
-  channels to all four edges, orange hazard ticks; formed = lit channels
-  + glowing hub, now on **all faces** (0.6.0 only lit the north face).
-- Accelerator Coil: cyan crystal glass with lattice grid, concentric
-  energy rings, rotating nodes + pulsing core (animated when formed);
-  side = crystal columns with travelling energy pulse (animated).
-  Copper bands from 0.6.0 removed — vision coil is cyan crystal.
-- Controller: cyan waveform screen with grid + orb icon, status bar,
-  orange buttons, status light; formed = brighter waveform/bar.
-- Machine casing / port side: graphite vents + cyan strip light;
-  NEW formed variants (`machine_casing_formed`, `port_side_formed`)
-  wired into formed controller/port models.
-- Ports (energy / fluid in / fluid out / item in / item out): recessed
-  socket ring, distinct glyph (bolt / droplet / arrow), cyan = input,
-  orange = output, formed = glowing ring nodes.
-- Creative Energy Injector: bolt-in-ring front, vented sides, ring-core
-  top; NEW active side/top variants wired into the active model.
-- Diamond Fragment item: faceted cyan crystal shard.
-- Version 0.6.0 -> 0.6.1 (`build.gradle`, `neoforge.mods.toml`).
+## Changes
+- Vision textures for every block/item: near-black graphite + bright cyan,
+  orange removed completely (pixel scan: 0 orange pixels in all 30
+  textures), item/fluid port arrows removed (filled cube/droplet = input,
+  hollow = output), energy bolt kept. Formed coils animated (4-frame
+  strips + .mcmeta). Generator: tools/gen_vision_textures.py.
+- Structure per approved hologram image: frame floor, coil ring layer(s)
+  directly on the floor — 7x7x5 exactly ONE coil layer, 11x11x7 two,
+  16x16x9 three — frame corner pillars, frame top ring, open sides above
+  coils, controller front-centre in first coil layer, ports in coil layers.
+  Block counts: 105 / 253 / 512. Flat-ring and 0.6.0 builds no longer form.
+- Formed hologram orb floats at structure mid-height: translucent cyan
+  sphere, cyan-white core (orange core removed), two rotating orbit rings,
+  brighter/pulsing while processing, no particles.
+- All 10 approved recipes verified present and unchanged: 4 Coal ->
+  Diamond Fragment; 4 Copper -> 4 Redstone; 4 Copper -> 2 Prismarine
+  Shards; 4 Quartz -> 2 Glowstone Dust (7x7); 4 Copper -> 2 Iron;
+  8 Iron + 1000 mB Water -> Gold; 4 Quartz -> Ender Pearl; 8 Lapis ->
+  Blaze Rod (11x11); 8 Gold -> Netherite Scrap (16x16, disabled by
+  default, configurable); crafting 9 Diamond Fragments -> Diamond.
+  Fixed outputs, no percentages, datapack JSON, JEI integration kept.
 
-## Verification (pre-push)
-- All model texture references resolve to existing PNGs (script check).
-- All textures 32x32 except the two animated coil strips (32x128).
-- CI build + JUnit + no-bundled-Atomic-Core check: see Actions run for
-  this release. NOT boot-tested by builder.
+## Build
+GitHub Actions clean build + JUnit (see TESTING-REPORT.md). Jar verified:
+modId atomicforge 0.6.1, zero com/arzh/atomiccore classes.
+NOT boot-tested by builder.

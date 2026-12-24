@@ -57,10 +57,15 @@ public final class AcceleratorLayout {
             if (s.size() == size) return s.height();
         throw new IllegalArgumentException("unsupported size " + size);
     }
-    /** 3D kind: y=0 full frame floor; top layer frame perimeter, open
-     *  chamber; middle layers frame corner pillars, coil/port walls,
-     *  empty chamber, controller front-centre on the middle layer. */
+    /** 3D kind (vision image): y=0 full frame floor; coil/port ring
+     *  layer(s) directly on the floor (7x7: exactly one), controller
+     *  front-centre in the first coil layer; frame corner pillars rise
+     *  to a frame top ring; sides above the coils and the central
+     *  chamber stay open/empty for the hologram orb. */
     public static CellKind kindAt3(int size, int controllerX, int x, int y, int z) {
+        AcceleratorSize tier = null;
+        for (AcceleratorSize s : AcceleratorSize.values())
+            if (s.size() == size) tier = s;
         int h = heightFor(size);
         if (x < 0 || z < 0 || x >= size || z >= size || y < 0 || y >= h)
             throw new IllegalArgumentException("outside 3D bounds");
@@ -68,10 +73,12 @@ public final class AcceleratorLayout {
         boolean corner = (x == 0 || x == size - 1) && (z == 0 || z == size - 1);
         boolean perimeter = x == 0 || z == 0 || x == size - 1 || z == size - 1;
         if (y == h - 1) return perimeter ? CellKind.FRAME : CellKind.INTERIOR;
-        if (y == h / 2 && z == size - 1 && x == controllerX)
-            return CellKind.CONTROLLER;
         if (corner) return CellKind.FRAME;
-        return perimeter ? CellKind.COIL_OR_PORT : CellKind.INTERIOR;
+        if (y == tier.controllerLayer() && z == size - 1 && x == controllerX)
+            return CellKind.CONTROLLER;
+        if (y <= tier.coilLayers())
+            return perimeter ? CellKind.COIL_OR_PORT : CellKind.INTERIOR;
+        return CellKind.INTERIOR;
     }
     public static List<Cell3> cells3d(int size, int controllerX) {
         int h = heightFor(size);
