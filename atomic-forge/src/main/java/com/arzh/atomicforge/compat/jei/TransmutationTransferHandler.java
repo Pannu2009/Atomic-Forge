@@ -29,8 +29,9 @@ public class TransmutationTransferHandler implements
     @Override public Class<? extends AcceleratorMenu> getContainerClass() {
         return AcceleratorMenu.class;
     }
-    @Override public MenuType<? extends AcceleratorMenu> getMenuType() {
-        return com.arzh.atomicforge.registry.ModRegistries.ACCELERATOR_MENU.get();
+    @Override public java.util.Optional<MenuType<AcceleratorMenu>> getMenuType() {
+        return java.util.Optional.of(
+            com.arzh.atomicforge.registry.ModRegistries.ACCELERATOR_MENU.get());
     }
     @Override public RecipeType<RecipeHolder<TransmutationRecipe>> getRecipeType() {
         return TransmutationCategory.TYPE;
