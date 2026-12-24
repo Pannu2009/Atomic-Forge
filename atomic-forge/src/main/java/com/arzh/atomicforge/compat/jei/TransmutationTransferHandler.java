@@ -12,7 +12,6 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
-import java.util.Optional;
 /**
  * JEI "+" button: moves ingredients with JEI's basic handler and sets
  * the accelerator's target recipe (server re-validates the packet).
@@ -30,9 +29,8 @@ public class TransmutationTransferHandler implements
     @Override public Class<? extends AcceleratorMenu> getContainerClass() {
         return AcceleratorMenu.class;
     }
-    @Override public Optional<MenuType<? extends AcceleratorMenu>> getMenuType() {
-        return Optional.of(
-            com.arzh.atomicforge.registry.ModRegistries.ACCELERATOR_MENU.get());
+    @Override public MenuType<? extends AcceleratorMenu> getMenuType() {
+        return com.arzh.atomicforge.registry.ModRegistries.ACCELERATOR_MENU.get();
     }
     @Override public RecipeType<RecipeHolder<TransmutationRecipe>> getRecipeType() {
         return TransmutationCategory.TYPE;

@@ -38,6 +38,15 @@ public record TransmutationRecipe(Category category, InputSpec input,
         Optional<FluidSpec> fluidInput, Optional<Double> temperature,
         Optional<Double> pressure, Optional<OutputSpec> waste, boolean enabled)
         implements Recipe<RecipeInput> {
+    /** Invalid datapack recipes fail loading with a readable error. */
+    public TransmutationRecipe {
+        List<String> errors = validateFields(input, output, energyPerTick,
+            durationTicks, minRing, fluidInput, temperature, pressure, waste);
+        if (!errors.isEmpty())
+            throw new IllegalArgumentException(
+                "Invalid atomicforge:transmutation recipe: "
+                + String.join("; ", errors));
+    }
     public enum Category {
         STRUCTURAL, CHEMICAL, NUCLEAR, FICTIONAL;
         public static final Codec<Category> CODEC = Codec.STRING.comapFlatMap(
@@ -112,6 +121,13 @@ public record TransmutationRecipe(Category category, InputSpec input,
     /** Readable validation errors; empty means the definition is sane.
      *  The serializer rejects invalid datapack recipes with these messages. */
     public List<String> validate() {
+        return validateFields(input, output, energyPerTick, durationTicks,
+            minRing, fluidInput, temperature, pressure, waste);
+    }
+    private static List<String> validateFields(InputSpec input, OutputSpec output,
+            int energyPerTick, int durationTicks, int minRing,
+            Optional<FluidSpec> fluidInput, Optional<Double> temperature,
+            Optional<Double> pressure, Optional<OutputSpec> waste) {
         List<String> errors = new ArrayList<>();
         if (input.tag().isPresent() == input.item().isPresent())
             errors.add("input must set exactly one of 'tag' or 'item'");
@@ -168,7 +184,9 @@ public record TransmutationRecipe(Category category, InputSpec input,
     @Override public ItemStack getToastSymbol() {
         return new ItemStack(ModRegistries.CONTROLLER_ITEM.get());
     }
-    @Override public List<Ingredient> getIngredients() { return List.of(input.ingredient()); }
+    @Override public net.minecraft.core.NonNullList<Ingredient> getIngredients() {
+        return net.minecraft.core.NonNullList.of(Ingredient.EMPTY, input.ingredient());
+    }
     @Override public boolean isSpecial() { return true; }
     @Override public RecipeSerializer<?> getSerializer() {
         return ModRegistries.TRANSMUTATION_SERIALIZER.get();
@@ -189,13 +207,7 @@ public record TransmutationRecipe(Category category, InputSpec input,
                 Codec.DOUBLE.optionalFieldOf("pressure").forGetter(TransmutationRecipe::pressure),
                 OutputSpec.CODEC.optionalFieldOf("waste").forGetter(TransmutationRecipe::waste),
                 Codec.BOOL.optionalFieldOf("enabled", true).forGetter(TransmutationRecipe::enabled)
-            ).apply(i, TransmutationRecipe::new))
-            .validate(r -> {
-                List<String> errors = r.validate();
-                return errors.isEmpty() ? DataResult.success(r)
-                    : DataResult.error(() -> "Invalid atomicforge:transmutation recipe: "
-                        + String.join("; ", errors));
-            });
+            ).apply(i, TransmutationRecipe::new));
         private static final StreamCodec<RegistryFriendlyByteBuf, TransmutationRecipe> STREAM =
             StreamCodec.of(Serializer::write, Serializer::read);
         @Override public MapCodec<TransmutationRecipe> codec() { return CODEC; }
