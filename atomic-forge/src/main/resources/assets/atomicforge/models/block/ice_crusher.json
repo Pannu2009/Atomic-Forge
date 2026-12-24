@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "atomicforge:block/ice_crusher_front",
+    "down": "atomicforge:block/ice_crusher_top",
+    "up": "atomicforge:block/ice_crusher_top",
+    "north": "atomicforge:block/ice_crusher_front",
+    "south": "atomicforge:block/ice_crusher_side",
+    "east": "atomicforge:block/ice_crusher_side",
+    "west": "atomicforge:block/ice_crusher_side"
+  }
+}

@@ -79,7 +79,11 @@ public class AcceleratorScreen extends AbstractContainerScreen<AcceleratorMenu> 
         return path;
     }
     @Override protected void renderBg(GuiGraphics g, float partial, int mx, int my) {
-        GuiHelpers.panel(g, leftPos, topPos, imageWidth, imageHeight);
+        g.fill(leftPos,topPos,leftPos+imageWidth,topPos+imageHeight,0xFFC6C6C6);
+        g.fill(leftPos,topPos,leftPos+imageWidth,topPos+2,0xFFFFFFFF);
+        g.fill(leftPos,topPos,leftPos+2,topPos+imageHeight,0xFFFFFFFF);
+        g.fill(leftPos,topPos+imageHeight-2,leftPos+imageWidth,topPos+imageHeight,0xFF555555);
+        g.fill(leftPos+imageWidth-2,topPos,leftPos+imageWidth,topPos+imageHeight,0xFF555555);
         var d = menu.data;
         int x = leftPos + 12, y = topPos + 20;
         int hgt = switch (d.get(6)) { case 7 -> 5; case 11 -> 7; case 16 -> 9; default -> 0; };
@@ -96,7 +100,7 @@ public class AcceleratorScreen extends AbstractContainerScreen<AcceleratorMenu> 
             case PROCESSING -> 0xFF3FD2C0;
             case READY -> 0xFF22D3EE;
             case PAUSED_ENERGY, PAUSED_OUTPUT -> 0xFFF59E0B;
-            case INVALID, RING_TOO_SMALL -> 0xFFEF4444;
+            case INVALID, RING_TOO_SMALL, PAUSED_OVERHEAT, PAUSED_SCALDING -> 0xFFEF4444;
             case IDLE -> 0xFF94A3B8;
         };
         g.fill(x, y + 24, x + 6, y + 30, dot);
@@ -117,6 +121,8 @@ public class AcceleratorScreen extends AbstractContainerScreen<AcceleratorMenu> 
         line(g, "Fluid out: " + GuiEncoding.fluidText(
             GuiEncoding.decodeFluid(d.get(14)),
             GuiEncoding.decodeFluid(d.get(18))), x, y + 93);
+        line(g, "Coolant: " + GuiEncoding.fluidText(GuiEncoding.decodeFluid(d.get(24)), GuiEncoding.decodeFluid(d.get(25)))
+            + " " + d.get(27) + " mB/s" + (d.get(28)==1?" OVERHEATED":""), x, y + 104);
         line(g, "Ports  energy:" + d.get(7) + " item-in:" + d.get(8)
             + " item-out:" + d.get(9), x, y + 106);
         line(g, "         fluid-in:" + d.get(10) + " fluid-out:" + d.get(11),
@@ -163,15 +169,15 @@ public class AcceleratorScreen extends AbstractContainerScreen<AcceleratorMenu> 
     }
     private void slotFrame(GuiGraphics g, int sx, int sy) {
         int px = leftPos + sx - 1, py = topPos + sy - 1;
-        g.fill(px, py, px + 18, py + 18, 0xFF0D161A);
+        g.fill(px, py, px + 18, py + 18, 0xFF8B8B8B);
         g.fill(px, py, px + 18, py + 1, 0xFF3FA7C4);
         g.fill(px, py, px + 1, py + 18, 0xFF3FA7C4);
     }
     private void line(GuiGraphics g, String text, int x, int y) {
-        g.drawString(font, text, x, y, 0xFFE8F4F8);
+        g.drawString(font, text, x, y, 0xFF404040);
     }
     @Override protected void renderLabels(GuiGraphics g, int mx, int my) {
-        g.drawString(font, title, 12, 8, 0xFF22D3EE);
+        g.drawString(font, title, 12, 8, 0xFF404040);
     }
     @Override public void render(GuiGraphics g, int mx, int my, float partial) {
         super.render(g, mx, my, partial);

@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "atomicforge:block/water_pump_front",
+    "down": "atomicforge:block/water_pump_top",
+    "up": "atomicforge:block/water_pump_top",
+    "north": "atomicforge:block/water_pump_front",
+    "south": "atomicforge:block/water_pump_side",
+    "east": "atomicforge:block/water_pump_side",
+    "west": "atomicforge:block/water_pump_side"
+  }
+}

@@ -1,0 +1,118 @@
+{
+  "name": "Industrial 11x11x7",
+  "icon": "atomicforge:accelerator_coil",
+  "category": "atomicforge:accelerator",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(bold)11x11x7$() - 2 coil layers on a Frame floor, Frame corner pillars, Frame top ring, open sides, empty chamber.$(br2)You need:$(br)$(li)181x Structural Frame$(li)71x Coil/Port cells (ports replace coils)$(li)1x Accelerator Controller$(br)253 blocks total. Interior and the space above the coils (except pillars/top ring) must be air."
+    },
+    {
+      "type": "patchouli:multiblock",
+      "name": "Industrial 11x11x7",
+      "multiblock": {
+        "pattern": [
+          [
+            "FFFFFFFFFFF",
+            "F         F",
+            "F         F",
+            "F         F",
+            "F         F",
+            "F         F",
+            "F         F",
+            "F         F",
+            "F         F",
+            "F         F",
+            "FFFFFFFFFFF"
+          ],
+          [
+            "F         F",
+            "           ",
+            "           ",
+            "           ",
+            "           ",
+            "           ",
+            "           ",
+            "           ",
+            "           ",
+            "           ",
+            "F         F"
+          ],
+          [
+            "F         F",
+            "           ",
+            "           ",
+            "           ",
+            "           ",
+            "           ",
+            "           ",
+            "           ",
+            "           ",
+            "           ",
+            "F         F"
+          ],
+          [
+            "F         F",
+            "           ",
+            "           ",
+            "           ",
+            "           ",
+            "           ",
+            "           ",
+            "           ",
+            "           ",
+            "           ",
+            "F         F"
+          ],
+          [
+            "FXXXXXXXXXF",
+            "X         X",
+            "X         X",
+            "X         X",
+            "X         X",
+            "X         X",
+            "X         X",
+            "X         X",
+            "X         X",
+            "X         X",
+            "FXXXXXXXXXF"
+          ],
+          [
+            "FXXXXXXXXXF",
+            "X         X",
+            "X         X",
+            "X         X",
+            "X         X",
+            "X         C",
+            "X         X",
+            "X         X",
+            "X         X",
+            "X         X",
+            "FXXXXXXXXXF"
+          ],
+          [
+            "FFFFFFFFFFF",
+            "FFFFFFFFFFF",
+            "FFFFFFFFFFF",
+            "FFFFFFFFFFF",
+            "FFFFFFFFFFF",
+            "FFFFFFFFFFF",
+            "FFFFFFFFFFF",
+            "FFFFFFFFFFF",
+            "FFFFFFFFFFF",
+            "FFFFFFFFFFF",
+            "FFFFFFFFFFF"
+          ]
+        ],
+        "mapping": {
+          "F": "atomicforge:structural_frame",
+          "X": "atomicforge:accelerator_coil",
+          "C": "atomicforge:accelerator_controller"
+        }
+      },
+      "enable_visualize": true,
+      "text": "$(bold)F$() frame, $(bold)X$() coil $(italic)or any port$(), $(bold)C$() controller (front, facing you). Use $(bold)Visualize$() to project this in-world, or the Accelerator Blueprint item."
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "atomicforge:block/chiller"
+    },
+    "facing=east": {
+      "model": "atomicforge:block/chiller",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "atomicforge:block/chiller",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "atomicforge:block/chiller",
+      "y": 270
+    }
+  }
+}

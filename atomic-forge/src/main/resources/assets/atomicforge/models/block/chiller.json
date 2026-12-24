@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "atomicforge:block/chiller_front",
+    "down": "atomicforge:block/chiller_top",
+    "up": "atomicforge:block/chiller_top",
+    "north": "atomicforge:block/chiller_front",
+    "south": "atomicforge:block/chiller_side",
+    "east": "atomicforge:block/chiller_side",
+    "west": "atomicforge:block/chiller_side"
+  }
+}

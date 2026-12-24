@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "atomicforge:block/cooling_tank"
+    }
+  }
+}

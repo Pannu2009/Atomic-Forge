@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "atomicforge:block/boiler_front",
+    "down": "atomicforge:block/boiler_top",
+    "up": "atomicforge:block/boiler_top",
+    "north": "atomicforge:block/boiler_front",
+    "south": "atomicforge:block/boiler_side",
+    "east": "atomicforge:block/boiler_side",
+    "west": "atomicforge:block/boiler_side"
+  }
+}

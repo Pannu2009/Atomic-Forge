@@ -5,6 +5,8 @@ import com.arzh.atomicforge.machine.PortHandlers;
 import com.arzh.atomicforge.network.SelectRecipePayload;
 import com.arzh.atomicforge.recipe.RecipeCatalog;
 import com.arzh.atomicforge.registry.ModRegistries;
+import com.arzh.atomicforge.registry.Phase7Registries;
+import com.arzh.atomicforge.fluid.ThermalFluids;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
@@ -20,7 +22,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 public class AtomicForge {
     public static final String ID = "atomicforge";
     public AtomicForge(IEventBus bus, ModContainer container) {
-        ModRegistries.register(bus);
+        ModRegistries.register(bus); Phase7Registries.register(bus); ThermalFluids.register(bus);
         container.registerConfig(ModConfig.Type.COMMON, AtomicForgeConfig.SPEC);
         container.registerConfig(ModConfig.Type.SERVER, AtomicForgeConfig.SERVER_SPEC);
         bus.addListener(this::capabilities);
@@ -30,7 +32,7 @@ public class AtomicForge {
         e.registrar("1").playToServer(SelectRecipePayload.TYPE,
             SelectRecipePayload.STREAM_CODEC, SelectRecipePayload::handle);
     }
-    private void capabilities(RegisterCapabilitiesEvent e) {
+    private void capabilities(RegisterCapabilitiesEvent e) { Phase7Registries.registerCapabilities(e);
         // Controller capabilities are direction-restricted exactly like the
         // ports (audit B6) and only transfer while formed (audit B1):
         // energy receive-only, items in to input slots / out of output
@@ -76,7 +78,7 @@ public class AtomicForge {
                 AcceleratorControllerBlockEntity c = be.linkedController();
                 if (c == null) return null;
                 return switch (be.kind()) {
-                    case FLUID_INPUT_PORT -> PortHandlers.fillOnly(c.state.inputTank,
+                    case FLUID_INPUT_PORT -> PortHandlers.fillOnly(c.fluidInputHandler(),
                         c::markTransferChanged, () -> c.state.formed);
                     case FLUID_OUTPUT_PORT -> PortHandlers.drainOnly(c.state.outputTank,
                         c::markTransferChanged, () -> c.state.formed);

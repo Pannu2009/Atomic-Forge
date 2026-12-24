@@ -1,0 +1,19 @@
+{
+  "name": "Atomic Forge Guide",
+  "landing_text": "Particle accelerator transmutation.$(br2)Build a ring, feed it energy and matter, get different matter out.$(br2)Start with $(l:accelerator/getting_started)Getting Started$().",
+  "use_resource_pack": true,
+  "book_texture": "patchouli:textures/gui/book_cyan.png",
+  "model": "patchouli:book_blue",
+  "text_color": "2B2B2B",
+  "header_color": "0E7490",
+  "nameplate_color": "164E63",
+  "link_color": "0891B2",
+  "link_hover_color": "22D3EE",
+  "progress_bar_color": "22D3EE",
+  "progress_bar_background": "164E63",
+  "open_sound": "patchouli:book_open",
+  "index_icon": "atomicforge:accelerator_controller",
+  "creative_tab": "atomicforge:main",
+  "show_progress": false,
+  "version": 1
+}

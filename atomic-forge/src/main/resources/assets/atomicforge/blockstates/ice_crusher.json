@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "atomicforge:block/ice_crusher"
+    },
+    "facing=east": {
+      "model": "atomicforge:block/ice_crusher",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "atomicforge:block/ice_crusher",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "atomicforge:block/ice_crusher",
+      "y": 270
+    }
+  }
+}

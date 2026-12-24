@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "atomicforge:block/water_pump"
+    },
+    "facing=east": {
+      "model": "atomicforge:block/water_pump",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "atomicforge:block/water_pump",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "atomicforge:block/water_pump",
+      "y": 270
+    }
+  }
+}

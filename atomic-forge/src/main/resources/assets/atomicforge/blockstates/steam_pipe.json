@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "atomicforge:block/steam_pipe"
+    },
+    "axis=z": {
+      "model": "atomicforge:block/steam_pipe",
+      "x": 90
+    },
+    "axis=x": {
+      "model": "atomicforge:block/steam_pipe",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

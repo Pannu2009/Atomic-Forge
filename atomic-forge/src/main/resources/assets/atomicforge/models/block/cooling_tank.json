@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "atomicforge:block/cooling_tank_side",
+    "down": "atomicforge:block/cooling_tank_top",
+    "up": "atomicforge:block/cooling_tank_top",
+    "north": "atomicforge:block/cooling_tank_side",
+    "south": "atomicforge:block/cooling_tank_side",
+    "east": "atomicforge:block/cooling_tank_side",
+    "west": "atomicforge:block/cooling_tank_side"
+  }
+}

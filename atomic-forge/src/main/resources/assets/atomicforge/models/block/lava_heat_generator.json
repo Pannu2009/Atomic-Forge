@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "atomicforge:block/lava_heat_generator_front",
+    "down": "atomicforge:block/lava_heat_generator_top",
+    "up": "atomicforge:block/lava_heat_generator_top",
+    "north": "atomicforge:block/lava_heat_generator_front",
+    "south": "atomicforge:block/lava_heat_generator_side",
+    "east": "atomicforge:block/lava_heat_generator_side",
+    "west": "atomicforge:block/lava_heat_generator_side"
+  }
+}
