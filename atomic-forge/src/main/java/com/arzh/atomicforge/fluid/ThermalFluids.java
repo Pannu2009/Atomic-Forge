@@ -52,8 +52,10 @@ public final class ThermalFluids {
             java.util.function.Supplier<FlowingFluid> flow,
             java.util.function.Supplier<? extends LiquidBlock> block,
             java.util.function.Supplier<Item> bucket) {
-        return new BaseFlowingFluid.Properties(t, still, flow)
-            .block(block).bucket(bucket).slopeFindDistance(2).levelDecreasePerBlock(2);
+        var props = new BaseFlowingFluid.Properties(t, still, flow)
+            .block(block).slopeFindDistance(2).levelDecreasePerBlock(2);
+        if (bucket != null) props.bucket(bucket);
+        return props;
     }
     public static final DeferredHolder<Fluid, FlowingFluid> COLD = FLUIDS.register("cold_water",
         () -> new BaseFlowingFluid.Source(coldProps()));
@@ -74,7 +76,7 @@ public final class ThermalFluids {
     private static BaseFlowingFluid.Properties coldProps(){return props(COLD_TYPE,()->COLD.get(),()->COLD_FLOW.get(),()->COLD_BLOCK.get(),()->COLD_BUCKET.get());}
     private static BaseFlowingFluid.Properties iceProps(){return props(ICE_TYPE,()->ICE.get(),()->ICE_FLOW.get(),()->ICE_BLOCK.get(),()->ICE_BUCKET.get());}
     private static BaseFlowingFluid.Properties scaldingProps(){return props(SCALDING_TYPE,()->SCALDING.get(),()->SCALDING_FLOW.get(),()->SCALDING_BLOCK.get(),()->SCALDING_BUCKET.get());}
-    private static BaseFlowingFluid.Properties steamProps(){return props(STEAM_TYPE,()->STEAM.get(),()->STEAM_FLOW.get(),()->STEAM_BLOCK.get(),()->STEAM_BUCKET.get());}
+    private static BaseFlowingFluid.Properties steamProps(){return props(STEAM_TYPE,()->STEAM.get(),()->STEAM_FLOW.get(),()->STEAM_BLOCK.get(),null);}
     private static DeferredBlock<LiquidBlock> liquid(String n, DeferredHolder<Fluid, FlowingFluid> f) {
         return BLOCKS.register(n, () -> new LiquidBlock(f.get(),
             BlockBehaviour.Properties.ofFullCopy(Blocks.WATER).mapColor(MapColor.WATER)
@@ -92,7 +94,6 @@ public final class ThermalFluids {
     public static final DeferredItem<BucketItem> COLD_BUCKET = bucket("cold_water_bucket", COLD);
     public static final DeferredItem<BucketItem> ICE_BUCKET = bucket("ice_water_bucket", ICE);
     public static final DeferredItem<BucketItem> SCALDING_BUCKET = bucket("scalding_water_bucket", SCALDING);
-    public static final DeferredItem<BucketItem> STEAM_BUCKET = bucket("steam_bucket", STEAM);
     public static final DeferredItem<Item> CRUSHED_ICE = ITEMS.registerSimpleItem("crushed_ice");
     public static void register(IEventBus bus) {
         TYPES.register(bus); FLUIDS.register(bus); BLOCKS.register(bus); ITEMS.register(bus);

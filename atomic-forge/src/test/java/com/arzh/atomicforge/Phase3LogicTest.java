@@ -40,8 +40,8 @@ class Phase3LogicTest {
         assertTrue(Membership.changed(List.of("a"), List.of("a", "b")));
     }
     @Test void guiTextCompact() {
-        assertEquals("64000/64000 mB", GuiEncoding.fluidText(64000, 64000));
-        assertEquals("0/4000000 FE", GuiEncoding.energyText(0, 4000000));
+        assertEquals("64k/64k mB", GuiEncoding.fluidText(64000, 64000));
+        assertEquals("0/4M FE", GuiEncoding.energyText(0, 4000000));
         // Longest fluid line fits the 160px info column (~6px/char).
         assertTrue(("Fluid out: " + GuiEncoding.fluidText(64000, 64000)).length() * 6 <= 170);
     }

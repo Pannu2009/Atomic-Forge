@@ -75,9 +75,9 @@ public class TransmutationCategory
             recipe.durationTicks() / 20), 44, 54, color, false);
         graphics.drawString(font, Component.translatable("jei.atomicforge.ring",
             recipe.minRing(), recipe.minRing()), 44, 66, color, false);
-        recipe.fluidInput().ifPresent(f -> graphics.drawString(font,
-            Component.translatable("jei.atomicforge.fluid", f.amount()),
-            44, 78, color, false));
+        graphics.drawString(font, Component.translatable(
+            "jei.atomicforge.pressure", (int) recipe.requiredPressure()),
+            44, 78, color, false);
     }
     @Override public ResourceLocation getRegistryName(
             RecipeHolder<TransmutationRecipe> holder) {

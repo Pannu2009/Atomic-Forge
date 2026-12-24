@@ -37,7 +37,6 @@
   "item.atomicforge.cold_water_bucket": "Cold Water Bucket",
   "item.atomicforge.ice_water_bucket": "Ice Water Bucket",
   "item.atomicforge.scalding_water_bucket": "Scalding Water Bucket",
-  "item.atomicforge.steam_bucket": "Steam Bucket",
   "fluid.atomicforge.cold_water": "Cold Water",
   "fluid.atomicforge.ice_water": "Ice Water",
   "fluid.atomicforge.scalding_water": "Scalding Water",
@@ -72,5 +71,7 @@
   "jade.atomicforge.unformed": "Not formed",
   "jade.atomicforge.status": "Status: %s",
   "jade.atomicforge.temp": "Temp: %s C",
-  "jade.atomicforge.machine": "%s"
+  "jade.atomicforge.machine": "%s",
+  "jei.atomicforge.machine": "Atomic Forge Machines",
+  "jei.atomicforge.pressure": "Pressure: %s bar"
 }

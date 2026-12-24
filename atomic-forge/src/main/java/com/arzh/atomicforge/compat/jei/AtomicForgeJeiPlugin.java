@@ -19,11 +19,13 @@ public class AtomicForgeJeiPlugin implements IModPlugin {
     }
     @Override public void registerCategories(IRecipeCategoryRegistration registration) {
         registration.addRecipeCategories(
-            new TransmutationCategory(registration.getJeiHelpers().getGuiHelper()));
+            new TransmutationCategory(registration.getJeiHelpers().getGuiHelper()),
+            new MachineCategory(registration.getJeiHelpers().getGuiHelper()));
     }
     @Override public void registerRecipes(IRecipeRegistration registration) {
         registration.addRecipes(TransmutationCategory.TYPE,
             RecipeCatalog.all(Minecraft.getInstance().level));
+        registration.addRecipes(MachineCategory.TYPE, MachineCategory.recipes());
     }
     @Override public void registerRecipeTransferHandlers(
             IRecipeTransferRegistration registration) {
@@ -41,5 +43,12 @@ public class AtomicForgeJeiPlugin implements IModPlugin {
         registration.addRecipeCatalyst(new ItemStack(ModRegistries.ITEM_INPUT_PORT_ITEM.get()), TransmutationCategory.TYPE);
         registration.addRecipeCatalyst(new ItemStack(ModRegistries.FLUID_INPUT_PORT_ITEM.get()), TransmutationCategory.TYPE);
         registration.addRecipeCatalyst(new ItemStack(ModRegistries.STRUCTURAL_FRAME_ITEM.get()), TransmutationCategory.TYPE);
+        registration.addRecipeCatalyst(new ItemStack(com.arzh.atomicforge.registry.Phase7Registries.ICE_CRUSHER_ITEM.get()), MachineCategory.TYPE);
+        registration.addRecipeCatalyst(new ItemStack(com.arzh.atomicforge.registry.Phase7Registries.CHILLER_ITEM.get()), MachineCategory.TYPE);
+        registration.addRecipeCatalyst(new ItemStack(com.arzh.atomicforge.registry.Phase7Registries.COOLING_TANK_ITEM.get()), MachineCategory.TYPE);
+        registration.addRecipeCatalyst(new ItemStack(com.arzh.atomicforge.registry.Phase7Registries.BOILER_ITEM.get()), MachineCategory.TYPE);
+        registration.addRecipeCatalyst(new ItemStack(com.arzh.atomicforge.registry.Phase7Registries.STEAM_TURBINE_ITEM.get()), MachineCategory.TYPE);
+        registration.addRecipeCatalyst(new ItemStack(com.arzh.atomicforge.registry.Phase7Registries.WATER_PUMP_ITEM.get()), MachineCategory.TYPE);
+        registration.addRecipeCatalyst(new ItemStack(com.arzh.atomicforge.registry.Phase7Registries.LAVA_HEAT_GENERATOR_ITEM.get()), MachineCategory.TYPE);
     }
 }

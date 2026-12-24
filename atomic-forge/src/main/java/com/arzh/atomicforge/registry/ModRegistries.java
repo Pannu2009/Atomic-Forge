@@ -171,7 +171,6 @@ public final class ModRegistries {
                 out.accept(Phase7Registries.LAVA_HEAT_GENERATOR_ITEM.get()); out.accept(Phase7Registries.STEAM_TURBINE_ITEM.get());
                 out.accept(ThermalFluids.CRUSHED_ICE.get()); out.accept(ThermalFluids.COLD_BUCKET.get());
                 out.accept(ThermalFluids.ICE_BUCKET.get()); out.accept(ThermalFluids.SCALDING_BUCKET.get());
-                out.accept(ThermalFluids.STEAM_BUCKET.get());
             }).build());
     /** Coil or any port block (non-corner perimeter requirement). */
     public static boolean isCoilOrPort(BlockState state) {
