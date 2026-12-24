@@ -7,6 +7,7 @@ import com.arzh.atomicforge.blockentity.AcceleratorComponentBlockEntity;
 import com.arzh.atomicforge.blockentity.AcceleratorControllerBlockEntity;
 import com.arzh.atomicforge.blockentity.CreativeEnergyInjectorBlockEntity;
 import com.arzh.atomicforge.menu.AcceleratorMenu;
+import com.arzh.atomicforge.recipe.TransmutationRecipe;
 import com.arzh.atomicforge.multiblock.ComponentKind;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -15,6 +16,8 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeSerializer;
+import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -38,6 +41,18 @@ public final class ModRegistries {
         DeferredRegister.create(Registries.MENU, AtomicForge.ID);
     public static final DeferredRegister<CreativeModeTab> TABS =
         DeferredRegister.create(Registries.CREATIVE_MODE_TAB, AtomicForge.ID);
+    public static final DeferredRegister<RecipeType<?>> RECIPE_TYPES =
+        DeferredRegister.create(Registries.RECIPE_TYPE, AtomicForge.ID);
+    public static final DeferredRegister<RecipeSerializer<?>> RECIPE_SERIALIZERS =
+        DeferredRegister.create(Registries.RECIPE_SERIALIZER, AtomicForge.ID);
+    public static final DeferredHolder<RecipeType<?>, RecipeType<TransmutationRecipe>>
+        TRANSMUTATION_TYPE = RECIPE_TYPES.register("transmutation",
+            () -> RecipeType.simple(
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+                    AtomicForge.ID, "transmutation")));
+    public static final DeferredHolder<RecipeSerializer<?>,
+        TransmutationRecipe.Serializer> TRANSMUTATION_SERIALIZER =
+        RECIPE_SERIALIZERS.register("transmutation", TransmutationRecipe.Serializer::new);
     private static BlockBehaviour.Properties props() {
         return BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
             .strength(3.5f, 6f).sound(SoundType.METAL).requiresCorrectToolForDrops();
@@ -135,6 +150,7 @@ public final class ModRegistries {
     public static void register(IEventBus bus) {
         BLOCKS.register(bus); ITEMS.register(bus);
         BLOCK_ENTITIES.register(bus); MENUS.register(bus); TABS.register(bus);
+        RECIPE_TYPES.register(bus); RECIPE_SERIALIZERS.register(bus);
     }
     private ModRegistries() {}
 }

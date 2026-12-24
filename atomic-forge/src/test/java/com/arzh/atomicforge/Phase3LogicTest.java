@@ -3,7 +3,7 @@ import com.arzh.atomicforge.machine.GuiEncoding;
 import com.arzh.atomicforge.machine.Membership;
 import com.arzh.atomicforge.machine.PortCounter;
 import com.arzh.atomicforge.multiblock.ComponentKind;
-import com.arzh.atomicforge.recipe.AcceleratorRecipe;
+import com.arzh.atomicforge.recipe.TransmutationRecipe;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
@@ -30,21 +30,6 @@ class Phase3LogicTest {
         assertEquals(64000, GuiEncoding.decodeFluid(GuiEncoding.fluid(64000)));
         assertTrue(GuiEncoding.fluid(64000) <= Short.MAX_VALUE);
     }
-    @Test void recipesDefinedFor7x7() {
-        assertEquals(6, AcceleratorRecipe.ALL.size());
-        var gold = AcceleratorRecipe.byId("iron_to_gold");
-        assertNotNull(gold);
-        assertEquals("minecraft:iron_ingot", gold.inputItem());
-        assertEquals(8, gold.inputCount());
-        assertEquals("minecraft:gold_ingot", gold.outputItem());
-        assertEquals(7, gold.requiredSize());
-        assertTrue(AcceleratorRecipe.validInputItems().contains("minecraft:coal"));
-        assertFalse(AcceleratorRecipe.validInputItems().contains("minecraft:dirt"));
-        for (var r : AcceleratorRecipe.ALL) {
-            assertTrue(r.energyPerTick() > 0 && r.durationTicks() > 0);
-            assertEquals(r.energyPerTick() * r.durationTicks(), r.totalEnergy());
-        }
-    }
     @Test void membershipOrphansUnlinked() {
         // Audit B4: cells no longer in the structure are orphans.
         assertEquals(List.of("c", "d"),
@@ -61,15 +46,15 @@ class Phase3LogicTest {
         assertTrue(("Fluid out: " + GuiEncoding.fluidText(64000, 64000)).length() * 6 <= 170);
     }
     @Test void outputFitBlocksWhenFull() {
-        assertTrue(AcceleratorRecipe.outputFits(
+        assertTrue(TransmutationRecipe.outputFits(
             new String[]{"", ""}, new int[]{0, 0}, 64, "minecraft:diamond", 1));
-        assertTrue(AcceleratorRecipe.outputFits(
+        assertTrue(TransmutationRecipe.outputFits(
             new String[]{"minecraft:diamond", "minecraft:dirt"},
             new int[]{63, 64}, 64, "minecraft:diamond", 1));
-        assertFalse(AcceleratorRecipe.outputFits(
+        assertFalse(TransmutationRecipe.outputFits(
             new String[]{"minecraft:diamond", "minecraft:dirt"},
             new int[]{64, 64}, 64, "minecraft:diamond", 1));
-        assertFalse(AcceleratorRecipe.outputFits(
+        assertFalse(TransmutationRecipe.outputFits(
             new String[]{"minecraft:dirt", "minecraft:stone"},
             new int[]{1, 1}, 64, "minecraft:diamond", 1));
     }

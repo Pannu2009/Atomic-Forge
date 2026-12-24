@@ -1,0 +1,16 @@
+{
+  "type": "atomicforge:transmutation",
+  "category": "fictional",
+  "input": {
+    "tag": "c:ingots/gold",
+    "count": 8
+  },
+  "output": {
+    "id": "minecraft:netherite_scrap",
+    "count": 1
+  },
+  "energy_per_tick": 3000,
+  "duration_ticks": 1200,
+  "min_ring": 16,
+  "enabled": false
+}

@@ -10,7 +10,8 @@ import com.arzh.atomicforge.machine.GuiEncoding;
 import com.arzh.atomicforge.machine.Membership;
 import com.arzh.atomicforge.machine.PortCounter;
 import com.arzh.atomicforge.machine.ProcessingLogic;
-import com.arzh.atomicforge.recipe.AcceleratorRecipe;
+import com.arzh.atomicforge.recipe.RecipeCatalog;
+import com.arzh.atomicforge.recipe.TransmutationRecipe;
 import com.arzh.atomicforge.registry.ModRegistries;
 import com.arzh.atomiccore.api.MachineStatus;
 import com.arzh.atomiccore.machine.AbstractMachineBlockEntity;
@@ -32,7 +33,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.Containers;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.minecraft.world.MenuProvider;
@@ -61,10 +61,16 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
     private int lastImportantHash = Integer.MIN_VALUE;
     private long lastPacketTick = -100;
     private boolean contentsDropped = false;
-    // Processing (Phase 3, 7x7 only). Inputs are consumed once at start;
-    // activeRecipeId + elapsed persist in NBT so pause/unload/reload can
-    // neither lose inputs nor generate outputs twice.
+    // Processing (Phase 5, data-driven). Inputs are consumed once at
+    // start; activeRecipeId + consumed snapshot + elapsed persist in NBT
+    // so pause/unload/reload can neither lose inputs nor duplicate outputs.
+    // selectedRecipeId is the player's explicit target (GUI/JEI), persisted
+    // across saves; a recipe removed by datapack reload clears safely.
     private String activeRecipeId = "";
+    private String selectedRecipeId = "";
+    private String activeConsumed = ""; // "itemId=count;..." snapshot
+    private String activeFluidId = "";
+    private int activeFluidAmount = 0;
     private int progressTicks = 0;
     private ProcessingLogic.Detail detail = ProcessingLogic.Detail.INVALID;
     private final int[] guiCache = new int[GuiEncoding.COUNT];
@@ -72,24 +78,41 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
     public AcceleratorControllerBlockEntity(BlockPos pos, BlockState state) {
         super(ModRegistries.CONTROLLER_BE.get(), pos, state,
             new MachineState(4_000_000, 64_000, 250.0, 1200.0), 4);
-        // Phase 3 recipes use water in / water condensate out only.
-        this.state.inputTank.setValidator(s -> s.getFluid() == Fluids.WATER);
-        this.state.outputTank.setValidator(s -> s.getFluid() == Fluids.WATER);
+        // Datapack recipes decide which fluid they need (water by default);
+        // tanks accept any fluid, processing checks the exact fluid id.
     }
-    public AcceleratorRecipe activeRecipe() {
-        return activeRecipeId.isEmpty() ? null : AcceleratorRecipe.byId(activeRecipeId);
+    public net.minecraft.world.item.crafting.RecipeHolder<TransmutationRecipe>
+            activeHolder() {
+        return RecipeCatalog.byId(level, activeRecipeId);
+    }
+    public TransmutationRecipe activeRecipe() {
+        var h = activeHolder(); return h == null ? null : h.value();
+    }
+    public net.minecraft.world.item.crafting.RecipeHolder<TransmutationRecipe>
+            selectedHolder() {
+        return RecipeCatalog.byId(level, selectedRecipeId);
+    }
+    public TransmutationRecipe selectedRecipe() {
+        var h = selectedHolder(); return h == null ? null : h.value();
+    }
+    public String selectedRecipeId() { return selectedRecipeId; }
+    public String activeRecipeId() { return activeRecipeId; }
+    /** Server-validated selection (payload handler checks existence). */
+    public void setSelectedRecipe(String id) {
+        if (level == null || level.isClientSide) return;
+        selectedRecipeId = id == null ? "" : id;
+        lastImportantHash = Integer.MIN_VALUE; // force sync packet
+        setChanged();
     }
     public ProcessingLogic.Detail detail() { return detail; }
     /** Input stacks matching the active recipe cannot be pulled out
      *  mid-process (consumed inputs are already held by the recipe). */
     public boolean isInputLocked(ItemStack stack) {
-        AcceleratorRecipe r = activeRecipe();
-        return r != null && !stack.isEmpty()
-            && BuiltInRegistries.ITEM.getKey(stack.getItem()).toString()
-                .equals(r.inputItem());
+        TransmutationRecipe r = activeRecipe();
+        return r != null && r.input().matches(stack);
     }
     public int progressPercent() {
-        AcceleratorRecipe r = activeRecipe();
+        TransmutationRecipe r = activeRecipe();
         return r == null ? 0 : Math.min(100, progressTicks * 100 / r.durationTicks());
     }
     @Override public MultiblockDefinition definition() {
@@ -117,14 +140,9 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
             if (!stack.isEmpty()) drop(stack.copy());
             inventory.setStackInSlot(slot, ItemStack.EMPTY);
         }
-        AcceleratorRecipe r = activeRecipe();
-        if (r != null) {
-            drop(new ItemStack(item(r.inputItem()), r.inputCount()));
-            dropWaterBuckets(r.fluidInAmount());
-            activeRecipeId = ""; progressTicks = 0;
-        }
-        dropWaterBuckets(state.inputTank.getFluidAmount());
-        dropWaterBuckets(state.outputTank.getFluidAmount());
+        if (!activeRecipeId.isEmpty()) refundActive(true);
+        dropFluidBuckets(state.inputTank.getFluid());
+        dropFluidBuckets(state.outputTank.getFluid());
         state.inputTank.setFluid(net.neoforged.neoforge.fluids.FluidStack.EMPTY);
         state.outputTank.setFluid(net.neoforged.neoforge.fluids.FluidStack.EMPTY);
         List<BlockPos> cells = linkedCells;
@@ -143,8 +161,38 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
             Containers.dropItemStack(level, worldPosition.getX() + 0.5,
                 worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5, stack);
     }
-    private void dropWaterBuckets(int mb) {
-        for (int i = 0; i < mb / 1000; i++) drop(new ItemStack(Items.WATER_BUCKET));
+    private void dropFluidBuckets(FluidStack fluid) {
+        if (fluid.isEmpty()) return;
+        Item bucket = fluid.getFluid().getBucket();
+        if (bucket == Items.AIR) return;
+        for (int i = 0; i < fluid.getAmount() / 1000; i++)
+            drop(new ItemStack(bucket));
+    }
+    /** Refund the active recipe's consumed snapshot exactly once.
+     *  Used on controller break and when a datapack reload removes the
+     *  active recipe, so consumed inputs are never silently lost. */
+    private void refundActive(boolean dropDirectly) {
+        for (String part : activeConsumed.split(";")) {
+            if (part.isBlank()) continue;
+            int eq = part.lastIndexOf('=');
+            if (eq <= 0) continue;
+            Item it = item(part.substring(0, eq));
+            int count = Integer.parseInt(part.substring(eq + 1));
+            ItemStack stack = new ItemStack(it, count);
+            if (!dropDirectly) {
+                // Back into input slots first, overflow drops.
+                for (int s = 0; s < 2 && !stack.isEmpty(); s++)
+                    stack = inventory.insertItem(s, stack, false);
+            }
+            if (!stack.isEmpty()) drop(stack);
+        }
+        if (activeFluidAmount >= 1000 && !activeFluidId.isEmpty()) {
+            var fluid = BuiltInRegistries.FLUID.get(
+                ResourceLocation.parse(activeFluidId));
+            dropFluidBuckets(new FluidStack(fluid, activeFluidAmount));
+        }
+        activeRecipeId = ""; activeConsumed = "";
+        activeFluidId = ""; activeFluidAmount = 0; progressTicks = 0;
     }
     /** Force pipes to re-query capabilities after formation/link changes
      *  instead of keeping a stale cached handler (audit B1). */
@@ -160,11 +208,22 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         if (!running) state.temperature.driftToAmbient(0.05);
         if (!state.formed) state.pressure.remove(0.1);
     }
-    /** Transactional processing. Returns true while actively running. */
+    /** Transactional processing. Returns true while actively running.
+     *  Server-authoritative: recipes come from the server datapack
+     *  catalogue, only the explicitly selected recipe can start, larger
+     *  rings run smaller-ring recipes, and a too-small ring never runs. */
     private boolean processTick() {
-        AcceleratorRecipe r = activeRecipe();
-        if (!state.formed || formedSize != 7) {
-            // Pause safely: progress + consumed inputs are kept, never lost.
+        // Datapack reload removed/disabled the selected recipe: clear it
+        // safely instead of running a stale definition.
+        if (!selectedRecipeId.isEmpty() && selectedHolder() == null) {
+            selectedRecipeId = ""; setChanged();
+        }
+        // Active recipe removed mid-process: refund consumed inputs.
+        if (!activeRecipeId.isEmpty() && activeHolder() == null) {
+            refundActive(false); setChanged();
+        }
+        TransmutationRecipe r = activeRecipe();
+        if (!state.formed) {
             detail = ProcessingLogic.Detail.INVALID;
             if (r != null) state.status = MachineStatus.PAUSED;
             return false;
@@ -178,32 +237,32 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
                 return false;
             }
             consumeInputs(r); // only after every start condition passed
-            activeRecipeId = r.id(); progressTicks = 0;
+            activeRecipeId = selectedRecipeId; progressTicks = 0;
             setChanged();
+        }
+        if (formedSize < r.minRing()) {
+            detail = ProcessingLogic.Detail.INVALID;
+            state.status = MachineStatus.PAUSED;
+            return false;
         }
         ProcessingLogic.Decision decision = ProcessingLogic.decide(true,
             progressTicks, r.durationTicks(), state.energy.getEnergyStored(),
-            r.energyPerTick(), outputFits(r) && fluidOutputFits(r));
+            r.energyPerTick(), outputFits(r));
         detail = ProcessingLogic.detail(decision, true);
         switch (decision) {
             case PAUSE_OUTPUT -> {
-                // Output full: pause, generate nothing, lose nothing.
                 state.status = MachineStatus.BLOCKED; return false;
             }
             case COMPLETE -> {
-                insertOutput(r);
-                if (r.fluidOutAmount() > 0)
-                    state.outputTank.fill(
-                        new FluidStack(Fluids.WATER, r.fluidOutAmount()),
-                        IFluidHandler.FluidAction.EXECUTE);
-                activeRecipeId = ""; progressTicks = 0;
+                insertOutput(r.output().stack());
+                r.waste().ifPresent(w -> insertOutput(w.stack()));
+                activeRecipeId = ""; activeConsumed = "";
+                activeFluidId = ""; activeFluidAmount = 0; progressTicks = 0;
                 state.status = MachineStatus.IDLE;
                 detail = ProcessingLogic.Detail.IDLE; setChanged();
                 return false;
             }
             case PAUSE_ENERGY -> {
-                // Insufficient energy: progress + inputs preserved, resumes
-                // automatically when power returns.
                 state.status = MachineStatus.PAUSED; return false;
             }
             default -> { }
@@ -220,24 +279,26 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         return true;
     }
     private boolean ingredientsPresent() {
-        for (AcceleratorRecipe r : AcceleratorRecipe.ALL)
-            if (formedSize >= r.requiredSize()
-                    && countInput(item(r.inputItem())) >= r.inputCount())
+        TransmutationRecipe r = selectedRecipe();
+        if (r != null) return countInput(r) >= r.input().count();
+        // No selection yet: ready means "pick a recipe for this input".
+        for (int s = 0; s < 2; s++)
+            if (!RecipeCatalog.forInput(level, inventory.getStackInSlot(s)).isEmpty())
                 return true;
         return false;
     }
     private Item item(String id) {
         return BuiltInRegistries.ITEM.get(ResourceLocation.parse(id));
     }
-    private int countInput(Item item) {
+    private int countInput(TransmutationRecipe r) {
         int n = 0;
         for (int s = 0; s < 2; s++) {
             ItemStack st = inventory.getStackInSlot(s);
-            if (st.is(item)) n += st.getCount();
+            if (r.input().matches(st)) n += st.getCount();
         }
         return n;
     }
-    private boolean outputFits(AcceleratorRecipe r) {
+    private boolean outputFits(TransmutationRecipe r) {
         String[] items = new String[2]; int[] counts = new int[2];
         for (int s = 0; s < 2; s++) {
             ItemStack st = inventory.getStackInSlot(2 + s);
@@ -245,40 +306,62 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
                 BuiltInRegistries.ITEM.getKey(st.getItem()).toString();
             counts[s] = st.getCount();
         }
-        return AcceleratorRecipe.outputFits(items, counts, 64,
-            r.outputItem(), r.outputCount());
-    }
-    private boolean fluidOutputFits(AcceleratorRecipe r) {
-        return r.fluidOutAmount() == 0 || state.outputTank.fill(
-            new FluidStack(Fluids.WATER, r.fluidOutAmount()),
-            IFluidHandler.FluidAction.SIMULATE) == r.fluidOutAmount();
-    }
-    private AcceleratorRecipe findStartableRecipe() {
-        for (AcceleratorRecipe r : AcceleratorRecipe.ALL) {
-            if (formedSize < r.requiredSize()) continue;
-            if (countInput(item(r.inputItem())) < r.inputCount()) continue;
-            if (state.energy.getEnergyStored() < r.energyPerTick()) continue;
-            if (r.fluidInAmount() > 0 && (state.inputTank.getFluidAmount() < r.fluidInAmount()
-                    || state.inputTank.getFluid().getFluid() != Fluids.WATER)) continue;
-            if (!outputFits(r) || !fluidOutputFits(r)) continue;
-            return r;
+        if (!TransmutationRecipe.outputFits(items, counts, 64,
+                r.output().id(), r.output().count())) return false;
+        if (r.waste().isEmpty()) return true;
+        // Simulate output placed, then check waste fits in what remains.
+        int remaining = r.output().count();
+        for (int s = 0; s < 2 && remaining > 0; s++) {
+            if (items[s].isEmpty()) {
+                int put = Math.min(remaining, 64);
+                items[s] = r.output().id(); counts[s] = put; remaining -= put;
+            } else if (items[s].equals(r.output().id())) {
+                int put = Math.min(remaining, 64 - counts[s]);
+                counts[s] += put; remaining -= put;
+            }
         }
-        return null;
+        return TransmutationRecipe.outputFits(items, counts, 64,
+            r.waste().get().id(), r.waste().get().count());
     }
-    private void consumeInputs(AcceleratorRecipe r) {
-        int remaining = r.inputCount(); Item item = item(r.inputItem());
+    /** Only the selected recipe may start: multiple recipes sharing an
+     *  input never auto-pick an unintended transformation. */
+    private TransmutationRecipe findStartableRecipe() {
+        TransmutationRecipe r = selectedRecipe();
+        if (r == null) return null;
+        if (formedSize < r.minRing()) return null;
+        if (countInput(r) < r.input().count()) return null;
+        if (state.energy.getEnergyStored() < r.energyPerTick()) return null;
+        if (r.fluidInput().isPresent()) {
+            var f = r.fluidInput().get();
+            if (state.inputTank.getFluidAmount() < f.amount()
+                    || state.inputTank.getFluid().getFluid() != f.fluidType())
+                return null;
+        }
+        if (!outputFits(r)) return null;
+        return r;
+    }
+    private void consumeInputs(TransmutationRecipe r) {
+        int remaining = r.input().count();
+        StringBuilder snapshot = new StringBuilder();
         for (int s = 0; s < 2 && remaining > 0; s++) {
             ItemStack st = inventory.getStackInSlot(s);
-            if (!st.is(item)) continue;
+            if (!r.input().matches(st)) continue;
             int take = Math.min(remaining, st.getCount());
+            String id = BuiltInRegistries.ITEM.getKey(st.getItem()).toString();
+            if (snapshot.length() > 0) snapshot.append(';');
+            snapshot.append(id).append('=').append(take);
             st.shrink(take); remaining -= take;
             if (st.isEmpty()) inventory.setStackInSlot(s, ItemStack.EMPTY);
         }
-        if (r.fluidInAmount() > 0)
-            state.inputTank.drain(r.fluidInAmount(), IFluidHandler.FluidAction.EXECUTE);
+        activeConsumed = snapshot.toString();
+        if (r.fluidInput().isPresent()) {
+            var f = r.fluidInput().get();
+            state.inputTank.drain(f.amount(), IFluidHandler.FluidAction.EXECUTE);
+            activeFluidId = f.fluid(); activeFluidAmount = f.amount();
+        } else { activeFluidId = ""; activeFluidAmount = 0; }
     }
-    private void insertOutput(AcceleratorRecipe r) {
-        int remaining = r.outputCount(); Item item = item(r.outputItem());
+    private void insertOutput(ItemStack stack) {
+        int remaining = stack.getCount(); Item item = stack.getItem();
         for (int s = 2; s < 4 && remaining > 0; s++) {
             ItemStack st = inventory.getStackInSlot(s);
             if (st.isEmpty()) {
@@ -440,7 +523,8 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
     @Override public void syncIfChanged() {
         if (level == null || level.isClientSide) return;
         int important = formedSize * 31 + (state.formed ? 1 : 0) * 7
-            + state.status.ordinal() * 13 + activeRecipeId.hashCode();
+            + state.status.ordinal() * 13 + activeRecipeId.hashCode() * 31
+            + selectedRecipeId.hashCode();
         for (ComponentKind k : ComponentKind.values())
             if (k.isPort()) important = important * 31 + portCount(k);
         int h = important * 31 + matched * 7 + total
@@ -471,7 +555,8 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         public int get(int i) {
             if (level != null && level.isClientSide)
                 return i >= 0 && i < guiCache.length ? guiCache[i] : 0;
-            AcceleratorRecipe r = activeRecipe();
+            TransmutationRecipe r = activeRecipe();
+            TransmutationRecipe sel = selectedRecipe();
             return switch (i) {
                 case 0 -> GuiEncoding.energyHigh(state.energy.getEnergyStored());
                 case 1 -> GuiEncoding.energyHigh(state.energy.getMaxEnergyStored());
@@ -490,11 +575,14 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
                 case 14 -> GuiEncoding.fluid(state.outputTank.getFluidAmount());
                 case 15 -> total == 0 ? 0 : matched * 100 / total;
                 case 16 -> progressPercent();
-                case 17 -> r == null ? 0 : AcceleratorRecipe.ALL.indexOf(r) + 1;
+                case 17 -> r == null ? 0 : 1; // active flag; ids sync via update tag
                 case 18 -> GuiEncoding.fluid(state.outputTank.getCapacity());
                 case 19 -> GuiEncoding.energyLow(state.energy.getEnergyStored());
                 case 20 -> detail.ordinal();
-                case 21 -> r == null ? 0 : r.energyPerTick();
+                case 21 -> r != null ? r.energyPerTick()
+                    : sel != null ? sel.energyPerTick() : 0;
+                case 22 -> sel == null ? 0 : sel.minRing();
+                case 23 -> sel == null ? 0 : sel.category().ordinal() + 1;
                 default -> 0;
             };
         }
@@ -523,6 +611,10 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         long[] cells = linkedCells.stream().mapToLong(BlockPos::asLong).toArray();
         t.putLongArray("linkedCells", cells);
         t.putString("activeRecipe", activeRecipeId);
+        t.putString("selectedRecipe", selectedRecipeId);
+        t.putString("activeConsumed", activeConsumed);
+        t.putString("activeFluidId", activeFluidId);
+        t.putInt("activeFluidAmount", activeFluidAmount);
         t.putInt("progressTicks", progressTicks);
     }
     @Override protected void loadAdditional(CompoundTag t, HolderLookup.Provider p) {
@@ -536,6 +628,10 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         for (long v : t.getLongArray("linkedCells")) cells.add(BlockPos.of(v));
         linkedCells = List.copyOf(cells);
         activeRecipeId = t.getString("activeRecipe");
+        selectedRecipeId = t.getString("selectedRecipe");
+        activeConsumed = t.getString("activeConsumed");
+        activeFluidId = t.getString("activeFluidId");
+        activeFluidAmount = t.getInt("activeFluidAmount");
         progressTicks = t.getInt("progressTicks");
         revalidateRequested = true;
     }
@@ -546,6 +642,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         for (ComponentKind k : ComponentKind.values())
             if (k.isPort()) t.putInt("ports_" + k.name(), portCount(k));
         t.putString("activeRecipe", activeRecipeId);
+        t.putString("selectedRecipe", selectedRecipeId);
         t.putInt("progressTicks", progressTicks);
         return t;
     }

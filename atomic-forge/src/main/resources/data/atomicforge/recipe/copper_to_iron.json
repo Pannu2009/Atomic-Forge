@@ -1,0 +1,16 @@
+{
+  "type": "atomicforge:transmutation",
+  "category": "nuclear",
+  "input": {
+    "tag": "c:ingots/copper",
+    "count": 4
+  },
+  "output": {
+    "id": "minecraft:iron_ingot",
+    "count": 2
+  },
+  "energy_per_tick": 800,
+  "duration_ticks": 400,
+  "min_ring": 11,
+  "enabled": true
+}

@@ -2,18 +2,19 @@ package com.arzh.atomicforge;
 import com.arzh.atomicforge.blockentity.AcceleratorComponentBlockEntity;
 import com.arzh.atomicforge.blockentity.AcceleratorControllerBlockEntity;
 import com.arzh.atomicforge.machine.PortHandlers;
-import com.arzh.atomicforge.recipe.AcceleratorRecipe;
+import com.arzh.atomicforge.network.SelectRecipePayload;
+import com.arzh.atomicforge.recipe.RecipeCatalog;
 import com.arzh.atomicforge.registry.ModRegistries;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 /**
  * Atomic Forge: standalone tech mod built on Atomic Core.
- * Phase 4: energy + processing, Creative Energy Injector, JEI recipes. No steam.
+ * Phase 5: data-driven transmutation recipes + selection. No steam.
  */
 @Mod(AtomicForge.ID)
 public class AtomicForge {
@@ -21,7 +22,13 @@ public class AtomicForge {
     public AtomicForge(IEventBus bus, ModContainer container) {
         ModRegistries.register(bus);
         container.registerConfig(ModConfig.Type.COMMON, AtomicForgeConfig.SPEC);
+        container.registerConfig(ModConfig.Type.SERVER, AtomicForgeConfig.SERVER_SPEC);
         bus.addListener(this::capabilities);
+        bus.addListener(this::payloads);
+    }
+    private void payloads(RegisterPayloadHandlersEvent e) {
+        e.registrar("1").playToServer(SelectRecipePayload.TYPE,
+            SelectRecipePayload.STREAM_CODEC, SelectRecipePayload::handle);
     }
     private void capabilities(RegisterCapabilitiesEvent e) {
         // Controller capabilities are direction-restricted exactly like the
@@ -38,7 +45,7 @@ public class AtomicForge {
                     be::markTransferChanged, () -> be.state.formed));
         e.registerBlockEntity(Capabilities.ItemHandler.BLOCK,
             ModRegistries.CONTROLLER_BE.get(), (be, side) ->
-                PortHandlers.controllerItems(be.inventory, AtomicForge::validInput,
+                PortHandlers.controllerItems(be.inventory, s -> validInput(be.getLevel(), s),
                     be::markTransferChanged, () -> be.state.formed));
         // Ports delegate to the linked controller's shared state. The
         // handler is returned while linked; every transfer re-checks the
@@ -57,7 +64,7 @@ public class AtomicForge {
                 if (c == null) return null;
                 return switch (be.kind()) {
                     case ITEM_INPUT_PORT -> PortHandlers.inputPort(c.inventory,
-                        AtomicForge::validInput, c::markTransferChanged,
+                        s -> validInput(c.getLevel(), s), c::markTransferChanged,
                         () -> c.state.formed);
                     case ITEM_OUTPUT_PORT -> PortHandlers.extractOnly(c.inventory,
                         c::markTransferChanged, () -> c.state.formed);
@@ -77,8 +84,10 @@ public class AtomicForge {
                 };
             });
     }
-    public static boolean validInput(net.minecraft.world.item.ItemStack stack) {
-        return AcceleratorRecipe.validInputItems().contains(
-            BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
+    /** Valid recipe ingredient per the datapack catalogue (server truth,
+     *  synced copy on clients). */
+    public static boolean validInput(net.minecraft.world.level.Level level,
+            net.minecraft.world.item.ItemStack stack) {
+        return RecipeCatalog.validInput(level, stack);
     }
 }

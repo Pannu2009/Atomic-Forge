@@ -49,11 +49,13 @@ public class AcceleratorMenu extends AbstractContainerMenu {
         addSlots(inv, be.inventory);
         addDataSlots(data);
     }
+    public BlockPos pos() { return pos; }
+    public AcceleratorControllerBlockEntity controller() { return controller; }
     private void addSlots(Inventory inv, IItemHandler machine) {
         for (int i = 0; i < 2; i++)
             addSlot(new SlotItemHandler(machine, i, INPUT_X + i * 18, INPUT_Y) {
                 @Override public boolean mayPlace(ItemStack stack) {
-                    return AtomicForge.validInput(stack);
+                    return AtomicForge.validInput(inv.player.level(), stack);
                 }
                 @Override public boolean mayPickup(Player player) {
                     // Ingredients of the running recipe stay locked in;
@@ -82,7 +84,7 @@ public class AcceleratorMenu extends AbstractContainerMenu {
             // Machine -> player inventory.
             if (!moveItemStackTo(stack, 4, slots.size(), true))
                 return ItemStack.EMPTY;
-        } else if (AtomicForge.validInput(stack)) {
+        } else if (AtomicForge.validInput(player.level(), stack)) {
             // Player -> input slots only.
             if (!moveItemStackTo(stack, 0, 2, false))
                 return ItemStack.EMPTY;

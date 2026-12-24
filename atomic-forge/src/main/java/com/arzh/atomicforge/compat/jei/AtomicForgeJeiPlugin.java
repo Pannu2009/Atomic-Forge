@@ -1,12 +1,14 @@
 package com.arzh.atomicforge.compat.jei;
 import com.arzh.atomicforge.AtomicForge;
-import com.arzh.atomicforge.recipe.AcceleratorRecipe;
+import com.arzh.atomicforge.recipe.RecipeCatalog;
 import com.arzh.atomicforge.registry.ModRegistries;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
+import mezz.jei.api.registration.IRecipeTransferRegistration;
+import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 /** Optional JEI support: only loaded when JEI is installed. */
@@ -20,7 +22,14 @@ public class AtomicForgeJeiPlugin implements IModPlugin {
             new TransmutationCategory(registration.getJeiHelpers().getGuiHelper()));
     }
     @Override public void registerRecipes(IRecipeRegistration registration) {
-        registration.addRecipes(TransmutationCategory.TYPE, AcceleratorRecipe.ALL);
+        registration.addRecipes(TransmutationCategory.TYPE,
+            RecipeCatalog.all(Minecraft.getInstance().level));
+    }
+    @Override public void registerRecipeTransferHandlers(
+            IRecipeTransferRegistration registration) {
+        registration.addRecipeTransferHandler(
+            new TransmutationTransferHandler(registration.getTransferHelper()),
+            TransmutationCategory.TYPE);
     }
     @Override public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
         registration.addRecipeCatalyst(

@@ -1,0 +1,16 @@
+{
+  "type": "atomicforge:transmutation",
+  "category": "chemical",
+  "input": {
+    "tag": "c:ingots/copper",
+    "count": 4
+  },
+  "output": {
+    "id": "minecraft:prismarine_shard",
+    "count": 2
+  },
+  "energy_per_tick": 250,
+  "duration_ticks": 200,
+  "min_ring": 7,
+  "enabled": true
+}

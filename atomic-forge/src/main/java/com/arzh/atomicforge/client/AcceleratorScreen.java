@@ -4,7 +4,17 @@ import com.arzh.atomiccore.client.GuiHelpers;
 import com.arzh.atomicforge.machine.GuiEncoding;
 import com.arzh.atomicforge.machine.ProcessingLogic;
 import com.arzh.atomicforge.menu.AcceleratorMenu;
-import com.arzh.atomicforge.recipe.AcceleratorRecipe;
+import com.arzh.atomicforge.network.SelectRecipePayload;
+import com.arzh.atomicforge.recipe.RecipeCatalog;
+import com.arzh.atomicforge.recipe.TransmutationRecipe;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
@@ -15,9 +25,48 @@ import net.minecraft.world.entity.player.Inventory;
  * bar is a full 8px tall inside the panel.
  */
 public class AcceleratorScreen extends AbstractContainerScreen<AcceleratorMenu> {
+    private Button recipeButton;
     public AcceleratorScreen(AcceleratorMenu menu, Inventory inv, Component title) {
         super(menu, inv, title);
         imageWidth = 248; imageHeight = 248;
+    }
+    @Override protected void init() {
+        super.init();
+        // Recipe selection: cycles valid recipes for the current input
+        // (or all enabled recipes when empty, to pre-select a target).
+        // The server re-validates the choice from the packet.
+        recipeButton = Button.builder(Component.literal("Recipe: none"),
+                b -> cycleRecipe())
+            .bounds(leftPos + 12, topPos + 148, 164, 12).build();
+        addRenderableWidget(recipeButton);
+    }
+    private List<RecipeHolder<TransmutationRecipe>> candidates() {
+        var level = Minecraft.getInstance().level;
+        List<RecipeHolder<TransmutationRecipe>> out = new ArrayList<>();
+        for (int s = 0; s < 2; s++) {
+            ItemStack stack = menu.getSlot(s).getItem();
+            for (var h : RecipeCatalog.forInput(level, stack))
+                if (!out.contains(h)) out.add(h);
+        }
+        if (out.isEmpty()) out.addAll(RecipeCatalog.all(level));
+        return out;
+    }
+    private void cycleRecipe() {
+        List<RecipeHolder<TransmutationRecipe>> list = candidates();
+        String current = menu.controller() == null ? ""
+            : menu.controller().selectedRecipeId();
+        ResourceLocation next = RecipeCatalog.NONE;
+        boolean foundCurrent = current.isEmpty();
+        for (var h : list) {
+            if (foundCurrent) { next = h.id(); break; }
+            if (h.id().toString().equals(current)) foundCurrent = true;
+        }
+        PacketDistributor.sendToServer(new SelectRecipePayload(menu.pos(), next));
+    }
+    private String pretty(String id) {
+        if (id == null || id.isEmpty()) return "none - click to select";
+        String path = id.substring(id.indexOf(':') + 1).replace('_', ' ');
+        return path;
     }
     @Override protected void renderBg(GuiGraphics g, float partial, int mx, int my) {
         GuiHelpers.panel(g, leftPos, topPos, imageWidth, imageHeight);
@@ -61,10 +110,16 @@ public class AcceleratorScreen extends AbstractContainerScreen<AcceleratorMenu> 
             + " item-out:" + d.get(9), x, y + 106);
         line(g, "         fluid-in:" + d.get(10) + " fluid-out:" + d.get(11),
             x, y + 117);
-        String recipe = d.get(17) >= 1 && d.get(17) <= AcceleratorRecipe.ALL.size()
-            ? AcceleratorRecipe.ALL.get(d.get(17) - 1).id() : "none";
-        line(g, "Recipe: " + recipe + "  " + d.get(16) + "%"
-            + (d.get(21) > 0 ? "  " + d.get(21) + " FE/t" : ""), x, y + 130);
+        String selected = menu.controller() == null ? ""
+            : menu.controller().selectedRecipeId();
+        String active = menu.controller() == null ? ""
+            : menu.controller().activeRecipeId();
+        if (recipeButton != null)
+            recipeButton.setMessage(Component.literal("Recipe: " + pretty(selected)
+                + (d.get(22) > 0 ? " (" + d.get(22) + "x" + d.get(22) + "+)" : "")
+                + (d.get(21) > 0 ? " " + d.get(21) + " FE/t" : "")));
+        line(g, (active.isEmpty() ? "" : "Running ") + d.get(16) + "%",
+            leftPos + 182, y + 130);
         // Progress bar: 160 wide, 8 tall, fully inside the panel.
         int barY = y + 141;
         g.fill(x, barY, x + 160, barY + 8, 0xFF0D161A);

@@ -1,0 +1,20 @@
+{
+  "type": "atomicforge:transmutation",
+  "category": "nuclear",
+  "input": {
+    "tag": "c:ingots/iron",
+    "count": 8
+  },
+  "output": {
+    "id": "minecraft:gold_ingot",
+    "count": 1
+  },
+  "energy_per_tick": 1500,
+  "duration_ticks": 800,
+  "min_ring": 11,
+  "enabled": true,
+  "fluid_input": {
+    "fluid": "minecraft:water",
+    "amount": 1000
+  }
+}

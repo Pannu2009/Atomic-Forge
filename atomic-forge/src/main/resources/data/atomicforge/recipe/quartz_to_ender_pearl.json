@@ -1,0 +1,16 @@
+{
+  "type": "atomicforge:transmutation",
+  "category": "fictional",
+  "input": {
+    "item": "minecraft:quartz",
+    "count": 4
+  },
+  "output": {
+    "id": "minecraft:ender_pearl",
+    "count": 1
+  },
+  "energy_per_tick": 1000,
+  "duration_ticks": 500,
+  "min_ring": 11,
+  "enabled": true
+}

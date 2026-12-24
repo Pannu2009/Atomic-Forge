@@ -20,5 +20,10 @@
   "jei.atomicforge.energy": "%s FE (%s FE/t)",
   "jei.atomicforge.time": "Time: %ss",
   "jei.atomicforge.ring": "Ring: %sx%s+",
-  "jei.atomicforge.water": "Water: %s mB"
+  "jei.atomicforge.water": "Water: %s mB",
+  "jei.atomicforge.fluid": "Fluid: %s mB",
+  "jei.atomicforge.category.structural": "Structural",
+  "jei.atomicforge.category.chemical": "Chemical",
+  "jei.atomicforge.category.nuclear": "Nuclear",
+  "jei.atomicforge.category.fictional": "Fictional"
 }

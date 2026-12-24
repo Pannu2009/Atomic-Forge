@@ -1,0 +1,16 @@
+{
+  "type": "atomicforge:transmutation",
+  "category": "chemical",
+  "input": {
+    "tag": "c:ingots/copper",
+    "count": 4
+  },
+  "output": {
+    "id": "minecraft:redstone",
+    "count": 4
+  },
+  "energy_per_tick": 200,
+  "duration_ticks": 160,
+  "min_ring": 7,
+  "enabled": true
+}

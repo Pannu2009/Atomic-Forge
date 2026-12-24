@@ -1,75 +1,67 @@
-# Atomic Forge 0.4.0 — Phase 4: Energy & Processing Build Report
+# Atomic Forge 0.5.0 — Phase 5: Recipe Engine Build Report
 
 Minecraft 1.21.1, NeoForge 21.1.268, Java 21. Atomic Core 1.0.0 required
 separate jar, unchanged, not bundled. JEI optional (API compile-only).
-No steam, boiler, pressure requirement, pump, heat generator, coolant
-production, waste, or 11x11/16x16 processing in this phase.
+No boiler, steam, pump, new ring construction or 3D layout in this phase.
 
 ## Implemented
-- **Creative Energy Injector**: creative-tab only block, no crafting
-  recipe. Right-click (creative) on/off, sneak-right-click cycles rate
-  100 / 1,000 / 5,000 / 20,000 / 100,000 FE/t (default 5,000), action-bar
-  shows rate/state. Pushes FE each tick into adjacent energy
-  capabilities through the normal system (Energy Port included), total
-  capped at rate across neighbours; it exposes no capability of its own,
-  so it cannot bypass the port. Survival players cannot configure it,
-  and an injector not placed by a creative player never generates
-  (`creativePlaced` persisted in NBT). Active/inactive models, facing,
-  light level 9 while actually pushing.
-- **Energy**: existing shared storage via Energy Port (receive-only,
-  formed-only, capability invalidation from 0.3.1 preserved), GUI stored/
-  capacity + current FE/t, consumption per tick, pause on insufficient
-  energy with progress/inputs preserved, auto-resume on power return,
-  never negative (pure `ProcessingLogic`, unit-tested).
-- **Processing**: transactional engine from Phase 3 kept (validate
-  ingredients/output space/energy/fluid before consuming once, NBT
-  active recipe + progress, exactly-once output, output-full pause).
-  Decisions extracted to pure `ProcessingLogic.decide` used by controller.
-- **Recipes** (6, all JEI-visible): 8 coal→diamond, 4 copper→2 iron,
-  8 iron+1000mB water→gold, 8 sugar+1000mB water→4 redstone+500mB,
-  NEW 1 iron→1 gold nugget (200 FE/t, 5s), NEW 4 coal→1 diamond
-  fragment (300 FE/t, 10s; 9 fragments craft 1 diamond). Bulk recipes
-  listed first so they win when enough input is present.
-- **JEI**: optional plugin + Atomic Transmutation category (input,
-  water bucket when needed, output, total FE + FE/t, time, ring size,
-  water mB), catalysts controller/coil/energy port, localized.
-- **GUI**: status detail Idle / Ready / Processing / Paused:
-  Insufficient Energy / Paused: Output Full / Invalid Structure with
-  colour dot, recipe + % + FE/t, clean progress bar, energy gauge,
-  ports, fluids (existing layout kept).
-- **Item handling**: 2 input + 2 output slots kept; valid ingredients
-  only in, take back before processing, running recipe's ingredient
-  locked in GUI, take-only outputs, shift-click both ways, outputs
-  never overwritten (fit checked before start and at completion).
-- **Art**: original graphite/cyan/orange injector textures (front
-  active/inactive, side, top, bottom, 32x32 matching existing assets),
-  blockstates/models/item model, diamond fragment icon;
-  generator source in `tools/gen_phase4_textures.py`. Existing 0.3.1
-  textures untouched.
+- **Datapack recipe type** `atomicforge:transmutation` (registered
+  RecipeType + RecipeSerializer with MapCodec + StreamCodec, so recipes
+  load from datapacks and sync to clients). Schema: category
+  (structural/chemical/nuclear/fictional), input (exactly one of
+  tag/item + count), output id+count, energy_per_tick, duration_ticks,
+  min_ring (7/11/16), optional fluid_input, temperature, pressure,
+  waste, enabled. Serializer validation rejects invalid recipes with
+  readable errors. Fixed outputs only, no percentage system.
+- **Approved catalogue (10)**: 7x7 4 Coal->1 Diamond Fragment
+  (structural, 300 FE/t, 10s), 4 Copper(tag c:ingots/copper)->4 Redstone
+  (chemical, 200, 8s), 4 Copper->2 Prismarine Shard (chemical, 250, 10s),
+  4 Quartz->2 Glowstone Dust (chemical, 200, 8s); 11x11 4 Copper->2 Iron
+  (nuclear, 800, 20s), 8 Iron(tag c:ingots/iron)+1000mB Water->1 Gold
+  (nuclear, 1500, 40s), 4 Quartz->1 Ender Pearl (fictional, 1000, 25s),
+  8 Lapis->1 Blaze Rod (fictional, 900, 20s); 16x16 8 Gold(tag)->1
+  Netherite Scrap (fictional, 3000, 60s, enabled:false in JSON, server
+  config `enableNetheriteRecipe` default false); crafting 9 Fragments
+  -> Diamond. No invented waste quantities; temperature/pressure
+  reserved fields.
+- **Recipe selection**: GUI button cycles valid recipes for the current
+  input (all enabled when empty, for pre-selection), showing ring
+  requirement + FE/t. JEI "+" transfer moves ingredients and sets the
+  target recipe. Selection persists in NBT across saves; the
+  client->server packet is re-validated server-side (controller exists,
+  player in range, recipe exists + enabled). Multiple recipes sharing
+  an input never auto-start; only the selected recipe processes.
+- **Processing**: server-authoritative from the server recipe manager.
+  Larger rings run smaller-ring recipes; too-small ring never runs.
+  Transactional consume-once with consumed snapshot (exact items +
+  fluid) in NBT; output/waste fit, energy and fluid checked before
+  start; pause on output-full / insufficient energy; exactly-once
+  output. Datapack reload removing the selected recipe clears the
+  selection safely; removing the active recipe refunds consumed inputs.
+  Controller break refunds the snapshot (carried from 0.3.1, now exact).
+- **Compatibility**: tag inputs (c:ingots/copper, c:ingots/iron,
+  c:ingots/gold) for modpack unification, datapack add/override/disable,
+  no Almost Unified or other hard dependency. JEI category shows
+  category, FE total + FE/t, time, ring, fluid; catalysts unchanged.
 
 ## Changed/new files
-build.gradle, META-INF/neoforge.mods.toml (0.4.0, optional JEI),
-AtomicForge.java, registry/ModRegistries.java,
-block/CreativeEnergyInjectorBlock.java (new),
-blockentity/CreativeEnergyInjectorBlockEntity.java (new),
-blockentity/AcceleratorControllerBlockEntity.java,
-machine/InjectorLogic.java (new), machine/ProcessingLogic.java (new),
-machine/GuiEncoding.java (22 data values), menu/AcceleratorMenu.java,
-client/AcceleratorScreen.java, recipe/AcceleratorRecipe.java,
-compat/jei/AtomicForgeJeiPlugin.java (new),
-compat/jei/TransmutationCategory.java (new),
-assets: injector blockstate/models/textures, diamond_fragment
-model/texture, lang; data: injector loot table,
-diamond_from_fragments recipe, pickaxe tag;
-tools/gen_phase4_textures.py; tests Phase4LogicTest (new),
-Phase3LogicTest (recipe count 6); README, reports.
+build.gradle + neoforge.mods.toml (0.5.0), AtomicForge.java (payload +
+server config + level-aware validInput), AtomicForgeConfig.java (server
+spec), registry/ModRegistries.java (recipe type/serializer),
+recipe/TransmutationRecipe.java (new), recipe/RecipeCatalog.java (new),
+recipe/AcceleratorRecipe.java (removed, replaced by datapack recipes),
+network/SelectRecipePayload.java (new),
+blockentity/AcceleratorControllerBlockEntity.java (selection, datapack
+processing, snapshot refund), menu/AcceleratorMenu.java,
+client/AcceleratorScreen.java (selection button),
+compat/jei/TransmutationCategory.java (RecipeHolder),
+compat/jei/TransmutationTransferHandler.java (new),
+compat/jei/AtomicForgeJeiPlugin.java, machine/GuiEncoding.java (24),
+data/atomicforge/recipe/*.json (9 transmutation + fragment crafting),
+lang, tests Phase3/4 updated + Phase5RecipeTest (new), README, reports.
 
 ## Known limitations
-- Not boot-tested by builder; Ajay in-game test pending (checklist in
-  TESTING-REPORT.md). JEI display likewise NOT TESTED in-game.
-- Injector restriction is placement-based: placed in creative it keeps
-  generating if the player later switches to survival (by design for
-  testing); survival-placed never generates; survival cannot toggle.
-- 11x11/16x16 form but do not process. Fluids water-only. Pressure
-  display only. Stored FE / sub-1000mB water lost on controller break
-  (carried from 0.3.1, noted).
+- Not boot-tested by builder; in-game checklist in TESTING-REPORT.md.
+- Temperature/pressure fields reserved, not enforced.
+- Waste only when a datapack defines it; no default waste.
+- Stored FE / sub-1000mB fluid lost on controller break (carried).

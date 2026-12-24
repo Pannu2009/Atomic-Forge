@@ -1,6 +1,6 @@
 package com.arzh.atomicforge.compat.jei;
 import com.arzh.atomicforge.AtomicForge;
-import com.arzh.atomicforge.recipe.AcceleratorRecipe;
+import com.arzh.atomicforge.recipe.TransmutationRecipe;
 import com.arzh.atomicforge.registry.ModRegistries;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
@@ -13,15 +13,17 @@ import mezz.jei.api.recipe.category.IRecipeCategory;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-/** JEI category: Atomic Transmutation. Input, output, FE, time, ring. */
-public class TransmutationCategory implements IRecipeCategory<AcceleratorRecipe> {
-    public static final RecipeType<AcceleratorRecipe> TYPE =
-        RecipeType.create(AtomicForge.ID, "transmutation", AcceleratorRecipe.class);
+import net.minecraft.world.item.crafting.RecipeHolder;
+/** JEI category: Atomic Transmutation (datapack recipes). */
+public class TransmutationCategory
+        implements IRecipeCategory<RecipeHolder<TransmutationRecipe>> {
+    public static final RecipeType<RecipeHolder<TransmutationRecipe>> TYPE =
+        RecipeType.create(AtomicForge.ID, "transmutation",
+            (Class<RecipeHolder<TransmutationRecipe>>) (Class<?>) RecipeHolder.class);
     private final IDrawable background;
     private final IDrawable icon;
     public TransmutationCategory(IGuiHelper guiHelper) {
@@ -29,7 +31,7 @@ public class TransmutationCategory implements IRecipeCategory<AcceleratorRecipe>
         this.icon = guiHelper.createDrawableItemStack(
             new ItemStack(ModRegistries.CONTROLLER_ITEM.get()));
     }
-    @Override public RecipeType<AcceleratorRecipe> getRecipeType() { return TYPE; }
+    @Override public RecipeType<RecipeHolder<TransmutationRecipe>> getRecipeType() { return TYPE; }
     @Override public int getWidth() { return 170; }
     @Override public int getHeight() { return 96; }
     @Override public Component getTitle() {
@@ -38,40 +40,47 @@ public class TransmutationCategory implements IRecipeCategory<AcceleratorRecipe>
     @Override @SuppressWarnings("removal")
     public IDrawable getBackground() { return background; }
     @Override public IDrawable getIcon() { return icon; }
-    private static ItemStack stack(String id, int count) {
-        return new ItemStack(
-            BuiltInRegistries.ITEM.get(ResourceLocation.parse(id)), count);
-    }
     @Override public void setRecipe(IRecipeLayoutBuilder builder,
-            AcceleratorRecipe recipe, IFocusGroup focuses) {
+            RecipeHolder<TransmutationRecipe> holder, IFocusGroup focuses) {
+        TransmutationRecipe recipe = holder.value();
         builder.addSlot(RecipeIngredientRole.INPUT, 12, 14)
-            .addItemStack(stack(recipe.inputItem(), recipe.inputCount()));
-        if (recipe.fluidInAmount() > 0)
+            .addItemStacks(recipe.input().displayStacks());
+        recipe.fluidInput().ifPresent(f -> {
+            var bucket = f.fluidType().getBucket();
             builder.addSlot(RecipeIngredientRole.INPUT, 12, 40)
-                .addItemStack(new ItemStack(Items.WATER_BUCKET));
+                .addItemStack(new ItemStack(bucket == Items.AIR ? Items.BUCKET : bucket));
+        });
         builder.addSlot(RecipeIngredientRole.OUTPUT, 132, 14)
-            .addItemStack(stack(recipe.outputItem(), recipe.outputCount()));
+            .addItemStack(recipe.output().stack());
+        recipe.waste().ifPresent(w -> builder
+            .addSlot(RecipeIngredientRole.OUTPUT, 132, 40)
+            .addItemStack(w.stack()));
     }
-    @Override public void draw(AcceleratorRecipe recipe, IRecipeSlotsView slotsView,
-            GuiGraphics graphics, double mouseX, double mouseY) {
+    @Override public void draw(RecipeHolder<TransmutationRecipe> holder,
+            IRecipeSlotsView slotsView, GuiGraphics graphics,
+            double mouseX, double mouseY) {
+        TransmutationRecipe recipe = holder.value();
         Font font = Minecraft.getInstance().font;
         graphics.fill(44, 21, 116, 25, 0xFF46586B);
         graphics.fill(116, 18, 124, 28, 0xFF22D3EE);
         int color = 0xFF404040;
         graphics.drawString(font, Component.translatable("jei.atomicforge.input"), 12, 2, color, false);
         graphics.drawString(font, Component.translatable("jei.atomicforge.output"), 132, 2, color, false);
+        graphics.drawString(font, Component.translatable(
+            "jei.atomicforge.category." + recipe.category().name().toLowerCase()),
+            44, 30, color, false);
         graphics.drawString(font, Component.translatable("jei.atomicforge.energy",
-            recipe.totalEnergy(), recipe.energyPerTick()), 44, 36, color, false);
+            recipe.totalEnergy(), recipe.energyPerTick()), 44, 42, color, false);
         graphics.drawString(font, Component.translatable("jei.atomicforge.time",
-            recipe.durationTicks() / 20), 44, 48, color, false);
+            recipe.durationTicks() / 20), 44, 54, color, false);
         graphics.drawString(font, Component.translatable("jei.atomicforge.ring",
-            recipe.requiredSize(), recipe.requiredSize()), 44, 60, color, false);
-        if (recipe.fluidInAmount() > 0)
-            graphics.drawString(font, Component.translatable("jei.atomicforge.water",
-                recipe.fluidInAmount()), 44, 72, color, false);
+            recipe.minRing(), recipe.minRing()), 44, 66, color, false);
+        recipe.fluidInput().ifPresent(f -> graphics.drawString(font,
+            Component.translatable("jei.atomicforge.fluid", f.amount()),
+            44, 78, color, false));
     }
-    @Override public ResourceLocation getRegistryName(AcceleratorRecipe recipe) {
-        return ResourceLocation.fromNamespaceAndPath(AtomicForge.ID,
-            "transmutation/" + recipe.id());
+    @Override public ResourceLocation getRegistryName(
+            RecipeHolder<TransmutationRecipe> holder) {
+        return holder.id();
     }
 }
