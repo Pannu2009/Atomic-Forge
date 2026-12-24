@@ -173,7 +173,6 @@ public class AcceleratorScreen extends AbstractContainerScreen<AcceleratorMenu> 
         super.render(g, mx, my, partial);
         if (listOpen) {
             List<RecipeHolder<TransmutationRecipe>> list = candidates();
-            tank(g, "Steam", 91, d.get(32), d.get(33), "", GuiTheme.ORANGE);
         String selected = menu.controller() == null ? ""
                 : menu.controller().selectedRecipeId();
             int lx = listX(), ly = listY(), lh = 14 + list.size() * ROW_H + 2;
