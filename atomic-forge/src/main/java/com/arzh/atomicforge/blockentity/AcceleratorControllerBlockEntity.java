@@ -122,9 +122,6 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
     }
     public int formedSize() { return formedSize; }
     public boolean isFormed() { return state.formed; }
-    @Override public net.minecraft.world.phys.AABB getRenderBoundingBox() {
-        return new net.minecraft.world.phys.AABB(worldPosition).inflate(18);
-    }
     public int portCount(ComponentKind kind) { return portCounts.getOrDefault(kind, 0); }
     public void requestRevalidate() { revalidateRequested = true; }
     /** A pipe/port transfer changed shared state: mark dirty so it saves

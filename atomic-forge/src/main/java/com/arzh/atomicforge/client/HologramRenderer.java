@@ -21,6 +21,10 @@ public class HologramRenderer
     @Override public boolean shouldRenderOffScreen(
             AcceleratorControllerBlockEntity be) { return true; }
     @Override public int getViewDistance() { return 128; }
+    @Override public net.minecraft.world.phys.AABB getRenderBoundingBox(
+            AcceleratorControllerBlockEntity be) {
+        return new net.minecraft.world.phys.AABB(be.getBlockPos()).inflate(18);
+    }
     @Override public void render(AcceleratorControllerBlockEntity be,
             float partial, PoseStack pose, MultiBufferSource buffers,
             int light, int overlay) {
