@@ -9,6 +9,13 @@
     "atomicforge:item_output_port",
     "atomicforge:fluid_input_port",
     "atomicforge:fluid_output_port",
-    "atomicforge:creative_energy_injector"
+    "atomicforge:creative_energy_injector",
+    "atomicforge:boiler",
+    "atomicforge:chiller",
+    "atomicforge:cooling_tank",
+    "atomicforge:ice_crusher",
+    "atomicforge:water_pump",
+    "atomicforge:lava_heat_generator",
+    "atomicforge:atomic_glass"
   ]
 }

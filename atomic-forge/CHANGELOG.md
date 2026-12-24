@@ -29,3 +29,4 @@
 - Thermal engineering, steam, blueprint, particles.
 ## 0.6.1
 - Vision textures, 1-coil-layer 7x7, hologram orb.
+- Review fixes: Phase-7 machines + Atomic Glass now mineable with pickaxe (dropped nothing before); upgrades refunded on controller break; recipe fluid tank rejects non-water (no permanent jam); Jade pressure syncs steam tank; Patchouli glass/pressure text corrected; ambient hum no longer spams at low speed; swarm fades instead of popping.

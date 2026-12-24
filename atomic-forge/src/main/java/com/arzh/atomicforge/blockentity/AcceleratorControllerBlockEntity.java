@@ -116,6 +116,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
                 if(!state.formed) return 0;
                 boolean gradeOk = formedSize<=7 ? f.getFluid()==ThermalFluids.COLD.get()||f.getFluid()==ThermalFluids.ICE.get() : f.getFluid()==ThermalFluids.ICE.get();
                 if(coolantTank.isFluidValid(f)&&!gradeOk) return 0;
+                if(!steamTank.isFluidValid(f)&&!coolantTank.isFluidValid(f)&&f.getFluid()!=net.minecraft.world.level.material.Fluids.WATER) return 0; // recipe tank: water only, no permanent jam
                 int n = steamTank.isFluidValid(f)?steamTank.fill(f,a):coolantTank.isFluidValid(f)?coolantTank.fill(f,a):state.inputTank.fill(f,a); if(a.execute()&&n>0) syncSteamPressure();
                 if(a.execute()&&n>0) markTransferChanged(); return n;}
             public FluidStack drain(FluidStack f,FluidAction a){return FluidStack.EMPTY;}
@@ -199,6 +200,11 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
             inventory.setStackInSlot(slot, ItemStack.EMPTY);
         }
         if (!activeRecipeId.isEmpty()) refundActive(true);
+        // Refund installed upgrades so breaking the controller loses nothing.
+        if (speedUpgrades > 0) drop(new ItemStack(com.arzh.atomicforge.registry.ModRegistries.SPEED_UPGRADE.get(), speedUpgrades));
+        if (efficiencyUpgrades > 0) drop(new ItemStack(com.arzh.atomicforge.registry.ModRegistries.EFFICIENCY_UPGRADE.get(), efficiencyUpgrades));
+        if (coolantUpgrades > 0) drop(new ItemStack(com.arzh.atomicforge.registry.ModRegistries.COOLANT_UPGRADE.get(), coolantUpgrades));
+        speedUpgrades = efficiencyUpgrades = coolantUpgrades = 0;
         dropFluidBuckets(state.inputTank.getFluid());
         dropFluidBuckets(state.outputTank.getFluid()); dropFluidBuckets(coolantTank.getFluid()); dropFluidBuckets(steamTank.getFluid());
         state.inputTank.setFluid(net.neoforged.neoforge.fluids.FluidStack.EMPTY);
@@ -400,8 +406,8 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         progressRemainder += speed;
         int advance = (int) progressRemainder;
         progressRemainder -= advance;
-        progressTicks += advance;
-        if(progressTicks%40==0) playSound(SoundEvents.BEACON_AMBIENT,0.22f,1.0f+progressPercent()/100f); // hum rises as charge builds
+        int prevProgress = progressTicks; progressTicks += advance;
+        if(progressTicks/40 != prevProgress/40) playSound(SoundEvents.BEACON_AMBIENT,0.22f,1.0f+progressPercent()/100f); // hum rises as charge builds, once per 40 ticks
         detail = ProcessingLogic.Detail.PROCESSING;
         state.status = MachineStatus.RUNNING;
         
@@ -811,6 +817,8 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         t.putString("selectedRecipe", selectedRecipeId);
         t.putInt("progressTicks", progressTicks);
         t.putInt("detail", detail.ordinal());
+        t.put("steamTank", steamTank.writeToNBT(p, new CompoundTag()));
+        t.put("coolantTank", coolantTank.writeToNBT(p, new CompoundTag()));
         return t;
     }
 }

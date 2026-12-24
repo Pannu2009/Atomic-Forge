@@ -23,7 +23,8 @@ public final class RecipeCatalog {
     /** Fallback inputs before datapack recipes sync to a client. */
     private static final Set<String> FALLBACK_INPUTS = Set.of(
         "minecraft:coal", "minecraft:copper_ingot", "minecraft:quartz",
-        "minecraft:iron_ingot", "minecraft:lapis_lazuli", "minecraft:gold_ingot");
+        "minecraft:iron_ingot", "minecraft:lapis_lazuli", "minecraft:gold_ingot",
+        "minecraft:redstone", "minecraft:amethyst_shard", "minecraft:prismarine_crystals");
     private RecipeCatalog() {}
     /** Enabled in JSON, or the netherite recipe switched on by server config. */
     public static boolean effectiveEnabled(RecipeHolder<TransmutationRecipe> holder) {

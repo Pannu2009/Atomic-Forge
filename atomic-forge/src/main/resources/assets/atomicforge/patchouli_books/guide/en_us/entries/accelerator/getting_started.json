@@ -6,7 +6,7 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "The accelerator is a hollow 3D ring. Every size is built the same way:$(br2)$(li)$(bold)Floor:$( ) a full square of Structural Frame.$(li)$(bold)Coil layer(s):$( ) a perimeter ring directly on the floor - 1 layer (7x7), 2 (11x11), 3 (16x16). Corners are Frame; every other perimeter cell is a Coil or any Port.$(li)$(bold)Controller:$( ) front-centre of the first coil layer, facing out. On 16x16 either centre cell works.$(li)$(bold)Pillars + top ring:$( ) Frame corners rise to a Frame perimeter ring on top. Sides above the coils stay open.$(li)$(bold)Chamber:$( ) the inside must stay empty - the hologram orb floats there once formed."
+      "text": "The accelerator is a hollow 3D ring. Every size is built the same way:$(br2)$(li)$(bold)Floor:$( ) a full square of Structural Frame.$(li)$(bold)Coil layer(s):$( ) a perimeter ring directly on the floor - 1 layer (7x7), 2 (11x11), 3 (16x16). Corners are Frame; every other perimeter cell is a Coil or any Port.$(li)$(bold)Controller:$( ) front-centre of the first coil layer, facing out. On 16x16 either centre cell works.$(li)$(bold)Pillars + top ring:$( ) Frame corners rise to a Frame perimeter ring on top.$(li)$(bold)Atomic Glass:$( ) fill every side above the coils and the whole roof with Atomic Glass - required to form.$(li)$(bold)Chamber:$( ) the inside must stay empty - the hologram orb floats there once formed."
     },
     {
       "type": "patchouli:text",

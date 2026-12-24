@@ -125,8 +125,8 @@ public class HologramRenderer
 
         VertexConsumer glow = buffers.getBuffer(Types.GLOW);
         globe(c, glow, r * 1.02f, half * 0.006f, time);
-        disc(c, glow, new Vector3f(), r * 0.85f, 30, 180, 230, running ? 110 : 70);
-        disc(c, glow, new Vector3f(), r * 0.48f, 110, 230, 255, running ? 190 : 130);
+        disc(c, glow, new Vector3f(), r * 0.85f, 30, 180, 230, (int) (70 + 40 * anim.runBlend));
+        disc(c, glow, new Vector3f(), r * 0.48f, 110, 230, 255, (int) (130 + 60 * anim.runBlend));
         disc(c, glow, new Vector3f(), r * 0.22f, 255, 255, 255, 255);
         for (int i = 0; i < 3; i++) {
             orbit(c, glow, i, half, time, 0.022f, 45);
@@ -134,7 +134,7 @@ public class HologramRenderer
         }
         float halfWidth = n == 7 ? 2.5f : n == 11 ? 4.5f : 7f;
         particles(c, glow, AcceleratorParticles.update(be, be.getLevel().getGameTime(),
-            running, halfWidth, half), partial, half, bob, running);
+            running, halfWidth, half), partial, half, bob, running, anim.runBlend);
         if (running) progressRing(c, glow, half, bob, r, be.progressPercent() / 100f);
         pose.popPose();
     }
@@ -224,9 +224,12 @@ public class HologramRenderer
 
     /** The orbiting swarm, drawn as short streaks with a bright head. */
     private void particles(Ctx c, VertexConsumer vc, AcceleratorParticles.Swarm swarm,
-            float partial, float half, float bob, boolean running) {
+            float partial, float half, float bob, boolean running, float runBlend) {
+        float visible = 24f + 72f * runBlend; // swarm fades in/out, no count pop
         float width = 0.012f + half * 0.008f;
         for (int i = 0; i < swarm.count; i++) {
+            float fade = Math.min(1f, Math.max(0f, (visible - i) / 6f));
+            if (fade <= 0f) continue;
             float[] a = swarm.prev[i], b = swarm.pos[i];
             float dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
             // The pose is centred on the bobbing orb; the swarm is not.
@@ -235,8 +238,8 @@ public class HologramRenderer
             Vector3f tail = new Vector3f(head).sub(new Vector3f(dx, dy, dz).mul(2.5f));
             boolean warm = running && i % 4 == 0;
             int red = warm ? 200 : 150, green = warm ? 140 : 240, blue = 255;
-            line(c, vc, tail, head, width, red, green, blue, 0, 220);
-            disc(c, vc, head, width * 2.2f, red, green, blue, 230);
+            line(c, vc, tail, head, width, red, green, blue, 0, (int) (220 * fade));
+            disc(c, vc, head, width * 2.2f, red, green, blue, (int) (230 * fade));
         }
     }
 

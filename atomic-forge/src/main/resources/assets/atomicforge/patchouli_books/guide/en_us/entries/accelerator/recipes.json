@@ -6,7 +6,7 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Outputs are fixed - no percentages. If several recipes share an input, pick one in the controller GUI (or JEI $(bold)+$()); nothing auto-starts.$(br2)$(bold)7x7:$( ) 4 Coal -> Diamond Fragment (300 FE/t, 10s); 4 Copper -> 4 Redstone (200, 8s); 4 Copper -> 2 Prismarine Shards (250, 10s); 4 Quartz -> 2 Glowstone Dust (200, 8s); 8 Redstone -> Lapis Lazuli (300, 15s)."
+      "text": "Outputs are fixed - no percentages. If several recipes share an input, pick one in the controller GUI (or JEI $(bold)+$()); nothing auto-starts.$(br2)$(bold)7x7:$( ) 4 Coal -> Diamond Fragment (300 FE/t, 10s); 4 Copper -> 4 Redstone (200, 8s); 4 Copper -> 2 Prismarine Shards (250, 10s); 4 Quartz -> 2 Glowstone Dust (200, 8s); 8 Redstone -> Lapis Lazuli (300, 15s). $(br2)$(bold)Pressure:$( ) every recipe needs steam pressure (20-100 bar, shown in JEI). Feed steam from a Boiler through a Fluid Input Port (external pipes such as Pipez work); 100 mB steam = 1 bar."
     },
     {
       "type": "patchouli:text",
