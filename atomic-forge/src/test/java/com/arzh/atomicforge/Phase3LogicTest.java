@@ -3,7 +3,6 @@ import com.arzh.atomicforge.machine.GuiEncoding;
 import com.arzh.atomicforge.machine.Membership;
 import com.arzh.atomicforge.machine.PortCounter;
 import com.arzh.atomicforge.multiblock.ComponentKind;
-import com.arzh.atomicforge.recipe.TransmutationRecipe;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
@@ -46,15 +45,15 @@ class Phase3LogicTest {
         assertTrue(("Fluid out: " + GuiEncoding.fluidText(64000, 64000)).length() * 6 <= 170);
     }
     @Test void outputFitBlocksWhenFull() {
-        assertTrue(TransmutationRecipe.outputFits(
+        assertTrue(ProcessingLogic.outputFits(
             new String[]{"", ""}, new int[]{0, 0}, 64, "minecraft:diamond", 1));
-        assertTrue(TransmutationRecipe.outputFits(
+        assertTrue(ProcessingLogic.outputFits(
             new String[]{"minecraft:diamond", "minecraft:dirt"},
             new int[]{63, 64}, 64, "minecraft:diamond", 1));
-        assertFalse(TransmutationRecipe.outputFits(
+        assertFalse(ProcessingLogic.outputFits(
             new String[]{"minecraft:diamond", "minecraft:dirt"},
             new int[]{64, 64}, 64, "minecraft:diamond", 1));
-        assertFalse(TransmutationRecipe.outputFits(
+        assertFalse(ProcessingLogic.outputFits(
             new String[]{"minecraft:dirt", "minecraft:stone"},
             new int[]{1, 1}, 64, "minecraft:diamond", 1));
     }

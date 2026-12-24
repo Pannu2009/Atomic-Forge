@@ -306,7 +306,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
                 BuiltInRegistries.ITEM.getKey(st.getItem()).toString();
             counts[s] = st.getCount();
         }
-        if (!TransmutationRecipe.outputFits(items, counts, 64,
+        if (!ProcessingLogic.outputFits(items, counts, 64,
                 r.output().id(), r.output().count())) return false;
         if (r.waste().isEmpty()) return true;
         // Simulate output placed, then check waste fits in what remains.
@@ -320,7 +320,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
                 counts[s] += put; remaining -= put;
             }
         }
-        return TransmutationRecipe.outputFits(items, counts, 64,
+        return ProcessingLogic.outputFits(items, counts, 64,
             r.waste().get().id(), r.waste().get().count());
     }
     /** Only the selected recipe may start: multiple recipes sharing an

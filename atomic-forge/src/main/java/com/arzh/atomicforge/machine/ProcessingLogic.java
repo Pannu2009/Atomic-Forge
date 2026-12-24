@@ -33,6 +33,19 @@ public final class ProcessingLogic {
             case COMPLETE -> Detail.READY;
         };
     }
+    /** Pure output-fit check across output slots. */
+    public static boolean outputFits(String[] slotItems, int[] slotCounts,
+            int slotLimit, String outItem, int outCount) {
+        int remaining = outCount;
+        for (int i = 0; i < slotItems.length; i++) {
+            if (slotItems[i] == null || slotItems[i].isEmpty())
+                remaining -= Math.min(remaining, slotLimit);
+            else if (slotItems[i].equals(outItem))
+                remaining -= Math.min(remaining, slotLimit - slotCounts[i]);
+            if (remaining <= 0) return true;
+        }
+        return remaining <= 0;
+    }
     /** Energy after one running tick; never negative, no duplication. */
     public static int energyAfterTick(int stored, int perTick) {
         return stored < perTick ? stored : stored - perTick;
