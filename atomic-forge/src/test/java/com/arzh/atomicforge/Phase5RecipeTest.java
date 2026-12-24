@@ -58,18 +58,19 @@ class Phase5RecipeTest {
         assertEquals("minecraft:crafting_shaped", craft.get("type").getAsString());
     }
     @Test void validationReadableErrors() {
-        var bad = new TransmutationRecipe(TransmutationRecipe.Category.NUCLEAR,
-            new TransmutationRecipe.InputSpec(Optional.of("c:ingots/copper"),
-                Optional.of("minecraft:copper_ingot"), 0),
-            new TransmutationRecipe.OutputSpec("minecraft:iron_ingot", 2),
-            -5, 0, 9, Optional.empty(), Optional.of(-1.0), Optional.empty(),
-            Optional.empty(), true);
-        var errors = bad.validate();
-        assertTrue(errors.stream().anyMatch(s -> s.contains("exactly one")));
-        assertTrue(errors.stream().anyMatch(s -> s.contains("input.count")));
-        assertTrue(errors.stream().anyMatch(s -> s.contains("energy_per_tick")));
-        assertTrue(errors.stream().anyMatch(s -> s.contains("min_ring")));
-        assertTrue(errors.stream().anyMatch(s -> s.contains("temperature")));
+        var ex = assertThrows(IllegalArgumentException.class, () ->
+            new TransmutationRecipe(TransmutationRecipe.Category.NUCLEAR,
+                new TransmutationRecipe.InputSpec(Optional.of("c:ingots/copper"),
+                    Optional.of("minecraft:copper_ingot"), 0),
+                new TransmutationRecipe.OutputSpec("minecraft:iron_ingot", 2),
+                -5, 0, 9, Optional.empty(), Optional.of(-1.0), Optional.empty(),
+                Optional.empty(), true));
+        String msg = ex.getMessage();
+        assertTrue(msg.contains("exactly one"), msg);
+        assertTrue(msg.contains("input.count"), msg);
+        assertTrue(msg.contains("energy_per_tick"), msg);
+        assertTrue(msg.contains("min_ring"), msg);
+        assertTrue(msg.contains("temperature"), msg);
     }
     @Test void ringGateLargerRunsSmaller() {
         // Controller rule: formedSize >= minRing.
