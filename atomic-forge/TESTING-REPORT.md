@@ -1,4 +1,4 @@
-# Atomic Forge 1.0.1 Testing Report
-PASS (CI): compile + JUnit incl. glass counts 65/189/420, totals 170/442/932, heat slowdown factors, idle drain.
-NOT TESTED runtime: boot, GUI layout in-game, Jade, pressurizing, glass formation, hologram, multiplayer.
-Ajay test: add tinted glass sides+roof to 7x7, form, Jade status, GUI, copper pressurizes to 20 bar then runs, idle drain, place glass against frame, machine GUIs.
+# Atomic Forge 1.0.2 Testing Report
+PASS: CI compile + JUnit (see Actions run for this release).
+NOT TESTED runtime: boot, GUI overlap in game, steam pressure via Pipez/boiler, Atomic Glass formation, connected textures, hologram particles, multiplayer.
+Ajay test: replace tinted glass with Atomic Glass, form 7x7, feed steam through fluid input port to 20 bar, run copper, check GUI/steam row, creative tab has no pipe/turbine/wrench.

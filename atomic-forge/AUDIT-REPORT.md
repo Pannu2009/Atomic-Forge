@@ -1,6 +1,5 @@
-# Atomic Forge 1.0.1 Audit Report
-- Jade Invalid bug: detail was never synced to client; now saved + update-tagged + in sync hash.
-- Placement bug: GUI opened on any click; now empty-hand only, holding a block places it.
-- Pressure gate checked before consuming inputs; compressor costs FE; reaction consumes pressure.
-- Temp GUI encoding split (100k overflows short x10); compact number text.
-- Known: pressure/temp values are first balance pass; runtime unverified.
+# Atomic Forge 1.0.2 Audit Report
+- Grep clean: steam_pipe, steam_turbine, wrench, FE compressor pressure.
+- Steam remains negative-density gas fluid, standard fluid capability for external pipes (Pipez).
+- Fixed recipe pressures preserved (20-100 bar); no free 20 bar floor.
+- Existing worlds: placed pipes/turbines/wrench and tinted-glass structures will not carry over; replace glass with Atomic Glass.
