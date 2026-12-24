@@ -33,7 +33,7 @@ class Phase6LayoutTest {
         assertEquals(7, AcceleratorSize.INDUSTRIAL.height());
         assertEquals(9, AcceleratorSize.ADVANCED.height());
         // 0.6.1: exactly one coil layer on the frame floor (y=1),
-        // controller in that layer, tinted-glass sides/roof, pillars + top ring.
+        // controller in that layer, Atomic Glass sides/roof, pillars + top ring.
         assertEquals(1, AcceleratorSize.EXPERIMENTAL.coilLayers());
         assertEquals(2, AcceleratorSize.INDUSTRIAL.coilLayers());
         assertEquals(3, AcceleratorSize.ADVANCED.coilLayers());

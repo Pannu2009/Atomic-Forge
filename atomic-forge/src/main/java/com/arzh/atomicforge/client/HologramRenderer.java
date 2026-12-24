@@ -23,7 +23,7 @@ import org.joml.Vector3f;
  * Hologram reactor core in the chamber of a formed accelerator:
  * see-through shell with a bright rim, rotating wire globe, soft glowing
  * core, three fixed-tilt orbits with comet particles, a projector beam and
- * a progress ring. Everything is sized from the chamber height, so nothing
+ * a progress ring, plus the particle swarm. Everything is sized from the chamber height, so nothing
  * cuts into the coils or the top frame.
  */
 public class HologramRenderer
@@ -115,6 +115,9 @@ public class HologramRenderer
             orbit(c, glow, i, half, time * speed, 0.022f, 45);
             comet(c, glow, i, half, time * speed, running);
         }
+        float halfWidth = n == 7 ? 2.5f : n == 11 ? 4.5f : 7f;
+        particles(c, glow, AcceleratorParticles.update(be, be.getLevel().getGameTime(),
+            running, halfWidth, half), partial, half, bob, running);
         if (running) progressRing(c, glow, half, bob, r, be.progressPercent() / 100f);
         pose.popPose();
     }
@@ -200,6 +203,24 @@ public class HologramRenderer
         Vector3f p = orbitPoint(i, half, time, head);
         disc(c, vc, p, half * 0.11f, red, green, blue, 220);
         disc(c, vc, p, half * 0.045f, 255, 255, 255, 255);
+    }
+
+    /** The orbiting swarm, drawn as short streaks with a bright head. */
+    private void particles(Ctx c, VertexConsumer vc, AcceleratorParticles.Swarm swarm,
+            float partial, float half, float bob, boolean running) {
+        float width = 0.012f + half * 0.008f;
+        for (int i = 0; i < swarm.count; i++) {
+            float[] a = swarm.prev[i], b = swarm.pos[i];
+            float dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+            // The pose is centred on the bobbing orb; the swarm is not.
+            Vector3f head = new Vector3f(a[0] + dx * partial, a[1] + dy * partial - bob,
+                a[2] + dz * partial);
+            Vector3f tail = new Vector3f(head).sub(new Vector3f(dx, dy, dz).mul(2.5f));
+            boolean warm = running && i % 4 == 0;
+            int red = warm ? 255 : 150, green = warm ? 165 : 240, blue = warm ? 60 : 255;
+            line(c, vc, tail, head, width, red, green, blue, 0, 220);
+            disc(c, vc, head, width * 2.2f, red, green, blue, 230);
+        }
     }
 
     /** Faint light cone rising from the floor into the orb. */

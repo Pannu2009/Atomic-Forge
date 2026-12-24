@@ -49,7 +49,6 @@ public final class Phase7Logic {
     public static final double BOILER_MIN_TEMP_SCALDING = 80.0;
     public static final double BOILER_MAX_TEMP = 300.0;
     // Steam pipe: buffer transfer to neighbours.
-    public static final int PIPE_MB_PER_TICK = 1000;
     // Water pump: FE + adjacent water source -> tank, then push out.
     public static final int PUMP_FE_PER_TICK = 50;
     public static final int PUMP_MB_PER_TICK = 100;
@@ -60,9 +59,6 @@ public final class Phase7Logic {
     public static final int LAVA_TICKS_PER_MB = 2;    // = 120 FE/mB
     public static final int LAVA_PUSH_FE_PER_TICK = 500;
     public static final int SCALD_MB_PER_TICK = 10;
-    public static final int TURBINE_MB_PER_TICK=50;
-    public static final int TURBINE_FE_PER_MB=20;
-    public static final int TURBINE_PUSH_FE_PER_TICK=1000;
     /** Crushed ice yield, or 0 if the stack is not crushable. */
     public static int crushYield(ItemStack stack) {
         if (stack.is(Items.ICE)) return 24;

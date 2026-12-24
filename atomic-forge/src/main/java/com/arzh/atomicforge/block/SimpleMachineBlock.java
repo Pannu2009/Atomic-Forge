@@ -30,7 +30,6 @@ import org.jetbrains.annotations.Nullable;
  * with a bucket/fluid container interacts with the input tank,
  * breaking drops slot contents. Subclasses are one-liners that
  * supply the kind, codec, block entity and its type.
- * SteamPipeBlock overrides facing with an axis property.
  */
 public abstract class SimpleMachineBlock extends BaseEntityBlock {
     public static final net.minecraft.world.level.block.state

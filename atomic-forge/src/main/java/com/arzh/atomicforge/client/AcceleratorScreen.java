@@ -1,6 +1,4 @@
 package com.arzh.atomicforge.client;
-import com.arzh.atomiccore.api.MachineStatus;
-import com.arzh.atomiccore.client.GuiHelpers;
 import com.arzh.atomicforge.machine.GuiEncoding;
 import com.arzh.atomicforge.machine.ProcessingLogic;
 import com.arzh.atomicforge.menu.AcceleratorMenu;
@@ -20,17 +18,16 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 /**
- * Controller screen: info column, input/output slots, player inventory.
- * Fluid in/out are separate compact lines (no overflow), and the progress
- * bar is a full 8px tall inside the panel.
+ * Controller screen, 248x238 so it fits the smallest scaled window (240):
+ * title bar with status, info card left, slots right, inventory below.
  */
 public class AcceleratorScreen extends AbstractContainerScreen<AcceleratorMenu> {
     private Button plusButton;
     private boolean listOpen;
-    private static final int LIST_W = 150, ROW_H = 14;
+    private static final int LIST_W = 232, ROW_H = 14;
     public AcceleratorScreen(AcceleratorMenu menu, Inventory inv, Component title) {
         super(menu, inv, title);
-        imageWidth = 248; imageHeight = 266;
+        imageWidth = 248; imageHeight = 238;
     }
     @Override protected void init() {
         super.init();
@@ -39,8 +36,9 @@ public class AcceleratorScreen extends AbstractContainerScreen<AcceleratorMenu> 
         // Server re-validates the choice from the packet.
         plusButton = Button.builder(Component.literal("+"),
                 b -> listOpen = !listOpen)
-            .bounds(leftPos + AcceleratorMenu.INPUT_X + 38,
-                topPos + AcceleratorMenu.INPUT_Y, 12, 12).build();
+            .bounds(leftPos + AcceleratorMenu.INPUT_X - 1,
+                topPos + AcceleratorMenu.INPUT_Y + 20, 36, 14).build();
+        plusButton.visible = false;
         addRenderableWidget(plusButton);
     }
     private List<RecipeHolder<TransmutationRecipe>> candidates() {
@@ -53,8 +51,8 @@ public class AcceleratorScreen extends AbstractContainerScreen<AcceleratorMenu> 
         }
         return out;
     }
-    private int listX() { return leftPos + 86; }
-    private int listY() { return topPos + 62; }
+    private int listX() { return leftPos + 8; }
+    private int listY() { return topPos + 28; }
     @Override public boolean mouseClicked(double mx, double my, int button) {
         if (listOpen && button == 0) {
             List<RecipeHolder<TransmutationRecipe>> list = candidates();
@@ -79,136 +77,128 @@ public class AcceleratorScreen extends AbstractContainerScreen<AcceleratorMenu> 
         return path;
     }
     @Override protected void renderBg(GuiGraphics g, float partial, int mx, int my) {
-        panel(g);
         var d = menu.data;
-        int x = leftPos + 12, y = topPos + 22;
-        int hgt = switch (d.get(6)) { case 7 -> 5; case 11 -> 7; case 16 -> 9; default -> 0; };
-        String size = d.get(6) == 0 ? "-" : d.get(6) + "x" + d.get(6) + "x" + hgt;
-        String tier = switch (d.get(6)) {
-            case 7 -> "Experimental"; case 11 -> "Industrial";
-            case 16 -> "Advanced"; default -> "";
-        };
-        line(g, size + " " + tier, x, y);
-        line(g, (d.get(4) == 1 ? "Formed" : "Unformed") + "  " + d.get(15) + "%", x, y + 12);
+        int x = leftPos + 11, right = leftPos + 177;
+        GuiTheme.window(g, leftPos, topPos, imageWidth, imageHeight);
+        GuiTheme.card(g, leftPos + 6, topPos + 19, 176, 122);
+        GuiTheme.card(g, leftPos + 186, topPos + 19, 56, 122);
+
         ProcessingLogic.Detail detail = ProcessingLogic.Detail.byCode(d.get(20));
         int dot = switch (detail) {
-            case PROCESSING -> 0xFF2E9E8B;
-            case READY, PRESSURIZING -> 0xFF1B8FBF;
-            case PAUSED_ENERGY, PAUSED_OUTPUT -> 0xFFD97706;
-            case INVALID, RING_TOO_SMALL, PAUSED_OVERHEAT, PAUSED_SCALDING -> 0xFFDC2626;
-            case IDLE -> 0xFF64748B;
+            case PROCESSING -> GuiTheme.TEAL;
+            case READY, PRESSURIZING -> GuiTheme.CYAN;
+            case PAUSED_ENERGY, PAUSED_OUTPUT -> GuiTheme.ORANGE;
+            case INVALID, RING_TOO_SMALL, PAUSED_OVERHEAT, PAUSED_SCALDING -> GuiTheme.RED;
+            case IDLE -> GuiTheme.IDLE;
         };
-        g.fill(x, y + 26, x + 6, y + 32, dot);
-        line(g, detail.label, x + 10, y + 24);
+        GuiTheme.status(g, font, detail.label, leftPos + imageWidth - 7, topPos + 5,
+            imageWidth - font.width(title) - 24, dot);
+
+        int ring = d.get(6);
+        int hgt = switch (ring) { case 7 -> 5; case 11 -> 7; case 16 -> 9; default -> 0; };
+        String tier = switch (ring) {
+            case 7 -> "Experimental"; case 11 -> "Industrial";
+            case 16 -> "Advanced"; default -> "No ring";
+        };
+        String size = ring == 0 ? tier : ring + "x" + ring + "x" + hgt + " " + tier;
+        GuiTheme.text(g, font, size, x, topPos + 23, 120, GuiTheme.CYAN);
+        GuiTheme.right(g, font, d.get(15) + "%", right, topPos + 23,
+            d.get(4) == 1 ? GuiTheme.TEAL : GuiTheme.ORANGE);
+
         int energy = GuiEncoding.decodeEnergy(d.get(0), d.get(19));
         int cap = GuiEncoding.decodeEnergy(d.get(1), 0);
-        line(g, "Energy  " + GuiEncoding.energyText(energy, cap), x, y + 38);
-        bar(g, x, y + 49, 158, cap == 0 ? 0 : (double) energy / cap, 0xFF1B8FBF);
+        GuiTheme.text(g, font, "Energy", x, topPos + 35, 60, GuiTheme.MUTED);
+        GuiTheme.right(g, font, GuiEncoding.energyText(energy, cap), right, topPos + 35, GuiTheme.TEXT);
+        GuiTheme.bar(g, x, topPos + 45, 166, 4, cap == 0 ? 0 : (double) energy / cap, GuiTheme.CYAN);
+
         int temp = d.get(3) * 1000 + d.get(31);
-        line(g, String.format(java.util.Locale.ROOT,
-            "Pressure  %.1f bar", d.get(2) / 10.0), x, y + 58);
-        line(g, "Temp  " + GuiEncoding.compact(temp) + " C"
-            + (temp > 100 ? "  (slow)" : ""), x, y + 70);
-        line(g, "Fluid in   " + GuiEncoding.fluidText(
-            GuiEncoding.decodeFluid(d.get(12)),
-            GuiEncoding.decodeFluid(d.get(13))), x, y + 82);
-        line(g, "Fluid out  " + GuiEncoding.fluidText(
-            GuiEncoding.decodeFluid(d.get(14)),
-            GuiEncoding.decodeFluid(d.get(18))), x, y + 94);
-        line(g, "Coolant    " + GuiEncoding.fluidText(
-            GuiEncoding.decodeFluid(d.get(24)),
-            GuiEncoding.decodeFluid(d.get(25)))
-            + "  " + d.get(27) + "/s", x, y + 106);
-        line(g, "Ports  E" + d.get(7) + "  Item " + d.get(8) + "/" + d.get(9)
-            + "  Fluid " + d.get(10) + "/" + d.get(11), x, y + 118);
+        GuiTheme.text(g, font, String.format(java.util.Locale.ROOT, "%.1f bar", d.get(2) / 10.0),
+            x, topPos + 53, 80, GuiTheme.TEXT);
+        GuiTheme.right(g, font, GuiEncoding.compact(temp) + " C" + (temp > 100 ? " slow" : ""),
+            right, topPos + 53, temp > 100 ? GuiTheme.ORANGE : GuiTheme.TEXT);
+
+        tank(g, "In", 64, d.get(12), d.get(13), "", GuiTheme.BLUE);
+        tank(g, "Out", 73, d.get(14), d.get(18), "", GuiTheme.TEAL);
+        tank(g, "Cool", 82, d.get(24), d.get(25), " " + d.get(27) + "/s", GuiTheme.CYAN);
+
+        tank(g, "Steam", 91, d.get(32), d.get(33), "", GuiTheme.ORANGE);
         String selected = menu.controller() == null ? ""
             : menu.controller().selectedRecipeId();
         String active = menu.controller() == null ? ""
             : menu.controller().activeRecipeId();
-        var selHolder = RecipeCatalog.byId(
-            Minecraft.getInstance().level, selected);
+        var selHolder = RecipeCatalog.byId(Minecraft.getInstance().level, selected);
         String req = selHolder == null ? ""
             : "  " + (int) selHolder.value().requiredPressure() + " bar";
-        line(g, "Recipe  " + pretty(selected) + req, x, y + 130);
+        GuiTheme.text(g, font, "Recipe  " + pretty(selected) + req, x, topPos + 99, 166, GuiTheme.TEXT);
+        GuiTheme.text(g, font, "Ports E" + d.get(7) + "  Item " + d.get(8) + "/" + d.get(9)
+            + "  Fluid " + d.get(10) + "/" + d.get(11), x, topPos + 109, 166, GuiTheme.MUTED);
+        int up = d.get(29);
+        GuiTheme.text(g, font, "Upg S" + up / 100 + " E" + (up / 10 % 10) + " C" + (up % 10)
+            + (d.get(30) == 1 ? "  RS pause" : ""), x, topPos + 118, 166, GuiTheme.MUTED);
+
+        GuiTheme.bar(g, x, topPos + 128, 166, 11, d.get(16) / 100.0, 0xFF0F766E);
+        GuiTheme.centred(g, font, (active.isEmpty() ? "Progress " : "Running ") + d.get(16) + "%",
+            x + 83, topPos + 130, GuiTheme.TEXT);
+
         if (plusButton != null) {
             boolean multi = candidates().size() > 1;
             plusButton.visible = multi;
             if (!multi) listOpen = false;
         }
-        int up = d.get(29);
-        line(g, "Upgrades  S" + up / 100 + " E" + (up / 10 % 10)
-            + " C" + (up % 10) + (d.get(30) == 1 ? "   Redstone pause" : ""),
-            x, y + 142);
-        line(g, (active.isEmpty() ? "Progress  " : "Running  ")
-            + d.get(16) + "%", x, y + 154);
-        bar(g, x, y + 165, 158, d.get(16) / 100.0, 0xFF2E9E8B);
-        line(g, "Input", leftPos + AcceleratorMenu.INPUT_X,
-            topPos + AcceleratorMenu.INPUT_Y - 12);
-        line(g, "Output", leftPos + AcceleratorMenu.OUTPUT_X,
-            topPos + AcceleratorMenu.OUTPUT_Y - 12);
-        slotFrames(g, AcceleratorMenu.INPUT_X, AcceleratorMenu.INPUT_Y);
-        slotFrames(g, AcceleratorMenu.OUTPUT_X, AcceleratorMenu.OUTPUT_Y);
-        for (int row = 0; row < 3; row++)
-            for (int col = 0; col < 9; col++)
-                slotFrame(g, AcceleratorMenu.PLAYER_X + col * 18,
-                    AcceleratorMenu.PLAYER_Y + row * 18);
-        for (int col = 0; col < 9; col++)
-            slotFrame(g, AcceleratorMenu.PLAYER_X + col * 18,
-                AcceleratorMenu.PLAYER_Y + 58);
+
+        int slotCentre = leftPos + AcceleratorMenu.INPUT_X + 17;
+        GuiTheme.centred(g, font, "Input", slotCentre,
+            topPos + AcceleratorMenu.INPUT_Y - 12, GuiTheme.MUTED);
+        GuiTheme.centred(g, font, "Output", slotCentre,
+            topPos + AcceleratorMenu.OUTPUT_Y - 12, GuiTheme.MUTED);
+        for (int i = 0; i < 2; i++) {
+            GuiTheme.slot(g, leftPos + AcceleratorMenu.INPUT_X + i * 18, topPos + AcceleratorMenu.INPUT_Y);
+            GuiTheme.slot(g, leftPos + AcceleratorMenu.OUTPUT_X + i * 18, topPos + AcceleratorMenu.OUTPUT_Y);
+        }
+        GuiTheme.playerSlots(g, leftPos + AcceleratorMenu.PLAYER_X, topPos + AcceleratorMenu.PLAYER_Y);
     }
-    private void panel(GuiGraphics g) {
-        g.fill(leftPos, topPos, leftPos + imageWidth, topPos + imageHeight, 0xFFC6C6C6);
-        g.fill(leftPos, topPos, leftPos + imageWidth, topPos + 2, 0xFFFFFFFF);
-        g.fill(leftPos, topPos, leftPos + 2, topPos + imageHeight, 0xFFFFFFFF);
-        g.fill(leftPos, topPos + imageHeight - 2, leftPos + imageWidth, topPos + imageHeight, 0xFF555555);
-        g.fill(leftPos + imageWidth - 2, topPos, leftPos + imageWidth, topPos + imageHeight, 0xFF555555);
-        g.fill(leftPos + 8, topPos + 18, leftPos + 178, topPos + 196, 0xFFB8B8B8);
-    }
-    private void bar(GuiGraphics g, int x, int y, int w, double frac, int colour) {
-        g.fill(x, y, x + w, y + 6, 0xFF8B8B8B);
-        int filled = (int) (w * Math.max(0, Math.min(1, frac)));
-        if (filled > 0) g.fill(x, y, x + filled, y + 6, colour);
-    }
-    private void slotFrames(GuiGraphics g, int sx, int sy) {
-        slotFrame(g, sx, sy);
-        slotFrame(g, sx + 18, sy);
-    }
-    private void slotFrame(GuiGraphics g, int sx, int sy) {
-        int px = leftPos + sx - 1, py = topPos + sy - 1;
-        g.fill(px, py, px + 18, py + 18, 0xFF8B8B8B);
-        g.fill(px, py, px + 18, py + 1, 0xFF373737);
-        g.fill(px, py, px + 1, py + 18, 0xFF373737);
-        g.fill(px, py + 17, px + 18, py + 18, 0xFFFFFFFF);
-        g.fill(px + 17, py, px + 18, py + 18, 0xFFFFFFFF);
-    }
-    private void line(GuiGraphics g, String text, int x, int y) {
-        g.drawString(font, font.plainSubstrByWidth(text, 162), x, y, 0xFF404040);
+    private void tank(GuiGraphics g, String label, int dy, int amount, int capacity,
+            String suffix, int colour) {
+        int a = GuiEncoding.decodeFluid(amount), c = GuiEncoding.decodeFluid(capacity);
+        GuiTheme.text(g, font, label, leftPos + 11, topPos + dy, 28, GuiTheme.MUTED);
+        GuiTheme.bar(g, leftPos + 40, topPos + dy + 1, 36, 6, c == 0 ? 0 : (double) a / c, colour);
+        GuiTheme.right(g, font, GuiEncoding.fluidText(a, c) + suffix, leftPos + 177, topPos + dy, GuiTheme.TEXT);
     }
     @Override protected void renderLabels(GuiGraphics g, int mx, int my) {
-        g.drawString(font, title, 12, 8, 0xFF404040);
-        g.drawString(font, playerInventoryTitle, AcceleratorMenu.PLAYER_X, AcceleratorMenu.PLAYER_Y - 11, 0xFF404040);
+        g.drawString(font, title, 8, 5, GuiTheme.TEXT, false);
+        g.drawString(font, playerInventoryTitle, AcceleratorMenu.PLAYER_X,
+            AcceleratorMenu.PLAYER_Y - 11, GuiTheme.MUTED, false);
     }
     @Override public void render(GuiGraphics g, int mx, int my, float partial) {
         super.render(g, mx, my, partial);
         if (listOpen) {
             List<RecipeHolder<TransmutationRecipe>> list = candidates();
-            String selected = menu.controller() == null ? ""
+            tank(g, "Steam", 91, d.get(32), d.get(33), "", GuiTheme.ORANGE);
+        String selected = menu.controller() == null ? ""
                 : menu.controller().selectedRecipeId();
             int lx = listX(), ly = listY(), lh = 14 + list.size() * ROW_H + 2;
-            g.fill(lx - 1, ly - 1, lx + LIST_W + 1, ly + lh, 0xFF555555);
-            g.fill(lx, ly, lx + LIST_W, ly + lh - 1, 0xFFC6C6C6);
-            line(g, "Select recipe", lx + 4, ly + 3);
+            // Lift the popup above item icons, which otherwise poke through it.
+            g.pose().pushPose();
+            g.pose().translate(0, 0, 400);
+            g.fill(lx - 1, ly - 1, lx + LIST_W + 1, ly + lh + 1, GuiTheme.CYAN);
+            g.fill(lx, ly, lx + LIST_W, ly + lh, 0xFF111821);
+            GuiTheme.text(g, font, "Select recipe", lx + 4, ly + 3, LIST_W - 8, GuiTheme.CYAN);
             for (int i = 0; i < list.size(); i++) {
                 var h = list.get(i);
                 int ry = ly + 14 + i * ROW_H;
                 boolean hover = mx >= lx && mx < lx + LIST_W
                     && my >= ry && my < ry + ROW_H;
-                if (hover) g.fill(lx, ry, lx + LIST_W, ry + ROW_H, 0xFFA8D8EA);
-                String mark = h.id().toString().equals(selected) ? "> " : "  ";
-                String row=mark + pretty(h.id().toString()) + " " + h.value().minRing() + "x" + h.value().minRing() + "+ " + h.value().energyPerTick() + " FE/t " + (int) h.value().requiredPressure() + " bar";
-                g.drawString(font,font.plainSubstrByWidth(row,LIST_W-8),lx+4,ry+3,0xFF404040);
+                if (hover) g.fill(lx, ry, lx + LIST_W, ry + ROW_H, 0xFF23506A);
+                boolean picked = h.id().toString().equals(selected);
+                String info = h.value().minRing() + "x  " + h.value().energyPerTick() + " FE/t  "
+                    + (int) h.value().requiredPressure() + " bar";
+                GuiTheme.text(g, font, pretty(h.id().toString()), lx + 4, ry + 3,
+                    LIST_W - 14 - font.width(info), picked ? GuiTheme.TEAL : GuiTheme.TEXT);
+                GuiTheme.right(g, font, info, lx + LIST_W - 4, ry + 3, GuiTheme.MUTED);
             }
+            g.pose().popPose();
+        } else {
+            renderTooltip(g, mx, my);
         }
-        renderTooltip(g, mx, my);
     }
 }

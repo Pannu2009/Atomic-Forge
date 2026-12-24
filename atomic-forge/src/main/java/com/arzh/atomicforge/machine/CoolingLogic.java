@@ -136,7 +136,4 @@ public final class CoolingLogic {
     public static int idleDrainFePerTick(int formedSize) {
         return switch (formedSize) { case 7 -> 5; case 11 -> 10; case 16 -> 20; default -> 0; };
     }
-    public static int pressurizeFePerTick(int formedSize) {
-        return switch (formedSize) { case 7 -> 20; case 11 -> 40; case 16 -> 80; default -> 0; };
-    }
 }

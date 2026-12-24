@@ -85,6 +85,18 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
     public final FluidTank coolantTank = new FluidTank(64_000,
         f -> f.getFluid() == ThermalFluids.COLD.get() || f.getFluid() == ThermalFluids.ICE.get()) {
         @Override protected void onContentsChanged() { setChanged(); } };
+    /** Steam is the only pressure source: 100 mB steam = 1 bar. */
+    public static final int STEAM_MB_PER_BAR = 100;
+    public final FluidTank steamTank = new FluidTank(64_000,
+        f -> f.getFluid() == ThermalFluids.STEAM.get()) {
+        @Override protected void onContentsChanged() { setChanged(); } };
+    private double steamRemainderMb = 0;
+    public double steamPressureBar() { return steamTank.getFluidAmount() / (double) STEAM_MB_PER_BAR; }
+    private void syncSteamPressure() {
+        state.pressure.set(Math.min(250.0, steamPressureBar()));
+        TransmutationRecipe sel = activeRecipe() != null ? activeRecipe() : selectedRecipe();
+        state.pressure.setTarget(sel != null ? sel.requiredPressure() : 0.0);
+    }
     private final FormedParticles formedParticles = new FormedParticles();
     private boolean overheatLatched = false;
     private int coolantRemainderMilli = 0;
@@ -96,15 +108,15 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
     /** Fluid input routing: cold/ice -> coolant tank, else recipe tank. */
     public IFluidHandler fluidInputHandler() {
         return new IFluidHandler() {
-            public int getTanks(){return 2;}
-            public FluidStack getFluidInTank(int t){return t==0?state.inputTank.getFluid():coolantTank.getFluid();}
-            public int getTankCapacity(int t){return t==0?state.inputTank.getCapacity():coolantTank.getCapacity();}
-            public boolean isFluidValid(int t,FluidStack f){return t==0?!coolantTank.isFluidValid(f):coolantTank.isFluidValid(f);}
+            public int getTanks(){return 3;}
+            public FluidStack getFluidInTank(int t){return t==0?state.inputTank.getFluid():t==1?coolantTank.getFluid():steamTank.getFluid();}
+            public int getTankCapacity(int t){return t==0?state.inputTank.getCapacity():t==1?coolantTank.getCapacity():steamTank.getCapacity();}
+            public boolean isFluidValid(int t,FluidStack f){return t==0?!coolantTank.isFluidValid(f)&&!steamTank.isFluidValid(f):t==1?coolantTank.isFluidValid(f):steamTank.isFluidValid(f);}
             public int fill(FluidStack f,FluidAction a){
                 if(!state.formed) return 0;
                 boolean gradeOk = formedSize<=7 ? f.getFluid()==ThermalFluids.COLD.get()||f.getFluid()==ThermalFluids.ICE.get() : f.getFluid()==ThermalFluids.ICE.get();
                 if(coolantTank.isFluidValid(f)&&!gradeOk) return 0;
-                int n = coolantTank.isFluidValid(f)?coolantTank.fill(f,a):state.inputTank.fill(f,a);
+                int n = steamTank.isFluidValid(f)?steamTank.fill(f,a):coolantTank.isFluidValid(f)?coolantTank.fill(f,a):state.inputTank.fill(f,a); if(a.execute()&&n>0) syncSteamPressure();
                 if(a.execute()&&n>0) markTransferChanged(); return n;}
             public FluidStack drain(FluidStack f,FluidAction a){return FluidStack.EMPTY;}
             public FluidStack drain(int m,FluidAction a){return FluidStack.EMPTY;}
@@ -112,13 +124,13 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
     }
 
     public IFluidHandler fluidOutputHandler(){return new IFluidHandler(){
-      public int getTanks(){return 2;}
-      public FluidStack getFluidInTank(int t){return t==0?state.outputTank.getFluid():t==1?coolantTank.getFluid():FluidStack.EMPTY;}
-      public int getTankCapacity(int t){return t==0?state.outputTank.getCapacity():t==1?coolantTank.getCapacity():0;}
+      public int getTanks(){return 3;}
+      public FluidStack getFluidInTank(int t){return t==0?state.outputTank.getFluid():t==1?coolantTank.getFluid():steamTank.getFluid();}
+      public int getTankCapacity(int t){return t==0?state.outputTank.getCapacity():t==1?coolantTank.getCapacity():steamTank.getCapacity();}
       public boolean isFluidValid(int t,FluidStack f){return false;}
       public int fill(FluidStack f,FluidAction a){return 0;}
-      public FluidStack drain(FluidStack f,FluidAction a){if(!state.formed)return FluidStack.EMPTY;FluidStack o=state.outputTank.drain(f,a);if(o.isEmpty())o=coolantTank.drain(f,a);if(a.execute()&&!o.isEmpty())markTransferChanged();return o;}
-      public FluidStack drain(int m,FluidAction a){if(!state.formed||m<=0)return FluidStack.EMPTY;FluidStack o=state.outputTank.drain(m,a);if(o.isEmpty())o=coolantTank.drain(m,a);if(a.execute()&&!o.isEmpty())markTransferChanged();return o;}
+      public FluidStack drain(FluidStack f,FluidAction a){if(!state.formed)return FluidStack.EMPTY;FluidStack o=state.outputTank.drain(f,a);if(o.isEmpty())o=coolantTank.drain(f,a);if(o.isEmpty())o=steamTank.drain(f,a);syncSteamPressure();if(a.execute()&&!o.isEmpty())markTransferChanged();return o;}
+      public FluidStack drain(int m,FluidAction a){if(!state.formed||m<=0)return FluidStack.EMPTY;FluidStack o=state.outputTank.drain(m,a);if(o.isEmpty())o=coolantTank.drain(m,a);if(o.isEmpty())o=steamTank.drain(m,a);syncSteamPressure();if(a.execute()&&!o.isEmpty())markTransferChanged();return o;}
     };}
     public AcceleratorControllerBlockEntity(BlockPos pos, BlockState state) {
         super(ModRegistries.CONTROLLER_BE.get(), pos, state,
@@ -188,9 +200,9 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         }
         if (!activeRecipeId.isEmpty()) refundActive(true);
         dropFluidBuckets(state.inputTank.getFluid());
-        dropFluidBuckets(state.outputTank.getFluid()); dropFluidBuckets(coolantTank.getFluid());
+        dropFluidBuckets(state.outputTank.getFluid()); dropFluidBuckets(coolantTank.getFluid()); dropFluidBuckets(steamTank.getFluid());
         state.inputTank.setFluid(net.neoforged.neoforge.fluids.FluidStack.EMPTY);
-        state.outputTank.setFluid(net.neoforged.neoforge.fluids.FluidStack.EMPTY); coolantTank.setFluid(net.neoforged.neoforge.fluids.FluidStack.EMPTY);
+        state.outputTank.setFluid(net.neoforged.neoforge.fluids.FluidStack.EMPTY); coolantTank.setFluid(net.neoforged.neoforge.fluids.FluidStack.EMPTY); steamTank.setFluid(net.neoforged.neoforge.fluids.FluidStack.EMPTY); syncSteamPressure();
         List<BlockPos> cells = linkedCells;
         setFormedVisuals(cells, false);
         unlinkAll(cells);
@@ -254,26 +266,8 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
                 state.energy.consume(Math.min(
                     state.energy.getEnergyStored(),
                     CoolingLogic.idleDrainFePerTick(formedSize)));
-                pressurizeTick();
-            } else state.pressure.remove(0.05);
-        }
-    }
-    /** Compressor: builds chamber pressure toward the selected recipe's
-     *  fixed requirement (minimum 20 bar), costing FE. No energy = no
-     *  pressure gain; pressure slowly leaks when unpowered/unformed. */
-    private void pressurizeTick() {
-        TransmutationRecipe sel = activeRecipe() != null
-            ? activeRecipe() : selectedRecipe();
-        double target = sel != null ? sel.requiredPressure() : 20.0;
-        state.pressure.setTarget(target);
-        if (state.pressure.current() < target) {
-            int cost = CoolingLogic.pressurizeFePerTick(formedSize);
-            if (state.energy.consume(cost))
-                state.pressure.add(0.05); // 1 bar/s
-            else state.pressure.remove(0.005);
-        } else if (sel == null) {
-            state.pressure.remove(0.002); // slow leak toward idle 20
-            if (state.pressure.current() < 20.0) state.pressure.set(20.0);
+                syncSteamPressure();
+            } else syncSteamPressure();
         }
     }
     private double progressRemainder = 0;
@@ -357,6 +351,11 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
             }
             default -> { }
         }
+        syncSteamPressure();
+        if (steamTank.getFluidAmount() <= 0) {
+            detail = ProcessingLogic.Detail.PRESSURIZING;
+            state.status = MachineStatus.PAUSED; return false;
+        }
         if (AtomicForgeConfig.ENABLE_COOLING.get()) {
             overheatLatched = CoolingLogic.updateLatch(overheatLatched,
                 state.temperature.current(), CoolingLogic.OVERHEAT_C, CoolingLogic.RESUME_C);
@@ -387,9 +386,15 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
             detail = ProcessingLogic.Detail.PAUSED_ENERGY;
             state.status = MachineStatus.PAUSED; return false;
         }
-        // Pressure is consumed by the reaction; compressor tops it up.
-        state.pressure.remove(r.requiredPressure() / (r.durationTicks() * 2.0));
-        pressurizeTick();
+        // Fixed recipe pressure is supplied only by steam:
+        // total steam = requiredPressure * 100 mB over the recipe.
+        steamRemainderMb += r.requiredPressure() * STEAM_MB_PER_BAR / r.durationTicks();
+        int steamUse = Math.min(steamTank.getFluidAmount(), (int) steamRemainderMb);
+        if (steamUse > 0) {
+            steamTank.drain(steamUse, IFluidHandler.FluidAction.EXECUTE);
+            steamRemainderMb -= steamUse;
+        }
+        syncSteamPressure();
         double speed = CoolingLogic.speedFactor(state.temperature.current())
             * (1.0 + 0.25 * speedUpgrades);
         progressRemainder += speed;
@@ -451,6 +456,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
     /** Only the selected recipe may start: multiple recipes sharing an
      *  input never auto-pick an unintended transformation. */
     private TransmutationRecipe findStartableRecipe() {
+        syncSteamPressure();
         TransmutationRecipe r = selectedRecipe();
         if (r == null) return null;
         if (!ProcessingLogic.ringAllows(formedSize, r.minRing())) return null;
@@ -542,7 +548,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
                 }
                 case GLASS -> {
                     totalCells++;
-                    if (st.is(net.minecraft.world.level.block.Blocks.TINTED_GLASS))
+                    if (st.is(ModRegistries.ATOMIC_GLASS.get()))
                         matchedCells++;
                 }
                 case INTERIOR -> {
@@ -729,6 +735,8 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
                 case 29 -> speedUpgrades*100+efficiencyUpgrades*10+coolantUpgrades;
                 case 30 -> level!=null&&level.hasNeighborSignal(worldPosition)?1:0;
                 case 31 -> (int) state.temperature.current() % 1000;
+                case 32 -> GuiEncoding.fluid(steamTank.getFluidAmount());
+                case 33 -> GuiEncoding.fluid(steamTank.getCapacity());
                 default -> 0;
             };
         }
@@ -765,6 +773,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         t.putInt("detail", detail.ordinal());
         t.putDouble("progressRemainder", progressRemainder);
         t.put("coolantTank", coolantTank.writeToNBT(p, new CompoundTag()));
+        t.put("steamTank", steamTank.writeToNBT(p, new CompoundTag())); t.putDouble("steamRemainderMb", steamRemainderMb);
         t.putBoolean("overheatLatched", overheatLatched);
         t.putInt("coolantRemainderMilli", coolantRemainderMilli); t.putInt("speedUpgrades",speedUpgrades);t.putInt("efficiencyUpgrades",efficiencyUpgrades);t.putInt("coolantUpgrades",coolantUpgrades);
     }
@@ -787,6 +796,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         detail = ProcessingLogic.Detail.byCode(t.getInt("detail"));
         progressRemainder = t.getDouble("progressRemainder");
         if (t.contains("coolantTank")) coolantTank.readFromNBT(p, t.getCompound("coolantTank"));
+        if (t.contains("steamTank")) steamTank.readFromNBT(p, t.getCompound("steamTank")); steamRemainderMb = Math.max(0, t.getDouble("steamRemainderMb")); syncSteamPressure();
         overheatLatched = t.getBoolean("overheatLatched");
         coolantRemainderMilli = Math.max(0,Math.min(999,t.getInt("coolantRemainderMilli"))); speedUpgrades=Math.max(0,Math.min(3,t.getInt("speedUpgrades")));efficiencyUpgrades=Math.max(0,Math.min(3,t.getInt("efficiencyUpgrades")));coolantUpgrades=Math.max(0,Math.min(3,t.getInt("coolantUpgrades"))); progressTicks=Math.max(0,progressTicks);
         revalidateRequested = true;

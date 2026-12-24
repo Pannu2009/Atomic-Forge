@@ -34,31 +34,6 @@ public final class Phase7Handlers {
             public boolean canReceive() { return false; }
         };
     }
-    /** Fill + drain view of one tank (cooling tank storage, pipe). */
-    public static IFluidHandler bothWays(IFluidHandler tank,
-            Runnable onChange) {
-        return new IFluidHandler() {
-            public int getTanks() { return tank.getTanks(); }
-            public FluidStack getFluidInTank(int t) { return t<0||t>=tank.getTanks()?FluidStack.EMPTY:tank.getFluidInTank(t); }
-            public int getTankCapacity(int t) { return t<0||t>=tank.getTanks()?0:tank.getTankCapacity(t); }
-            public boolean isFluidValid(int t, FluidStack s) { return t>=0&&t<tank.getTanks()&&tank.isFluidValid(t,s); }
-            public int fill(FluidStack s, FluidAction a) {
-                int filled = tank.fill(s, a);
-                if (a.execute() && filled > 0) onChange.run();
-                return filled;
-            }
-            public FluidStack drain(FluidStack s, FluidAction a) {
-                FluidStack out = tank.drain(s, a);
-                if (a.execute() && !out.isEmpty()) onChange.run();
-                return out;
-            }
-            public FluidStack drain(int max, FluidAction a) {
-                FluidStack out = tank.drain(max, a);
-                if (a.execute() && !out.isEmpty()) onChange.run();
-                return out;
-            }
-        };
-    }
     /**
      * Two-tank view: fill goes to tank 0 (in), drain comes from
      * tank 1 (out). Same contract as PortHandlers.controllerFluids

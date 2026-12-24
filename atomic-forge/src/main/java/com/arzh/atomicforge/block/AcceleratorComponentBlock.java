@@ -10,7 +10,9 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
@@ -24,24 +26,46 @@ import org.jetbrains.annotations.Nullable;
 /** Coil / frame / port block. Formed state swaps to the energised model. */
 public class AcceleratorComponentBlock extends BaseEntityBlock {
     public static final BooleanProperty FORMED = BooleanProperty.create("formed");
+    public static final BooleanProperty NORTH = BooleanProperty.create("north");
+    public static final BooleanProperty SOUTH = BooleanProperty.create("south");
+    public static final BooleanProperty EAST = BooleanProperty.create("east");
+    public static final BooleanProperty WEST = BooleanProperty.create("west");
     private final ComponentKind kind;
     public AcceleratorComponentBlock(ComponentKind kind, Properties props) {
         super(props);
         this.kind = kind;
         registerDefaultState(stateDefinition.any()
             .setValue(HorizontalDirectionalBlock.FACING, Direction.NORTH)
-            .setValue(FORMED, false));
+            .setValue(FORMED, false)
+            .setValue(NORTH, false).setValue(SOUTH, false)
+            .setValue(EAST, false).setValue(WEST, false));
     }
     public ComponentKind kind() { return kind; }
     @Override protected MapCodec<? extends BaseEntityBlock> codec() {
         return simpleCodec(p -> new AcceleratorComponentBlock(kind, p));
     }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> b) {
-        b.add(HorizontalDirectionalBlock.FACING, FORMED);
+        b.add(HorizontalDirectionalBlock.FACING, FORMED, NORTH, SOUTH, EAST, WEST);
     }
     @Nullable @Override public BlockState getStateForPlacement(BlockPlaceContext ctx) {
-        return defaultBlockState().setValue(HorizontalDirectionalBlock.FACING,
-            ctx.getHorizontalDirection().getOpposite());
+        return connect(ctx.getLevel(), ctx.getClickedPos(),
+            defaultBlockState().setValue(HorizontalDirectionalBlock.FACING,
+                ctx.getHorizontalDirection().getOpposite()));
+    }
+    private boolean coilAt(BlockGetter level, BlockPos pos) {
+        return kind == ComponentKind.COIL
+            && level.getBlockState(pos).getBlock() instanceof AcceleratorComponentBlock b
+            && b.kind() == ComponentKind.COIL;
+    }
+    private BlockState connect(BlockGetter level, BlockPos pos, BlockState state) {
+        return state.setValue(NORTH, coilAt(level, pos.north()))
+            .setValue(SOUTH, coilAt(level, pos.south()))
+            .setValue(EAST, coilAt(level, pos.east()))
+            .setValue(WEST, coilAt(level, pos.west()));
+    }
+    @Override protected BlockState updateShape(BlockState state, Direction dir,
+            BlockState neighbor, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+        return connect(level, pos, state);
     }
     @Override public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new AcceleratorComponentBlockEntity(pos, state);

@@ -1,36 +1,123 @@
 {
-  "variants": {
-    "facing=north,formed=false": {
-      "model": "atomicforge:block/accelerator_coil",
-      "y": 0
+  "multipart": [
+    {
+      "when": {
+        "facing": "north",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "atomicforge:block/accelerator_coil",
+        "y": 0
+      }
     },
-    "facing=north,formed=true": {
-      "model": "atomicforge:block/accelerator_coil_formed",
-      "y": 0
+    {
+      "when": {
+        "facing": "north",
+        "formed": "true"
+      },
+      "apply": {
+        "model": "atomicforge:block/accelerator_coil_formed",
+        "y": 0
+      }
     },
-    "facing=east,formed=false": {
-      "model": "atomicforge:block/accelerator_coil",
-      "y": 90
+    {
+      "when": {
+        "facing": "east",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "atomicforge:block/accelerator_coil",
+        "y": 90
+      }
     },
-    "facing=east,formed=true": {
-      "model": "atomicforge:block/accelerator_coil_formed",
-      "y": 90
+    {
+      "when": {
+        "facing": "east",
+        "formed": "true"
+      },
+      "apply": {
+        "model": "atomicforge:block/accelerator_coil_formed",
+        "y": 90
+      }
     },
-    "facing=south,formed=false": {
-      "model": "atomicforge:block/accelerator_coil",
-      "y": 180
+    {
+      "when": {
+        "facing": "south",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "atomicforge:block/accelerator_coil",
+        "y": 180
+      }
     },
-    "facing=south,formed=true": {
-      "model": "atomicforge:block/accelerator_coil_formed",
-      "y": 180
+    {
+      "when": {
+        "facing": "south",
+        "formed": "true"
+      },
+      "apply": {
+        "model": "atomicforge:block/accelerator_coil_formed",
+        "y": 180
+      }
     },
-    "facing=west,formed=false": {
-      "model": "atomicforge:block/accelerator_coil",
-      "y": 270
+    {
+      "when": {
+        "facing": "west",
+        "formed": "false"
+      },
+      "apply": {
+        "model": "atomicforge:block/accelerator_coil",
+        "y": 270
+      }
     },
-    "facing=west,formed=true": {
-      "model": "atomicforge:block/accelerator_coil_formed",
-      "y": 270
+    {
+      "when": {
+        "facing": "west",
+        "formed": "true"
+      },
+      "apply": {
+        "model": "atomicforge:block/accelerator_coil_formed",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "north": "true"
+      },
+      "apply": {
+        "model": "atomicforge:block/coil_link"
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "south": "true"
+      },
+      "apply": {
+        "model": "atomicforge:block/coil_link",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "east": "true"
+      },
+      "apply": {
+        "model": "atomicforge:block/coil_link",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true",
+        "west": "true"
+      },
+      "apply": {
+        "model": "atomicforge:block/coil_link",
+        "y": 270
+      }
     }
-  }
+  ]
 }

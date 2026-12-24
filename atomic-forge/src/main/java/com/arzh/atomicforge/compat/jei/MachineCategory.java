@@ -63,7 +63,6 @@ public class MachineCategory implements IRecipeCategory<MachineCategory.Display>
                 new ItemStack(Items.WATER_BUCKET), ItemStack.EMPTY,
                 ItemStack.EMPTY,
                 "Boiler: 1000 mB -> Steam", "Fuel heat; scalding faster"),
-            new Display("steam_turbine", stack(Phase7Registries.STEAM_TURBINE_ITEM.get()),
                 ItemStack.EMPTY, ItemStack.EMPTY,
                 new ItemStack(Items.WATER_BUCKET),
                 "Steam Turbine", "Steam -> FE + water"),

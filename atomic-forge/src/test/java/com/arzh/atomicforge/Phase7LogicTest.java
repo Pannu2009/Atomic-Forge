@@ -48,7 +48,6 @@ class Phase7LogicTest {
         assertEquals(100, Phase7Logic.coolantPerSec(11));
         assertEquals(200, Phase7Logic.coolantPerSec(16));
         assertEquals(0.1875, Phase7Logic.boilerHeatFraction(true), 1e-9);
-        assertEquals(1000, Phase7Logic.PIPE_MB_PER_TICK);
         assertEquals(50, Phase7Logic.PUMP_FE_PER_TICK);
     }
 }

@@ -1,0 +1,32 @@
+{
+  "render_type": "minecraft:translucent",
+  "textures": {
+    "particle": "atomicforge:block/atomic_glass",
+    "frame": "atomicforge:block/atomic_glass_frame"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        -0.02
+      ],
+      "to": [
+        16,
+        16,
+        0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#frame"
+        }
+      }
+    }
+  ]
+}

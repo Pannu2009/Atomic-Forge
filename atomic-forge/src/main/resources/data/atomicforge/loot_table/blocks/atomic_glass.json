@@ -6,7 +6,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "atomicforge:steam_turbine"
+          "name": "atomicforge:atomic_glass"
         }
       ],
       "conditions": [

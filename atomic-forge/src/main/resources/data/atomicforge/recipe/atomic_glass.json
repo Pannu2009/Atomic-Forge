@@ -1,18 +1,20 @@
 {
   "type": "minecraft:crafting_shaped",
-  "category": "misc",
   "pattern": [
-    "I I",
-    " I ",
-    " I "
+    "GGG",
+    "GIG",
+    "GGG"
   ],
   "key": {
+    "G": {
+      "item": "minecraft:glass"
+    },
     "I": {
       "item": "minecraft:iron_ingot"
     }
   },
   "result": {
-    "id": "atomicforge:wrench",
-    "count": 1
+    "id": "atomicforge:atomic_glass",
+    "count": 8
   }
 }

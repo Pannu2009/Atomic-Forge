@@ -1,12 +1,12 @@
 # Atomic Forge 3D structure (1.0.1, current)
 
 Vision layout approved by Ajay: frame floor, coil ring layer(s) directly
-on the floor, frame corner pillars rising to a frame top ring, tinted-glass sides
-above the coils + tinted-glass roof, empty central chamber with hologram orb when formed.
+on the floor, frame corner pillars rising to a frame top ring, Atomic Glass sides
+above the coils + Atomic Glass roof, empty central chamber with hologram orb when formed.
 Controller front-centre in the first coil layer. Ports replace any
 non-corner perimeter cell of a coil layer.
 
-| Tier | Bounds | Coil layers | Frame | Coil/Port cells | Tinted Glass | Controller | Total blocks |
+| Tier | Bounds | Coil layers | Frame | Coil/Port cells | Atomic Glass | Controller | Total blocks |
 |---|---|---|---|---|---|---|---|
 | Experimental | 7x7x5 | 1 | 85 | 19 | 65 | 1 | 170 |
 | Industrial | 11x11x7 | 2 | 181 | 71 | 189 | 1 | 442 |
@@ -15,11 +15,11 @@ non-corner perimeter cell of a coil layer.
 7x7 layer by layer (y=0 floor):
 - y0: full Structural Frame floor (7x7)
 - y1: ONE coil ring: frame corners, coils/ports on sides, controller front-centre, empty chamber
-- y2-y3: frame corner pillars, tinted-glass sides
-- y4: frame top ring, tinted-glass roof
+- y2-y3: frame corner pillars, Atomic Glass sides
+- y4: frame top ring, Atomic Glass roof
 
-11x11: y0 frame floor, y1-y2 coil rings (controller y1), y3-y5 pillars + tinted-glass sides, y6 top ring + tinted-glass roof.
-16x16: y0 frame floor, y1-y3 coil rings (controller y1, either centre cell), y4-y7 pillars + tinted-glass sides, y8 top ring + tinted-glass roof.
+11x11: y0 frame floor, y1-y2 coil rings (controller y1), y3-y5 pillars + Atomic Glass sides, y6 top ring + Atomic Glass roof.
+16x16: y0 frame floor, y1-y3 coil rings (controller y1, either centre cell), y4-y7 pillars + Atomic Glass sides, y8 top ring + Atomic Glass roof.
 
 Flat-ring and 0.6.0 multi-coil-wall builds no longer form; rebuild to this layout.
 

@@ -96,8 +96,7 @@ public abstract class SimpleMachineBlockEntity extends BlockEntity
             case BOILER -> s -> Phase7Fluids.isWater(s)
                 || Phase7Fluids.is(s, Phase7Fluids.scaldingWater());
             case LAVA_HEAT_GENERATOR -> Phase7Fluids::isLava;
-            case STEAM_TURBINE -> Phase7Fluids.only(Phase7Fluids::steam);
-            case STEAM_PIPE, ICE_CRUSHER -> s -> true;
+            case ICE_CRUSHER -> s -> true;
         };
     }
     private static Predicate<FluidStack> auxValidator(MachineKind k) {
@@ -110,7 +109,6 @@ public abstract class SimpleMachineBlockEntity extends BlockEntity
             case COOLING_TANK -> f -> Phase7Fluids.is(f, Phase7Fluids.coldWater()) || Phase7Fluids.is(f, Phase7Fluids.iceWater());
             case BOILER -> Phase7Fluids.only(Phase7Fluids::steam);
             case LAVA_HEAT_GENERATOR -> Phase7Fluids.only(Phase7Fluids::scaldingWater);
-            case STEAM_TURBINE -> Phase7Fluids::isWater;
             default -> s -> false;
         };
     }

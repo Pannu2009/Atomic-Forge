@@ -60,7 +60,7 @@ public final class AcceleratorLayout {
     /** 3D kind (vision image): y=0 full frame floor; coil/port ring
      *  layer(s) directly on the floor (7x7: exactly one), controller
      *  front-centre in the first coil layer; frame corner pillars rise
-     *  to a frame top ring; tinted-glass sides above coils and tinted-glass roof;
+     *  to a frame top ring; Atomic Glass sides above coils and Atomic Glass roof;
      *  central chamber stays empty for the hologram orb. */
     public static CellKind kindAt3(int size, int controllerX, int x, int y, int z) {
         AcceleratorSize tier = null;

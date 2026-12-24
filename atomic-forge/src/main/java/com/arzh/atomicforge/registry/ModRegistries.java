@@ -2,13 +2,13 @@ package com.arzh.atomicforge.registry;
 import com.arzh.atomicforge.AtomicForge;
 import com.arzh.atomicforge.block.AcceleratorComponentBlock;
 import com.arzh.atomicforge.block.AcceleratorControllerBlock;
+import com.arzh.atomicforge.block.AtomicGlassBlock;
 import com.arzh.atomicforge.block.CreativeEnergyInjectorBlock;
 import com.arzh.atomicforge.blockentity.AcceleratorComponentBlockEntity;
 import com.arzh.atomicforge.blockentity.AcceleratorControllerBlockEntity;
 import com.arzh.atomicforge.blockentity.CreativeEnergyInjectorBlockEntity;
 import com.arzh.atomicforge.menu.AcceleratorMenu;
 import com.arzh.atomicforge.item.AcceleratorBlueprintItem;
-import com.arzh.atomicforge.item.WrenchItem;
 import com.arzh.atomicforge.item.UpgradeItem;
 import com.mojang.serialization.Codec;
 import net.minecraft.core.component.DataComponentType;
@@ -98,12 +98,20 @@ public final class ModRegistries {
         BLOCKS.register("creative_energy_injector",
             () -> new CreativeEnergyInjectorBlock(props()
                 .lightLevel(s -> s.getValue(CreativeEnergyInjectorBlock.ACTIVE) ? 9 : 0)));
+    public static final DeferredBlock<AtomicGlassBlock> ATOMIC_GLASS =
+        BLOCKS.register("atomic_glass", () -> new AtomicGlassBlock(
+            BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_LIGHT_GRAY)
+                .strength(0.3f).sound(SoundType.GLASS).noOcclusion()
+                .isValidSpawn((s, l, p, e) -> false)
+                .isRedstoneConductor((s, l, p) -> false)
+                .isSuffocating((s, l, p) -> false)
+                .isViewBlocking((s, l, p) -> false)));
+    public static final DeferredItem<BlockItem> ATOMIC_GLASS_ITEM =
+        ITEMS.registerSimpleBlockItem(ATOMIC_GLASS);
     public static final DeferredItem<BlockItem> CREATIVE_ENERGY_INJECTOR_ITEM =
         ITEMS.registerSimpleBlockItem(CREATIVE_ENERGY_INJECTOR);
     public static final DeferredItem<AcceleratorBlueprintItem> BLUEPRINT =
         ITEMS.register("blueprint", () -> new AcceleratorBlueprintItem(new Item.Properties().stacksTo(1)));
-    public static final DeferredItem<WrenchItem> WRENCH =
-        ITEMS.register("wrench", () -> new WrenchItem(new Item.Properties().stacksTo(1)));
     public static final DeferredItem<UpgradeItem> SPEED_UPGRADE =
         ITEMS.register("speed_upgrade", () -> new UpgradeItem(UpgradeItem.Kind.SPEED, new Item.Properties()));
     public static final DeferredItem<UpgradeItem> EFFICIENCY_UPGRADE =
@@ -161,14 +169,14 @@ public final class ModRegistries {
                 out.accept(ITEM_INPUT_PORT_ITEM.get());
                 out.accept(ITEM_OUTPUT_PORT_ITEM.get());
                 out.accept(FLUID_INPUT_PORT_ITEM.get());
-                out.accept(FLUID_OUTPUT_PORT_ITEM.get());
+                out.accept(FLUID_OUTPUT_PORT_ITEM.get()); out.accept(ATOMIC_GLASS_ITEM.get());
                 out.accept(CREATIVE_ENERGY_INJECTOR_ITEM.get());
-                out.accept(DIAMOND_FRAGMENT.get()); out.accept(BLUEPRINT.get()); out.accept(WRENCH.get());
+                out.accept(DIAMOND_FRAGMENT.get()); out.accept(BLUEPRINT.get());
                 out.accept(SPEED_UPGRADE.get()); out.accept(EFFICIENCY_UPGRADE.get()); out.accept(COOLANT_UPGRADE.get());
                 out.accept(Phase7Registries.CHILLER_ITEM.get()); out.accept(Phase7Registries.COOLING_TANK_ITEM.get());
                 out.accept(Phase7Registries.ICE_CRUSHER_ITEM.get()); out.accept(Phase7Registries.BOILER_ITEM.get());
-                out.accept(Phase7Registries.STEAM_PIPE_ITEM.get()); out.accept(Phase7Registries.WATER_PUMP_ITEM.get());
-                out.accept(Phase7Registries.LAVA_HEAT_GENERATOR_ITEM.get()); out.accept(Phase7Registries.STEAM_TURBINE_ITEM.get());
+                out.accept(Phase7Registries.WATER_PUMP_ITEM.get());
+                out.accept(Phase7Registries.LAVA_HEAT_GENERATOR_ITEM.get());
                 out.accept(ThermalFluids.CRUSHED_ICE.get()); out.accept(ThermalFluids.COLD_BUCKET.get());
                 out.accept(ThermalFluids.ICE_BUCKET.get()); out.accept(ThermalFluids.SCALDING_BUCKET.get());
             }).build());
