@@ -35,12 +35,12 @@ class FreeSizeLogicTest {
             FreeSizeLogic.kindAt(d, 0, 2, 3));
     }
     @Test void candidatesAndClamps() {
-        var c = FreeSizeLogic.candidates(10, 10, 5, 5, 7, 64, 5, 32);
+        var c = FreeSizeLogic.candidates(java.util.List.of(10), java.util.List.of(10), java.util.List.of(5), java.util.List.of(5), 7, 64, 5, 32, 0, 0);
         assertFalse(c.isEmpty());
         assertEquals(21, c.get(0).width());
-        assertEquals(7, FreeSizeLogic.clampMaxWidth(7, 3));
-        assertEquals(128, FreeSizeLogic.clampMaxWidth(7, 999));
-        assertEquals(5, FreeSizeLogic.clampMaxHeight(5, 1));
+        assertEquals(7, FreeSizeLogic.clampMaxWidth(3));
+        assertEquals(128, FreeSizeLogic.clampMaxWidth(999));
+        assertEquals(5, FreeSizeLogic.clampMaxHeight(1));
     }
     @Test void coilPulseInverse() {
         for (int n : new int[]{7, 8, 16, 64})
