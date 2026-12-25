@@ -28,7 +28,7 @@ jobs:
         run: |
           chmod +x gradlew && ./gradlew jar --no-daemon
           mkdir -p atomic-forge/libs
-          cp build/libs/atomiccore-1.0.0.jar atomic-forge/libs/
+          cp build/libs/atomiccore-1.0.1.jar atomic-forge/libs/
           ls -l atomic-forge/libs
       - name: Build Atomic Forge
         working-directory: work/atomic-forge
@@ -52,4 +52,4 @@ jobs:
           TAG="atomicforge-${{ github.run_number }}"
           zip -qr atomicforge-source.zip . -x "build/*" ".gradle/*" "libs/*"
           VERSION=$(basename "$JAR" .jar | sed 's/^atomicforge-//')
-          gh release create "$TAG" "$JAR" build/libs/*-sources.jar atomicforge-source.zip BUILD-REPORT.md TESTING-REPORT.md AUDIT-REPORT.md --repo "${{ github.repository }}" --title "Atomic Forge $VERSION ($TAG)" --notes "Atomic Forge $VERSION. Requires Atomic Core 1.0.0 (separate jar). NeoForge 1.21.1. See BUILD-REPORT.md and TESTING-REPORT.md. Not boot-tested." || gh release upload "$TAG" "$JAR" build/libs/*-sources.jar atomicforge-source.zip BUILD-REPORT.md TESTING-REPORT.md AUDIT-REPORT.md --repo "${{ github.repository }}" --clobber
+          gh release create "$TAG" "$JAR" build/libs/*-sources.jar atomicforge-source.zip BUILD-REPORT.md TESTING-REPORT.md AUDIT-REPORT.md --repo "${{ github.repository }}" --title "Atomic Forge $VERSION ($TAG)" --notes "Atomic Forge $VERSION. Requires Atomic Core 1.0.1 (separate jar). NeoForge 1.21.1. See BUILD-REPORT.md and TESTING-REPORT.md. Not boot-tested." || gh release upload "$TAG" "$JAR" build/libs/*-sources.jar atomicforge-source.zip BUILD-REPORT.md TESTING-REPORT.md AUDIT-REPORT.md --repo "${{ github.repository }}" --clobber

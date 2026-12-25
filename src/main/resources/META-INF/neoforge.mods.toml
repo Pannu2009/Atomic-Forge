@@ -3,10 +3,10 @@ loaderVersion="[4,)"
 license="MIT"
 [[mods]]
 modId="atomiccore"
-version="1.0.0"
+version="1.0.1"
 displayName="Atomic Core"
 authors="Arzh"
-description="Reusable NeoForge machine and multiblock library: shared machine state, pressure, temperature, fluids, percentage recipes, sync, GUI and animation helpers."
+description="Reusable NeoForge machine and multiblock library: shared machine state, pressure, temperature, fluids, recipes, sync, GUI and animation helpers."
 [[dependencies.atomiccore]]
 modId="neoforge"
 type="required"

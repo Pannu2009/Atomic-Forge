@@ -5,7 +5,6 @@ Packages:
 - `multiblock` - PatternGrid (layers of char rows, 'C' = controller), MultiblockDefinition (char -> role + block matcher, validate(level,pos)), ComponentRole
 - `machine` - MachineState (FE + input/output FluidTanks + pressure + temperature + status, NBT, sync hash), MachineRecipe, AbstractMachineBlockEntity (controller base: revalidation, change-only sync, ContainerData), AbstractComponentBlockEntity (delegates to controller's shared state), AtomicEnergyStorage
 - `client` - GuiHelpers (panel/gauge/progress bar/text), AnimationHelpers (orbit/pulse/heat-glow math). Client-only; never load on a server.
-- `example` - complete working example machine using all of the above.
 
 ## Minimal usage
 
