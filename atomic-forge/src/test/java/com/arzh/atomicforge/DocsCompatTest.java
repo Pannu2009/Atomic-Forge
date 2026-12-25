@@ -13,16 +13,16 @@ class DocsCompatTest {
 
     @Test void patchouliThermalPagesExist() throws Exception {
         String category = read(GUIDE.resolve("categories/thermal.json"));
-        assertTrue(category.contains("\"icon\": \"atomicforge:boiler\""), category);
+        assertTrue(category.contains("\"icon\":\"atomicforge:boiler\""), category);
         String[][] entries = {
             {"boiler_steam_pressure", "100 mB of steam = 1 bar", "atomicforge:boiler"},
             {"chiller_coolant_loop", "50 mB/s", "atomicforge:chiller"},
             {"tier_comparison", "932 blocks", "atomicforge:accelerator_controller"}};
         for (String[] e : entries) {
             String j = read(GUIDE.resolve("entries/thermal/" + e[0] + ".json"));
-            assertTrue(j.contains("\"category\": \"atomicforge:thermal\""), e[0]);
+            assertTrue(j.contains("\"category\":\"atomicforge:thermal\""), e[0]);
             assertTrue(j.contains(e[1]), e[0] + " missing: " + e[1]);
-            assertTrue(j.contains("\"icon\": \"" + e[2] + "\""), e[0]);
+            assertTrue(j.contains("\"icon\":\"" + e[2] + "\""), e[0]);
             // Balanced braces is the cheap no-Gson JSON sanity check.
             assertEquals(j.chars().filter(c -> c == '{').count(),
                 j.chars().filter(c -> c == '}').count(), e[0]);
