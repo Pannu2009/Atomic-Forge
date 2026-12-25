@@ -94,7 +94,7 @@ public class HologramRenderer
         double phase; double lastTime = -1; float speed = 1f; float runBlend = 0f;
         // Eased storage/thermal blends (0..1), snapped on first sight
         // so a freshly loaded machine does not fake-fill from empty.
-        float coolantLevel = 0f; float steamLevel = 0f;
+        float coolantLevel = 0f; float steamLevel = 0f; float steamPressure = 0f;
         float heat = 0f; float iceBlend = 0f;
     }
     private final Map<BlockPos, Anim> anims = new HashMap<>();
@@ -154,19 +154,21 @@ public class HologramRenderer
             ? 1f : 0f;
         // Steam read-out scaled by pressure (100 bar = full, the top
         // recipe pressure), sqrt so low pressure is still visible.
-        float steamTarget = (float) Math.sqrt(clamp01(
-            be.steamPressureBar() / 100.0));
+        float steamPressureTarget = clamp01(be.steamPressureBar() / 100.0);
+        float steamTarget = (float) Math.sqrt(steamPressureTarget);
         double tempC = be.state.temperature.current();
         float heatTarget = tempC <= 100.0 ? 0f : clamp01(
             Math.log10(tempC / 100.0) / 3.0);
         if (firstSight) {
             anim.coolantLevel = coolantTarget;
             anim.steamLevel = steamTarget;
+            anim.steamPressure = steamPressureTarget;
             anim.heat = heatTarget;
             anim.iceBlend = iceTarget;
         } else {
             anim.coolantLevel = ease(anim.coolantLevel, coolantTarget, dt, 0.04);
             anim.steamLevel = ease(anim.steamLevel, steamTarget, dt, 0.06);
+            anim.steamPressure = ease(anim.steamPressure, steamPressureTarget, dt, 0.06);
             anim.heat = ease(anim.heat, heatTarget, dt, 0.05);
             anim.iceBlend = ease(anim.iceBlend, iceTarget, dt, 0.05);
         }
@@ -190,6 +192,8 @@ public class HologramRenderer
         int[] heatRgb = heatColour(anim.heat);
         // All VEIL geometry first, then all GLOW: never interleave the two buffers.
         VertexConsumer veil = buffers.getBuffer(Types.VEIL);
+        chamberVolumes(c, veil, n, hgt, bob, anim.coolantLevel,
+            anim.iceBlend, anim.steamPressure, anim.heat, time);
         beam(c, veil, half, bob, r, anim.runBlend, time);
         coolantFill(c, veil, r, anim.coolantLevel, anim.iceBlend, time);
         shell(c, veil, r, time, anim.heat);
@@ -726,6 +730,85 @@ public class HologramRenderer
             oy + ay * along + by * band,
             oz + az * along + bz * band)
             .setColor(red, green, 255, alpha);
+    }
+
+
+    /**
+     * Chamber storage volumes (1.1.0): cold/ice coolant fills the
+     * chamber from the floor to the exact tank fraction - a 100%
+     * tank fills the whole chamber height with a bright surface.
+     * Steam is a fog filling the WHOLE chamber volume at any
+     * pressure; density (layer count + alpha) is proportional to
+     * pressure, so full 100-bar steam is thick white fog wall to
+     * wall, not a few particles. Layers swirl slowly and condense
+     * denser near the cold coolant surface.
+     */
+    private void chamberVolumes(Ctx c, VertexConsumer vc, int n, int hgt,
+            float bob, float coolant, float ice, float pressure,
+            float heat, float time) {
+        float hw = Math.max(0.5f, (n - 2) / 2f);
+        float bottom = -(hgt - 2) / 2f - bob;
+        float top = (hgt - 2) / 2f - bob;
+        float height = top - bottom;
+        if (coolant > 0.005f) {
+            int[] rgb = coolantColour(ice);
+            float fillTop = bottom + height * clamp01(coolant);
+            int alpha = (int) (34 + 54 * coolant);
+            boxFaces(c, vc, hw, bottom, fillTop, rgb[0], rgb[1], rgb[2], alpha);
+            // Bright exact surface at the fill line (top of chamber at 100%).
+            int surf = (int) (90 + 120 * coolant);
+            quad(c, vc, new Vector3f(-hw, fillTop, -hw),
+                new Vector3f(hw, fillTop, -hw),
+                new Vector3f(hw, fillTop, hw),
+                new Vector3f(-hw, fillTop, hw),
+                rgb[0], rgb[1], rgb[2], surf);
+        }
+        if (pressure > 0.005f) {
+            int layers = 4 + (int) (14 * pressure);
+            int baseAlpha = (int) (10 + 95 * pressure);
+            int warm = (int) (heat * 30);
+            for (int i = 0; i < layers; i++) {
+                float t = layers == 1 ? 0.5f : i / (float) (layers - 1);
+                float y = bottom + height * t;
+                float swirl = (float) Math.sin(time * 0.03f + i * 1.7f) * 0.12f;
+                float inset = hw * (0.04f + 0.05f * (float) Math.sin(i * 2.3f + time * 0.02f));
+                // Denser near the cold surface / floor, thinner at roof.
+                float condense = coolant > 0.05f
+                    ? 1f + 0.7f * (1f - Math.abs(t - coolant)) : 1f;
+                int a = (int) Math.min(170, baseAlpha * (1.15f - 0.45f * t) * condense);
+                quad(c, vc,
+                    new Vector3f(-hw + inset + swirl, y, -hw + inset),
+                    new Vector3f(hw - inset + swirl, y, -hw + inset),
+                    new Vector3f(hw - inset - swirl, y, hw - inset),
+                    new Vector3f(-hw + inset - swirl, y, hw - inset),
+                    235, 245 - warm, 255 - warm, a);
+            }
+            // Fog walls so the chamber reads full from the side too.
+            boxFaces(c, vc, hw * 0.99f, bottom, top,
+                230, 242 - warm, 255 - warm, (int) (8 + 62 * pressure));
+        }
+    }
+
+    private void boxFaces(Ctx c, VertexConsumer vc, float hw,
+            float y0, float y1, int r, int g, int b, int alpha) {
+        quad(c, vc, new Vector3f(-hw, y0, -hw), new Vector3f(hw, y0, -hw),
+            new Vector3f(hw, y1, -hw), new Vector3f(-hw, y1, -hw), r, g, b, alpha);
+        quad(c, vc, new Vector3f(hw, y0, hw), new Vector3f(-hw, y0, hw),
+            new Vector3f(-hw, y1, hw), new Vector3f(hw, y1, hw), r, g, b, alpha);
+        quad(c, vc, new Vector3f(-hw, y0, hw), new Vector3f(-hw, y0, -hw),
+            new Vector3f(-hw, y1, -hw), new Vector3f(-hw, y1, hw), r, g, b, alpha);
+        quad(c, vc, new Vector3f(hw, y0, -hw), new Vector3f(hw, y0, hw),
+            new Vector3f(hw, y1, hw), new Vector3f(hw, y1, -hw), r, g, b, alpha);
+    }
+
+    private void quad(Ctx c, VertexConsumer vc, Vector3f a, Vector3f b,
+            Vector3f d, Vector3f e, int r, int g, int blue, int alpha) {
+        vertex(c, vc, a, r, g, blue, alpha);
+        vertex(c, vc, b, r, g, blue, alpha);
+        vertex(c, vc, d, r, g, blue, alpha);
+        vertex(c, vc, a, r, g, blue, alpha);
+        vertex(c, vc, d, r, g, blue, alpha);
+        vertex(c, vc, e, r, g, blue, alpha);
     }
 
     private void vertex(Ctx c, VertexConsumer vc, Vector3f p, int red, int green, int blue, int alpha) {

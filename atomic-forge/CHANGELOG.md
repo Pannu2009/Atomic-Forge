@@ -8,6 +8,7 @@
 - Hologram and coil pulse scale to measured size; advancements become width/coil milestones (same IDs).
 - Pipe settings GUI redone clean single-screen (original layout): side chips, settings left, filter grid right; fixes stale redraw.
 - Blueprint item and machine upgrades stay removed. No orange.
+- Chamber visuals: coolant fills chamber to exact tank fraction (100% = full height); steam fog fills whole chamber, density proportional to pressure (100 bar = thick fog).
 
 ## 1.0.6
 - Approved textures/models installed: diamond fragment, vanilla-style buckets, modelled chiller/boiler/heat generator/water pump (animated fronts), pipes/wrench/pipe upgrades (animated pipe pulse). No orange/arrows.

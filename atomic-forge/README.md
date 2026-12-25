@@ -47,3 +47,5 @@ Item, Fluid, Energy and Universal Pipe; Pipe Wrench; Basic/Improved/Advanced/Ult
 Controls: wrench a side connected -> extract -> off (pipe-to-pipe on/off); sneak+wrench extracting side = distribution mode (Improved+); upgrade on extracting side installs (old returned); empty hand on extracting side = tabbed GUI (Settings/Items/Fluids, whitelist/blacklist ghost filters); sneak+empty hands removes upgrade. Universal: one upgrade/settings per side for all types.
 Default rates (config atomicforge-pipes-server.toml): none 4 items/500mB/512FE, 20t; Basic 8/1000/2048, 15t; Improved 16/4000/8192, 10t; Advanced 32/8000/32768, 5t; Ultimate 64/32000/131072, 2t; Infinity 256/256000/2000000, 1t.
 Not yet: gas (Mekanism) pipe, destination configurator, copy settings. See PIPES.md.
+
+Chamber visuals: coolant level fills the chamber to the exact tank fraction; steam fog fills the whole chamber with density proportional to pressure.
