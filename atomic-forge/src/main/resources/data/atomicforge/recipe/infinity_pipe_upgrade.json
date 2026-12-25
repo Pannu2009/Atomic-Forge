@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " S ",
+    "NUN",
+    " S "
+  ],
+  "key": {
+    "S": {
+      "item": "minecraft:netherite_scrap"
+    },
+    "N": {
+      "item": "minecraft:nether_star"
+    },
+    "U": {
+      "item": "atomicforge:ultimate_pipe_upgrade"
+    }
+  },
+  "result": {
+    "id": "atomicforge:infinity_pipe_upgrade",
+    "count": 1
+  }
+}

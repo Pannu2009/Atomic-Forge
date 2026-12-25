@@ -1,4 +1,4 @@
-# Atomic Forge 1.0.4
+# Atomic Forge 1.0.5
 
 Standalone NeoForge 1.21.1 technology mod. Particle accelerator transmutation, thermal engineering and steam.
 
@@ -21,7 +21,7 @@ Standalone NeoForge 1.21.1 technology mod. Particle accelerator transmutation, t
 11x11: 4 Copper -> 2 Iron; 8 Iron + 1000 mB Water -> Gold; 4 Quartz -> Ender Pearl; 8 Lapis -> Blaze Rod; 4 Gold -> Emerald; 4 Amethyst Shards -> 2 Echo Shards.
 16x16: 8 Prismarine Crystals -> Heart of the Sea; 8 Gold -> Netherite Scrap (disabled by default, server config).
 Crafting: 9 Diamond Fragments -> Diamond.
-Fixed pressure per recipe (bar): redstone/glowstone 20, prismarine 25, diamond fragment 30, lapis 35, blaze rod 45, iron 50, ender pearl/echo shard 55, emerald 60, gold 70, heart of the sea 90, netherite scrap 100. Pressure comes only from steam fed through a fluid input port (100 mB steam = 1 bar; no free pressure). A recipe consumes a fixed steam total of pressure x 100 mB, paid tick by tick before progress advances: if the tank cannot cover a tick's share the machine pauses (a steam trickle cannot carry a recipe to completion). Steam is a gas and moves through external pipes such as Pipez via the standard fluid capability; Atomic Forge has no pipes. Formed idle drain 5/10/20 FE/t. Temp can reach 100,000C; above 100C recipes slow (log scale, min 10% speed) unless cooled. Datapack type `atomicforge:transmutation`: category, input tag/item+count, output, energy_per_tick, duration_ticks, min_ring, pressure (20-100), optional fluid_input/temperature/waste/enabled. Recipe "+" button appears only for multi-recipe inputs; JEI transfer sets target.
+Fixed pressure per recipe (bar): redstone/glowstone 20, prismarine 25, diamond fragment 30, lapis 35, blaze rod 45, iron 50, ender pearl/echo shard 55, emerald 60, gold 70, heart of the sea 90, netherite scrap 100. Pressure comes only from steam fed through a fluid input port (100 mB steam = 1 bar; no free pressure). A recipe consumes a fixed steam total of pressure x 100 mB, paid tick by tick before progress advances: if the tank cannot cover a tick's share the machine pauses (a steam trickle cannot carry a recipe to completion). Steam is a gas and moves through Atomic Forge fluid/universal pipes (or external pipes such as Pipez) via the standard fluid capability. Formed idle drain 5/10/20 FE/t. Temp can reach 100,000C; above 100C recipes slow (log scale, min 10% speed) unless cooled. Datapack type `atomicforge:transmutation`: category, input tag/item+count, output, energy_per_tick, duration_ticks, min_ring, pressure (20-100), optional fluid_input/temperature/waste/enabled. Recipe "+" button appears only for multi-recipe inputs; JEI transfer sets target.
 
 ## Thermal / steam
 Fluids: Cold Water 4C, Ice Water -15C, Scalding Water 85C, Steam 100C. No mixing.
@@ -40,3 +40,9 @@ Recommended modpack config, so AU never rewrites or duplicate-merges the fixed-o
 Server: enableNetheriteRecipe, enableCooling, redstonePauses. Common: debugLogging, enableSounds, formed particles.
 
 See CHANGELOG.md, KNOWN-ISSUES.md, TESTING-REPORT.md.
+
+## Pipes (stage 1, original system)
+Item, Fluid, Energy and Universal Pipe; Pipe Wrench; Basic/Improved/Advanced/Ultimate/Infinity Pipe Upgrades. Pull-only: configure an extracting side, machines cannot push into a pipe.
+Controls: wrench a side connected -> extract -> off (pipe-to-pipe on/off); sneak+wrench extracting side = distribution mode (Improved+); upgrade on extracting side installs (old returned); empty hand = redstone mode (Basic+); sneak+empty hands removes upgrade. Universal: one upgrade/settings per side for all types.
+Default rates (config atomicforge-pipes-server.toml): none 4 items/500mB/512FE, 20t; Basic 8/1000/2048, 15t; Improved 16/4000/8192, 10t; Advanced 32/8000/32768, 5t; Ultimate 64/32000/131072, 2t; Infinity 256/256000/2000000, 1t.
+Not yet: gas (Mekanism) pipe, filters, tabbed GUI, destination configurator, copy settings. See PIPES.md.

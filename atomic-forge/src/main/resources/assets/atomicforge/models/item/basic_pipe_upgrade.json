@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "atomicforge:item/basic_pipe_upgrade"
+  }
+}

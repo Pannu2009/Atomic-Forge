@@ -1,4 +1,4 @@
-# Known issues (1.0.4 draft)
+# Known issues (1.0.5 draft)
 - Runtime NOT TESTED by builder: boot, forming, recipes, thermal chain, Patchouli/Jade/JEI, multiplayer, dedicated server all need in-game check (see TESTING-REPORT.md). 1.0.4 docs/compat changes specifically need a check with and without Almost Unified, JEI and Patchouli installed: AU-lenient recipe loading, JEI steam/coolant totals, Patchouli Thermal & Steam pages.
 - Pressure is enforced (since 1.0.2): steam only, 100 mB = 1 bar, the recipe's full steam total must be in the tank to start and is drained over the run. It is not a full pressure-network simulation. No explosions by design.
 - Recipe `temperature` field is parsed/validated but not enforced; chamber temperature, coolant and the heat slowdown are the enforced system.
@@ -8,3 +8,5 @@
 - Patchouli tag cells render as one representative block in Visualize; any port may replace a coil.
 - 16x16 Patchouli pattern shows one controller centre; validator accepts either.
 - Repo visibility: check GitHub settings if private is intended.
+
+- Pipes stage 1: pull-only (machine cannot push in), removing last extracting side forgets redstone/distribution settings, large networks not performance tested, no gas/filters/GUI/destination tool/copy settings yet. Pipe textures 16x16 (rest of mod 32x32), look not yet approved in-game.

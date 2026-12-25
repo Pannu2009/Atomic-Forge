@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "atomicforge:item_pipe"
+    },
+    {
+      "item": "atomicforge:fluid_pipe"
+    },
+    {
+      "item": "atomicforge:energy_pipe"
+    },
+    {
+      "item": "atomicforge:diamond_fragment"
+    }
+  ],
+  "result": {
+    "id": "atomicforge:universal_pipe",
+    "count": 2
+  }
+}

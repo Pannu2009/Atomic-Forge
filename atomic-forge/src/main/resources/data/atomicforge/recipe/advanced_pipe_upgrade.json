@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " M ",
+    "MCM",
+    " M "
+  ],
+  "key": {
+    "M": {
+      "item": "atomicforge:diamond_fragment"
+    },
+    "C": {
+      "item": "atomicforge:improved_pipe_upgrade"
+    }
+  },
+  "result": {
+    "id": "atomicforge:advanced_pipe_upgrade",
+    "count": 1
+  }
+}

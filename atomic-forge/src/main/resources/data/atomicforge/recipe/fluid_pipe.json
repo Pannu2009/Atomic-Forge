@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CMC"
+  ],
+  "key": {
+    "C": {
+      "item": "minecraft:copper_ingot"
+    },
+    "M": {
+      "item": "minecraft:glass"
+    }
+  },
+  "result": {
+    "id": "atomicforge:fluid_pipe",
+    "count": 6
+  }
+}

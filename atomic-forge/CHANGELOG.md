@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.5
+- Original pipe system stage 1 (Claude, from scratch, Pipez-inspired functionality only, no Pipez code/assets): Item/Fluid/Energy/Universal pipes, Pipe Wrench (connected->extract->off), five upgrade tiers, redstone modes, four distribution modes, original textures/models/recipes, server config atomicforge-pipes-server.toml. Pull-only.
+- Orange removed from pipe textures (energy/nozzle/universal recoloured cyan).
+- Not in this stage: gas pipe, filters, tabbed GUI, destination tool, copy settings. Runtime NOT TESTED by builder.
+
 ## 1.0.4
 - Steam-trickle exploit fixed: fixed steam total (pressure x 100 mB) enforced, tick share paid before progress, pauses if unpaid.
 - Speed upgrades and bigger tiers (11x11 1.5x, 16x16 2.5x) scale FE/t, steam and coolant rates - faster, not cheaper.

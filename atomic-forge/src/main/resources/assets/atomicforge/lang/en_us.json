@@ -82,5 +82,15 @@
   "advancement.atomicforge.form_16x16.title": "Advanced Ring",
   "advancement.atomicforge.form_16x16.description": "Form a 16x16 accelerator",
   "advancement.atomicforge.heart_of_the_sea.title": "Heart of the Sea",
-  "advancement.atomicforge.heart_of_the_sea.description": "Transmute prismarine crystals into a Heart of the Sea"
+  "advancement.atomicforge.heart_of_the_sea.description": "Transmute prismarine crystals into a Heart of the Sea",
+  "block.atomicforge.item_pipe": "Item Pipe",
+  "block.atomicforge.fluid_pipe": "Fluid Pipe",
+  "block.atomicforge.energy_pipe": "Energy Pipe",
+  "block.atomicforge.universal_pipe": "Universal Pipe",
+  "item.atomicforge.pipe_wrench": "Pipe Wrench",
+  "item.atomicforge.basic_pipe_upgrade": "Basic Pipe Upgrade",
+  "item.atomicforge.improved_pipe_upgrade": "Improved Pipe Upgrade",
+  "item.atomicforge.advanced_pipe_upgrade": "Advanced Pipe Upgrade",
+  "item.atomicforge.ultimate_pipe_upgrade": "Ultimate Pipe Upgrade",
+  "item.atomicforge.infinity_pipe_upgrade": "Infinity Pipe Upgrade"
 }

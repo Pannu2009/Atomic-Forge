@@ -16,6 +16,10 @@
     "atomicforge:ice_crusher",
     "atomicforge:water_pump",
     "atomicforge:lava_heat_generator",
-    "atomicforge:atomic_glass"
+    "atomicforge:atomic_glass",
+    "atomicforge:item_pipe",
+    "atomicforge:fluid_pipe",
+    "atomicforge:energy_pipe",
+    "atomicforge:universal_pipe"
   ]
 }

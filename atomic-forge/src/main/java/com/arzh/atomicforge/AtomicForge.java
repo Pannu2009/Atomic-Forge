@@ -29,6 +29,7 @@ public class AtomicForge {
     public static final String ID = "atomicforge";
     public AtomicForge(IEventBus bus, ModContainer container) {
         ModRegistries.register(bus); Phase7Registries.register(bus); ThermalFluids.register(bus);
+        com.arzh.atomicforge.pipe.PipeRegistry.register(bus, container);
         container.registerConfig(ModConfig.Type.COMMON, AtomicForgeConfig.SPEC);
         container.registerConfig(ModConfig.Type.SERVER, AtomicForgeConfig.SERVER_SPEC);
         bus.addListener(this::capabilities);
