@@ -1,0 +1,28 @@
+{
+  "parent": "atomicforge:form_11x11",
+  "display": {
+    "icon": {
+      "id": "minecraft:diamond_block"
+    },
+    "title": {
+      "translate": "advancement.atomicforge.form_16x16.title"
+    },
+    "description": {
+      "translate": "advancement.atomicforge.form_16x16.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "trigger": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "trigger"
+    ]
+  ]
+}

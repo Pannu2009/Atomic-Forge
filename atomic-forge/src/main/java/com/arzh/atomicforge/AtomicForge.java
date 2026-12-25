@@ -14,6 +14,13 @@ import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.AddReloadListenerEvent;
+import net.neoforged.neoforge.event.RecipesUpdatedEvent;
+import net.neoforged.neoforge.event.TagsUpdatedEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
+import java.util.function.BooleanSupplier;
 /**
  * Atomic Forge: standalone tech mod built on Atomic Core.
  * Phase 5: data-driven transmutation recipes + selection. No steam.
@@ -27,6 +34,47 @@ public class AtomicForge {
         container.registerConfig(ModConfig.Type.SERVER, AtomicForgeConfig.SERVER_SPEC);
         bus.addListener(this::capabilities);
         bus.addListener(this::payloads);
+        // Recipe catalogue cache invalidation: datapack reload (the
+        // listener runs in the reload's apply phase, after the recipe
+        // manager), tag updates (tag inputs are expanded into the
+        // cache), and client recipe sync.
+        NeoForge.EVENT_BUS.addListener(AtomicForge::addReloadListeners);
+        NeoForge.EVENT_BUS.addListener(
+            (TagsUpdatedEvent e) -> RecipeCatalog.invalidate());
+        NeoForge.EVENT_BUS.addListener(
+            (RecipesUpdatedEvent e) -> RecipeCatalog.invalidate());
+        // Glass/interior/component breaks and placements anywhere in
+        // a possible accelerator footprint request revalidation, so
+        // breaking glass or obstructing the chamber unforms and
+        // placing the final piece forms.
+        NeoForge.EVENT_BUS.addListener(AtomicForge::onBlockBreak);
+        NeoForge.EVENT_BUS.addListener(AtomicForge::onBlockPlace);
+    }
+    private static void addReloadListeners(AddReloadListenerEvent e) {
+        e.addListener((ResourceManagerReloadListener)
+            rm -> RecipeCatalog.invalidate());
+    }
+    private static void onBlockBreak(BlockEvent.BreakEvent e) {
+        if (e.getLevel() instanceof net.minecraft.world.level.Level level)
+            AcceleratorControllerBlockEntity
+                .notifyStructureBlockChanged(level, e.getPos());
+    }
+    private static void onBlockPlace(BlockEvent.EntityPlaceEvent e) {
+        if (e.getLevel() instanceof net.minecraft.world.level.Level level)
+            AcceleratorControllerBlockEntity
+                .notifyStructureBlockChanged(level, e.getPos());
+    }
+    /** Shared port gate: formed, loaded, revalidation not pending,
+     *  still linked to this controller, port itself not broken. A
+     *  handler cached by a pipe before the port broke or the
+     *  structure unformed therefore transfers nothing afterwards,
+     *  for fluid ports exactly as for item/energy ports. */
+    private static BooleanSupplier portActive(
+            com.arzh.atomicforge.blockentity.AcceleratorComponentBlockEntity be,
+            AcceleratorControllerBlockEntity c) {
+        return () -> c.isTransferActive() && !be.isRemoved()
+            && be.controllerPos != null
+            && be.controllerPos.equals(c.getBlockPos());
     }
     private void payloads(RegisterPayloadHandlersEvent e) {
         e.registrar("1").playToServer(SelectRecipePayload.TYPE,
@@ -40,25 +88,26 @@ public class AtomicForge {
         e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK,
             ModRegistries.CONTROLLER_BE.get(), (be, side) ->
                 PortHandlers.receiveOnly(be.state.energy, be::markTransferChanged,
-                    () -> be.state.formed));
+                    be::isTransferActive));
         e.registerBlockEntity(Capabilities.FluidHandler.BLOCK,
             ModRegistries.CONTROLLER_BE.get(), (be, side) ->
                 PortHandlers.controllerFluids(be.fluidInputHandler(), be.fluidOutputHandler(),
-                    be::markTransferChanged, () -> be.state.formed));
+                    be::markTransferChanged, be::isTransferActive));
         e.registerBlockEntity(Capabilities.ItemHandler.BLOCK,
             ModRegistries.CONTROLLER_BE.get(), (be, side) ->
                 PortHandlers.controllerItems(be.inventory, s -> validInput(be.getLevel(), s),
-                    be::markTransferChanged, () -> be.state.formed));
+                    be::markTransferChanged, be::isTransferActive));
         // Ports delegate to the linked controller's shared state. The
-        // handler is returned while linked; every transfer re-checks the
-        // formed state, and formation changes invalidate capabilities so
-        // pipes re-query instead of keeping a stale handler (audit B1).
+        // handler is returned while linked; every transfer re-checks
+        // portActive (formed, linked, not broken, no revalidation
+        // pending), and formation/break changes invalidate capabilities
+        // so pipes re-query instead of keeping a stale handler (B1).
         e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK,
             ModRegistries.COMPONENT_BE.get(), (be, side) -> {
                 AcceleratorControllerBlockEntity c = be.linkedController();
                 return c != null && be.kind().name().equals("ENERGY_PORT")
                     ? PortHandlers.receiveOnly(c.state.energy, c::markTransferChanged,
-                        () -> c.state.formed && be.controllerPos!=null && be.controllerPos.equals(c.getBlockPos()) && !be.isRemoved() && !c.isRemoved()) : null;
+                        portActive(be, c)) : null;
             });
         e.registerBlockEntity(Capabilities.ItemHandler.BLOCK,
             ModRegistries.COMPONENT_BE.get(), (be, side) -> {
@@ -67,9 +116,9 @@ public class AtomicForge {
                 return switch (be.kind()) {
                     case ITEM_INPUT_PORT -> PortHandlers.inputPort(c.inventory,
                         s -> validInput(c.getLevel(), s), c::markTransferChanged,
-                        () -> c.state.formed && be.controllerPos!=null && be.controllerPos.equals(c.getBlockPos()), c::isInputLocked);
+                        portActive(be, c), c::isInputLocked);
                     case ITEM_OUTPUT_PORT -> PortHandlers.extractOnly(c.inventory,
-                        c::markTransferChanged, () -> c.state.formed && be.controllerPos!=null && be.controllerPos.equals(c.getBlockPos()));
+                        c::markTransferChanged, portActive(be, c));
                     default -> null;
                 };
             });
@@ -79,9 +128,9 @@ public class AtomicForge {
                 if (c == null) return null;
                 return switch (be.kind()) {
                     case FLUID_INPUT_PORT -> PortHandlers.fillOnly(c.fluidInputHandler(),
-                        c::markTransferChanged, () -> c.state.formed);
+                        c::markTransferChanged, portActive(be, c));
                     case FLUID_OUTPUT_PORT -> PortHandlers.drainOnly(c.fluidOutputHandler(),
-                        c::markTransferChanged, () -> c.state.formed);
+                        c::markTransferChanged, portActive(be, c));
                     default -> null;
                 };
             });

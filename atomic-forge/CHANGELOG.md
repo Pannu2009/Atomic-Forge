@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.4
+- Steam-trickle exploit fixed: fixed steam total (pressure x 100 mB) enforced, tick share paid before progress, pauses if unpaid.
+- Speed upgrades and bigger tiers (11x11 1.5x, 16x16 2.5x) scale FE/t, steam and coolant rates - faster, not cheaper.
+- Performance: recipe catalogue cache, setChanged throttle, recipe-select packet cooldown. Glass/interior break unforms; port handlers invalidate on break/unform; no chunk force-load.
+- Advancements: Experimental Ring -> First Transmutation -> Steam Age -> Industrial Ring -> Advanced Ring -> Heart of the Sea.
+- Synced travelling coil pulse: perimeter phase so one coil block's end matches the next block's start; stronger while running.
+- Almost Unified compatibility (no AU dependency): transmutation recipe codec is lenient about AU's generic input/output rewriting - unknown fields ignored, input tag+item uses the tag, output/waste accept `id` or `item`, missing `count` means 1, unknown category falls back to fictional. Still-malformed recipes load disabled with a log warning instead of throwing/failing the datapack reload, and the netherite server config cannot resurrect a malformed copy. README documents the recommended AU `ignored_recipe_types` config.
+- JEI transmutation category shows the exact steam total per recipe (pressure bar x 100 mB) plus coolant per run at the minimum ring/base rate, and fluid input amount where a recipe has one.
+- Patchouli guide: new Thermal & Steam section - Boiler, Steam & Pressure; Chiller & Coolant Loop; Tier Comparison.
+- KNOWN-ISSUES refreshed: pressure is enforced via steam (stale 1.0.0 note removed), recipe `temperature` field still not enforced, 1.0.4 changes NOT TESTED.
+
 ## 1.0.3
 - Smooth hologram loop: accumulated phase with eased idle/running speed (no jump/reset when recipes start/stop), ping-pong scan band, controller screen animation ping-pongs instead of resetting.
 - Visual polish: charge rings rise floor->orb, roof beam while running, beam brightens with charge, progress ring/comets cyan-violet (orange removed).

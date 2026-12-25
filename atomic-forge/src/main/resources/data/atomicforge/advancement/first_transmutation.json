@@ -1,0 +1,28 @@
+{
+  "parent": "atomicforge:form_7x7",
+  "display": {
+    "icon": {
+      "id": "minecraft:diamond"
+    },
+    "title": {
+      "translate": "advancement.atomicforge.first_transmutation.title"
+    },
+    "description": {
+      "translate": "advancement.atomicforge.first_transmutation.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "trigger": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "trigger"
+    ]
+  ]
+}

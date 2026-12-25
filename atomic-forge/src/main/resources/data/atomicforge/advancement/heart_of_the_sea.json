@@ -1,0 +1,28 @@
+{
+  "parent": "atomicforge:form_16x16",
+  "display": {
+    "icon": {
+      "id": "minecraft:heart_of_the_sea"
+    },
+    "title": {
+      "translate": "advancement.atomicforge.heart_of_the_sea.title"
+    },
+    "description": {
+      "translate": "advancement.atomicforge.heart_of_the_sea.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "trigger": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "trigger"
+    ]
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "parent": "atomicforge:steam_age",
+  "display": {
+    "icon": {
+      "id": "minecraft:iron_block"
+    },
+    "title": {
+      "translate": "advancement.atomicforge.form_11x11.title"
+    },
+    "description": {
+      "translate": "advancement.atomicforge.form_11x11.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "trigger": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "trigger"
+    ]
+  ]
+}

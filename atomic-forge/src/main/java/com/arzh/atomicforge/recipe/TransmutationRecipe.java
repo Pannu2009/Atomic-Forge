@@ -1,5 +1,8 @@
 package com.arzh.atomicforge.recipe;
+import com.arzh.atomicforge.machine.ProcessingLogic;
+import com.arzh.atomicforge.machine.CoolingLogic;
 import com.arzh.atomicforge.registry.ModRegistries;
+import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
@@ -25,44 +28,79 @@ import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.Fluids;
+import org.slf4j.Logger;
 /**
  * Data-driven transmutation recipe (Phase 5). Datapack JSON type
  * {@code atomicforge:transmutation}; see README for the schema.
  * Outputs are always fixed quantities. Pressure is the fixed chamber pressure (bar, min 20) enforced
  * before a recipe starts; waste, when defined, is a fixed output. No waste quantities are invented by default recipes.
+ * <p>Almost Unified compatibility (no AU dependency): AU's generic unifier
+ * rewrites {@code input}/{@code output} JSON in place, so this codec is
+ * deliberately lenient - unknown fields are ignored, {@code input} may carry
+ * both {@code tag} and {@code item} (tag wins), {@code output}/{@code waste}
+ * accept {@code id} or {@code item}, and a missing {@code count} means 1.
+ * A recipe that is still malformed (unknown item/fluid, out-of-range
+ * numbers, tag-only output, ...) does not throw or fail the datapack
+ * reload: it loads disabled with a warning and is filtered out by
+ * RecipeCatalog, so one bad/AU-mangled recipe cannot take the rest down.
  */
 public record TransmutationRecipe(Category category, InputSpec input,
         OutputSpec output, int energyPerTick, int durationTicks, int minRing,
         Optional<FluidSpec> fluidInput, Optional<Double> temperature,
         Optional<Double> pressure, Optional<OutputSpec> waste, boolean enabled)
         implements Recipe<RecipeInput> {
-    /** Invalid datapack recipes fail loading with a readable error. */
+    private static final Logger LOGGER = LogUtils.getLogger();
+    /** Malformed recipes load inert (enabled=false) with a warning
+     *  instead of throwing; see class javadoc. Field values are kept
+     *  as authored so validate() still reports what is wrong. */
     public TransmutationRecipe {
+        if (category == null) category = Category.FICTIONAL;
+        if (input == null) input = new InputSpec(Optional.empty(), Optional.empty(), 0);
+        if (output == null) output = new OutputSpec("", 0);
+        if (fluidInput == null) fluidInput = Optional.empty();
+        if (temperature == null) temperature = Optional.empty();
+        if (pressure == null) pressure = Optional.empty();
+        if (waste == null) waste = Optional.empty();
         List<String> errors = validateFields(input, output, energyPerTick,
             durationTicks, minRing, fluidInput, temperature, pressure, waste);
-        if (!errors.isEmpty())
-            throw new IllegalArgumentException(
-                "Invalid atomicforge:transmutation recipe: "
-                + String.join("; ", errors));
+        if (!errors.isEmpty()) {
+            enabled = false;
+            LOGGER.warn("Ignoring invalid atomicforge:transmutation recipe"
+                + " (output '{}'): {}", output.id(), String.join("; ", errors));
+        }
     }
     public enum Category {
         STRUCTURAL, CHEMICAL, NUCLEAR, FICTIONAL;
+        /** Unknown category names fall back to FICTIONAL (display-only
+         *  grouping) instead of rejecting the whole recipe. */
         public static final Codec<Category> CODEC = Codec.STRING.comapFlatMap(
             s -> {
-                try { return DataResult.success(valueOf(s.toUpperCase(Locale.ROOT))); }
-                catch (IllegalArgumentException e) {
-                    return DataResult.error(() -> "Unknown transmutation category '"
-                        + s + "' (expected structural, chemical, nuclear or fictional)");
+                try { return DataResult.success(valueOf(s.trim().toUpperCase(Locale.ROOT))); }
+                catch (IllegalArgumentException | NullPointerException e) {
+                    return DataResult.success(FICTIONAL);
                 }
             }, c -> c.name().toLowerCase(Locale.ROOT));
     }
-    /** Exactly one of tag / item, plus a fixed count. */
+    /** Tag or item (tag wins if both are present), plus a fixed count. */
     public record InputSpec(Optional<String> tag, Optional<String> item, int count) {
+        public InputSpec {
+            if (tag == null) tag = Optional.empty();
+            if (item == null) item = Optional.empty();
+            // AU may add a unification tag without removing the item:
+            // the tag is the more general input, so it wins.
+            if (tag.isPresent()) item = Optional.empty();
+        }
+        private static InputSpec create(Optional<String> tag, Optional<String> item,
+                Optional<String> id, Integer count) {
+            return new InputSpec(tag, item.isPresent() ? item : id, count);
+        }
         public static final Codec<InputSpec> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.STRING.optionalFieldOf("tag").forGetter(InputSpec::tag),
             Codec.STRING.optionalFieldOf("item").forGetter(InputSpec::item),
-            Codec.INT.fieldOf("count").forGetter(InputSpec::count)
-        ).apply(i, InputSpec::new));
+            Codec.STRING.optionalFieldOf("id").forGetter(s -> Optional.empty()),
+            Codec.INT.optionalFieldOf("count", 1).forGetter(InputSpec::count)
+        ).apply(i, InputSpec::create));
         public boolean matches(ItemStack stack) {
             if (stack.isEmpty()) return false;
             if (tag.isPresent()) {
@@ -78,10 +116,11 @@ public record TransmutationRecipe(Category category, InputSpec input,
                 ResourceLocation id = ResourceLocation.tryParse(tag.get());
                 if (id != null) BuiltInRegistries.ITEM
                     .getTagOrEmpty(TagKey.create(Registries.ITEM, id))
-                    .forEach(h -> out.add(new ItemStack(h.value(), count)));
+                    .forEach(h -> { if (count > 0) out.add(new ItemStack(h.value(), count)); });
             } else if (item.isPresent()) {
-                Item it = BuiltInRegistries.ITEM.get(ResourceLocation.parse(item.get()));
-                if (it != Items.AIR) out.add(new ItemStack(it, count));
+                ResourceLocation id = ResourceLocation.tryParse(item.get());
+                Item it = id == null ? Items.AIR : BuiltInRegistries.ITEM.get(id);
+                if (it != Items.AIR && count > 0) out.add(new ItemStack(it, count));
             }
             return out;
         }
@@ -91,33 +130,55 @@ public record TransmutationRecipe(Category category, InputSpec input,
                 if (id != null) return Ingredient.of(TagKey.create(Registries.ITEM, id));
             }
             if (item.isPresent()) {
-                Item it = BuiltInRegistries.ITEM.get(ResourceLocation.parse(item.get()));
+                ResourceLocation id = ResourceLocation.tryParse(item.get());
+                Item it = id == null ? Items.AIR : BuiltInRegistries.ITEM.get(id);
                 if (it != Items.AIR) return Ingredient.of(it);
             }
             return Ingredient.EMPTY;
         }
     }
     public record OutputSpec(String id, int count) {
+        public OutputSpec { if (id == null) id = ""; }
+        private static OutputSpec create(Optional<String> id, Optional<String> item,
+                Optional<String> tag, Integer count) {
+            // AU writes outputs with "id" or "item" depending on the
+            // unifier. A tag-only output has no single target item we
+            // may pick, so it stays empty and validate() disables the
+            // recipe instead of guessing an output.
+            return new OutputSpec(id.or(() -> item).orElse(""), count);
+        }
         public static final Codec<OutputSpec> CODEC = RecordCodecBuilder.create(i -> i.group(
-            Codec.STRING.fieldOf("id").forGetter(OutputSpec::id),
-            Codec.INT.fieldOf("count").forGetter(OutputSpec::count)
-        ).apply(i, OutputSpec::new));
+            Codec.STRING.optionalFieldOf("id")
+                .forGetter(s -> s.id().isEmpty() ? Optional.empty() : Optional.of(s.id())),
+            Codec.STRING.optionalFieldOf("item").forGetter(s -> Optional.empty()),
+            Codec.STRING.optionalFieldOf("tag").forGetter(s -> Optional.empty()),
+            Codec.INT.optionalFieldOf("count", 1).forGetter(OutputSpec::count)
+        ).apply(i, OutputSpec::create));
         public ItemStack stack() {
-            Item it = BuiltInRegistries.ITEM.get(ResourceLocation.parse(id));
-            return it == Items.AIR ? ItemStack.EMPTY : new ItemStack(it, count);
+            ResourceLocation rl = ResourceLocation.tryParse(id);
+            Item it = rl == null ? Items.AIR : BuiltInRegistries.ITEM.get(rl);
+            return it == Items.AIR || count <= 0 ? ItemStack.EMPTY : new ItemStack(it, count);
         }
     }
     public record FluidSpec(String fluid, int amount) {
+        public FluidSpec { if (fluid == null) fluid = ""; }
+        private static FluidSpec create(Optional<String> fluid, Optional<String> id,
+                Integer amount) {
+            return new FluidSpec(fluid.or(() -> id).orElse(""), amount);
+        }
         public static final Codec<FluidSpec> CODEC = RecordCodecBuilder.create(i -> i.group(
-            Codec.STRING.fieldOf("fluid").forGetter(FluidSpec::fluid),
-            Codec.INT.fieldOf("amount").forGetter(FluidSpec::amount)
-        ).apply(i, FluidSpec::new));
+            Codec.STRING.optionalFieldOf("fluid")
+                .forGetter(s -> s.fluid().isEmpty() ? Optional.empty() : Optional.of(s.fluid())),
+            Codec.STRING.optionalFieldOf("id").forGetter(s -> Optional.empty()),
+            Codec.INT.optionalFieldOf("amount", 1000).forGetter(FluidSpec::amount)
+        ).apply(i, FluidSpec::create));
         public Fluid fluidType() {
-            return BuiltInRegistries.FLUID.get(ResourceLocation.parse(fluid));
+            ResourceLocation rl = ResourceLocation.tryParse(fluid);
+            return rl == null ? Fluids.EMPTY : BuiltInRegistries.FLUID.get(rl);
         }
     }
     /** Readable validation errors; empty means the definition is sane.
-     *  The serializer rejects invalid datapack recipes with these messages. */
+     *  Non-empty means the recipe loads disabled (see constructor). */
     public List<String> validate() {
         return validateFields(input, output, energyPerTick, durationTicks,
             minRing, fluidInput, temperature, pressure, waste);
@@ -152,16 +213,38 @@ public record TransmutationRecipe(Category category, InputSpec input,
             if (!Double.isFinite(t) || t < 0) errors.add("temperature must be a finite non-negative number");
         });
         pressure.ifPresent(p -> {
-            if (!Double.isFinite(p) || p < 20 || p > 250) errors.add("pressure must be 20..250 bar");
+            if (!Double.isFinite(p) || p < ProcessingLogic.MIN_PRESSURE_BAR
+                    || p > ProcessingLogic.MAX_PRESSURE_BAR)
+                errors.add("pressure must be 20..100 bar");
         });
         waste.ifPresent(w -> {
             if (ResourceLocation.tryParse(w.id()) == null) errors.add("waste.id is not a valid id");
             if (w.count() <= 0 || w.count() > 128) errors.add("waste.count must be 1..128");
+            var wrl = ResourceLocation.tryParse(w.id());
+            if (wrl != null && !BuiltInRegistries.ITEM.containsKey(wrl))
+                errors.add("waste.id not found: " + w.id());
         });
         return errors;
     }
-    /** Fixed chamber pressure this recipe needs (bar), minimum 20. */
-    public double requiredPressure() { return Math.max(20.0, pressure.orElse(20.0)); }
+    /** Fixed chamber pressure this recipe needs (bar), 20..100.
+     *  Supplied only by steam: 100 mB steam = 1 bar, and the fixed
+     *  steam total consumed is this pressure * 100 mB. */
+    public double requiredPressure() {
+        return ProcessingLogic.clampPressureBar(
+            pressure.orElse(ProcessingLogic.MIN_PRESSURE_BAR));
+    }
+    /** Exact steam consumed over one full run: 100 mB steam = 1 bar,
+     *  so the tank must hold this much to start and it is drained
+     *  spread over the recipe duration. */
+    public long steamTotalMb() { return Math.round(requiredPressure() * 100.0); }
+    /** Coolant for one full run at the minimum ring, base rate, no
+     *  coolant upgrades and full speed, in milli-mB (rates are mB/s,
+     *  so 50 mB/s can give half-mB totals). A bigger ring drains
+     *  faster, coolant upgrades drain less, heat slowdown and speed
+     *  upgrades change the running time - JEI labels this "min ring". */
+    public long coolantMilliMbAtMinRing() {
+        return (long) CoolingLogic.defaultRateMbPerSec(minRing) * durationTicks * 50L;
+    }
     public long totalEnergy() { return (long)energyPerTick * durationTicks; }
     /** Pure output-fit check across the two output slots. */
     public static boolean outputFits(String[] slotItems, int[] slotCounts,
@@ -197,13 +280,23 @@ public record TransmutationRecipe(Category category, InputSpec input,
     @Override public String getGroup() { return category.name().toLowerCase(Locale.ROOT); }
     public static class Serializer implements RecipeSerializer<TransmutationRecipe> {
         private static final MapCodec<TransmutationRecipe> CODEC =
+            // Core fields are optional-with-sentinel on purpose: a
+            // missing/mangled field reaches validate() and disables
+            // just this recipe instead of failing the whole reload.
             RecordCodecBuilder.mapCodec(i -> i.group(
-                Category.CODEC.fieldOf("category").forGetter(TransmutationRecipe::category),
-                InputSpec.CODEC.fieldOf("input").forGetter(TransmutationRecipe::input),
-                OutputSpec.CODEC.fieldOf("output").forGetter(TransmutationRecipe::output),
-                Codec.INT.fieldOf("energy_per_tick").forGetter(TransmutationRecipe::energyPerTick),
-                Codec.INT.fieldOf("duration_ticks").forGetter(TransmutationRecipe::durationTicks),
-                Codec.INT.fieldOf("min_ring").forGetter(TransmutationRecipe::minRing),
+                Category.CODEC.optionalFieldOf("category", Category.FICTIONAL)
+                    .forGetter(TransmutationRecipe::category),
+                InputSpec.CODEC.optionalFieldOf("input",
+                        new InputSpec(Optional.empty(), Optional.empty(), 0))
+                    .forGetter(TransmutationRecipe::input),
+                OutputSpec.CODEC.optionalFieldOf("output", new OutputSpec("", 0))
+                    .forGetter(TransmutationRecipe::output),
+                Codec.INT.optionalFieldOf("energy_per_tick", 0)
+                    .forGetter(TransmutationRecipe::energyPerTick),
+                Codec.INT.optionalFieldOf("duration_ticks", 0)
+                    .forGetter(TransmutationRecipe::durationTicks),
+                Codec.INT.optionalFieldOf("min_ring", 0)
+                    .forGetter(TransmutationRecipe::minRing),
                 FluidSpec.CODEC.optionalFieldOf("fluid_input").forGetter(TransmutationRecipe::fluidInput),
                 Codec.DOUBLE.optionalFieldOf("temperature").forGetter(TransmutationRecipe::temperature),
                 Codec.DOUBLE.optionalFieldOf("pressure").forGetter(TransmutationRecipe::pressure),

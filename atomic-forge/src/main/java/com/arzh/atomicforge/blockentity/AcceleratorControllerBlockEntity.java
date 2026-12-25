@@ -11,8 +11,11 @@ import com.arzh.atomicforge.machine.Membership;
 import com.arzh.atomicforge.machine.PortCounter;
 import com.arzh.atomicforge.machine.ProcessingLogic;
 import com.arzh.atomicforge.machine.CoolingLogic;
+import com.arzh.atomicforge.machine.DirtyThrottle;
+import com.arzh.atomicforge.machine.StructureBounds;
 import com.arzh.atomicforge.machine.FormedParticles;
 import com.arzh.atomicforge.AtomicForgeConfig;
+import com.arzh.atomicforge.advancement.AtomicForgeAdvancements;
 import com.arzh.atomicforge.item.UpgradeItem;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -29,6 +32,9 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Collections;
+import java.util.Set;
+import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -36,7 +42,9 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import java.util.UUID;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.Containers;
 import net.minecraft.world.item.ItemStack;
@@ -49,6 +57,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 /**
@@ -69,6 +78,20 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
     private int lastImportantHash = Integer.MIN_VALUE;
     private long lastPacketTick = -100;
     private boolean contentsDropped = false;
+    /** Loaded controllers, for glass/interior change notification:
+     *  those blocks hold no link, so a break/place inside a possible
+     *  structure footprint asks every nearby controller to revalidate
+     *  (weak keys: unloaded/broken controllers fall out on their own). */
+    private static final Set<AcceleratorControllerBlockEntity> LOADED =
+        Collections.newSetFromMap(new WeakHashMap<>());
+    /** setChanged coalescing: continuous state (progress, tanks,
+     *  transfers) marks the chunk dirty at most every
+     *  DirtyThrottle.INTERVAL_TICKS; discrete changes flush at once. */
+    private final DirtyThrottle dirtyThrottle = new DirtyThrottle();
+    // Advancement attribution: last player to open this controller's GUI
+    // (or the nearest player when it first formed). Persisted so a recipe
+    // finishing under automation still credits its operator. Server only.
+    private UUID operatorUuid = null;
     // Processing (Phase 5, data-driven). Inputs are consumed once at
     // start; activeRecipeId + consumed snapshot + elapsed persist in NBT
     // so pause/unload/reload can neither lose inputs nor duplicate outputs.
@@ -84,13 +107,18 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
     private final int[] guiCache = new int[GuiEncoding.COUNT];
     public final FluidTank coolantTank = new FluidTank(64_000,
         f -> f.getFluid() == ThermalFluids.COLD.get() || f.getFluid() == ThermalFluids.ICE.get()) {
-        @Override protected void onContentsChanged() { setChanged(); } };
+        @Override protected void onContentsChanged() { markDirty(); } };
     /** Steam is the only pressure source: 100 mB steam = 1 bar. */
-    public static final int STEAM_MB_PER_BAR = 100;
+    public static final int STEAM_MB_PER_BAR = ProcessingLogic.STEAM_MB_PER_BAR;
     public final FluidTank steamTank = new FluidTank(64_000,
         f -> f.getFluid() == ThermalFluids.STEAM.get()) {
-        @Override protected void onContentsChanged() { setChanged(); } };
-    private double steamRemainderMb = 0;
+        @Override protected void onContentsChanged() { markDirty(); } };
+    // Steam ledger for the active recipe (ProcessingLogic.planSteam):
+    // prepaid credit minus debt, mB. Each tick's share of the fixed
+    // total (pressure * 100 mB) is paid before progress advances; a
+    // tank that cannot cover the share pauses the machine, so a steam
+    // trickle can no longer carry a recipe to completion.
+    private double steamBalanceMb = 0;
     public double steamPressureBar() { return steamTank.getFluidAmount() / (double) STEAM_MB_PER_BAR; }
     private void syncSteamPressure() {
         state.pressure.set(Math.min(250.0, steamPressureBar()));
@@ -101,9 +129,10 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
     private boolean overheatLatched = false;
     private int coolantRemainderMilli = 0;
     private int speedUpgrades=0, efficiencyUpgrades=0, coolantUpgrades=0;
-    public int applyUpgrade(UpgradeItem.Kind k){int lvl=switch(k){case SPEED->speedUpgrades;case EFFICIENCY->efficiencyUpgrades;case COOLANT->coolantUpgrades;};if(lvl>=3)return -1;lvl++;switch(k){case SPEED->speedUpgrades=lvl;case EFFICIENCY->efficiencyUpgrades=lvl;case COOLANT->coolantUpgrades=lvl;}setChanged();return lvl;}
+    public int applyUpgrade(UpgradeItem.Kind k){int lvl=switch(k){case SPEED->speedUpgrades;case EFFICIENCY->efficiencyUpgrades;case COOLANT->coolantUpgrades;};if(lvl>=3)return -1;lvl++;switch(k){case SPEED->speedUpgrades=lvl;case EFFICIENCY->efficiencyUpgrades=lvl;case COOLANT->coolantUpgrades=lvl;}markDirtyNow();return lvl;}
     public int upgradeLevel(UpgradeItem.Kind k){return switch(k){case SPEED->speedUpgrades;case EFFICIENCY->efficiencyUpgrades;case COOLANT->coolantUpgrades;};}
-    private int effectiveEnergy(TransmutationRecipe r){return Math.max(1,(int)Math.round(r.energyPerTick()*(1-0.15*efficiencyUpgrades)));}
+    /** FE/t scaled by tier + speed-upgrade speed (totals not discounted). */
+    private int effectiveEnergy(TransmutationRecipe r){return ProcessingLogic.energyPerTick(r.energyPerTick(),formedSize,speedUpgrades,efficiencyUpgrades);}
     private void playSound(net.minecraft.sounds.SoundEvent s,float vol,float pitch){if(level!=null&&!level.isClientSide&&AtomicForgeConfig.ENABLE_SOUNDS.get())level.playSound(null,worldPosition,s,SoundSource.BLOCKS,vol,pitch);}
     /** Fluid input routing: cold/ice -> coolant tank, else recipe tank. */
     public IFluidHandler fluidInputHandler() {
@@ -113,7 +142,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
             public int getTankCapacity(int t){return t==0?state.inputTank.getCapacity():t==1?coolantTank.getCapacity():steamTank.getCapacity();}
             public boolean isFluidValid(int t,FluidStack f){return t==0?!coolantTank.isFluidValid(f)&&!steamTank.isFluidValid(f):t==1?coolantTank.isFluidValid(f):steamTank.isFluidValid(f);}
             public int fill(FluidStack f,FluidAction a){
-                if(!state.formed) return 0;
+                if(!isTransferActive()) return 0;
                 boolean gradeOk = formedSize<=7 ? f.getFluid()==ThermalFluids.COLD.get()||f.getFluid()==ThermalFluids.ICE.get() : f.getFluid()==ThermalFluids.ICE.get();
                 if(coolantTank.isFluidValid(f)&&!gradeOk) return 0;
                 if(!steamTank.isFluidValid(f)&&!coolantTank.isFluidValid(f)&&f.getFluid()!=net.minecraft.world.level.material.Fluids.WATER) return 0; // recipe tank: water only, no permanent jam
@@ -130,8 +159,8 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
       public int getTankCapacity(int t){return t==0?state.outputTank.getCapacity():t==1?coolantTank.getCapacity():steamTank.getCapacity();}
       public boolean isFluidValid(int t,FluidStack f){return false;}
       public int fill(FluidStack f,FluidAction a){return 0;}
-      public FluidStack drain(FluidStack f,FluidAction a){if(!state.formed)return FluidStack.EMPTY;FluidStack o=state.outputTank.drain(f,a);if(o.isEmpty())o=coolantTank.drain(f,a);if(o.isEmpty())o=steamTank.drain(f,a);syncSteamPressure();if(a.execute()&&!o.isEmpty())markTransferChanged();return o;}
-      public FluidStack drain(int m,FluidAction a){if(!state.formed||m<=0)return FluidStack.EMPTY;FluidStack o=state.outputTank.drain(m,a);if(o.isEmpty())o=coolantTank.drain(m,a);if(o.isEmpty())o=steamTank.drain(m,a);syncSteamPressure();if(a.execute()&&!o.isEmpty())markTransferChanged();return o;}
+      public FluidStack drain(FluidStack f,FluidAction a){if(!isTransferActive())return FluidStack.EMPTY;FluidStack o=state.outputTank.drain(f,a);if(o.isEmpty())o=coolantTank.drain(f,a);if(o.isEmpty())o=steamTank.drain(f,a);syncSteamPressure();if(a.execute()&&!o.isEmpty())markTransferChanged();return o;}
+      public FluidStack drain(int m,FluidAction a){if(!isTransferActive()||m<=0)return FluidStack.EMPTY;FluidStack o=state.outputTank.drain(m,a);if(o.isEmpty())o=coolantTank.drain(m,a);if(o.isEmpty())o=steamTank.drain(m,a);syncSteamPressure();if(a.execute()&&!o.isEmpty())markTransferChanged();return o;}
     };}
     public AcceleratorControllerBlockEntity(BlockPos pos, BlockState state) {
         super(ModRegistries.CONTROLLER_BE.get(), pos, state,
@@ -160,7 +189,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         if (level == null || level.isClientSide) return;
         selectedRecipeId = id == null ? "" : id;
         lastImportantHash = Integer.MIN_VALUE; // force sync packet
-        setChanged();
+        markDirtyNow();
     }
     public ProcessingLogic.Detail detail() { return detail; }
     /** Input stacks matching the active recipe cannot be pulled out
@@ -182,9 +211,102 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
     public boolean isFormed() { return state.formed; }
     public int portCount(ComponentKind kind) { return portCounts.getOrDefault(kind, 0); }
     public void requestRevalidate() { revalidateRequested = true; }
+    /**
+     * Port/controller transfers may move items/fluid/energy only while
+     * formed, loaded, not removed, and with no revalidation pending:
+     * the tick between a glass/component break and the revalidation
+     * that unforms the structure must not let a cached pipe handler
+     * keep transferring (audit B1). Client side ignores the pending
+     * flag (it never ticks revalidation; transfers are server-only).
+     */
+    public boolean isTransferActive() {
+        return state.formed && !isRemoved() && level != null
+            && level.isLoaded(worldPosition)
+            && (level.isClientSide || !revalidateRequested);
+    }
+    /** Continuous change: dirty-mark at most once per interval. */
+    private void markDirty() {
+        if (level == null || level.isClientSide) return;
+        if (dirtyThrottle.mark(level.getGameTime(), false)) setChanged();
+    }
+    /** Discrete change: dirty-mark now, flushing any pending mark. */
+    private void markDirtyNow() {
+        if (level == null || level.isClientSide) return;
+        dirtyThrottle.mark(level.getGameTime(), true);
+        setChanged();
+    }
+    /** Flush a pending throttled mark if its interval elapsed. */
+    private void flushDirtyIfDue() {
+        if (level == null || level.isClientSide) return;
+        if (dirtyThrottle.tick(level.getGameTime())) setChanged();
+    }
+    /** Best-effort flush before unload/removal. Skipped when our own
+     *  chunk is already unloaded: setChanged would force-load it. */
+    private void flushDirtyOnUnload() {
+        if (level == null || level.isClientSide) return;
+        if (level.isLoaded(worldPosition)
+                && dirtyThrottle.flushNow(level.getGameTime()))
+            setChanged();
+    }
+    @Override public void onLoad() {
+        super.onLoad();
+        synchronized (LOADED) { LOADED.add(this); }
+    }
+    @Override public void onChunkUnloaded() {
+        flushDirtyOnUnload();
+        synchronized (LOADED) { LOADED.remove(this); }
+        super.onChunkUnloaded();
+    }
+    @Override public void setRemoved() {
+        flushDirtyOnUnload();
+        synchronized (LOADED) { LOADED.remove(this); }
+        super.setRemoved();
+    }
+    /**
+     * A block was broken or placed at {@code pos} (glass, interior,
+     * component, anything): every loaded controller whose possible
+     * footprint contains it revalidates next tick, so breaking glass
+     * or obstructing the chamber unforms, and placing the last glass
+     * or coil forms. Server side only; never touches unloaded chunks
+     * (registered controllers are loaded by construction, and stale
+     * entries are pruned instead of resolved).
+     */
+    public static void notifyStructureBlockChanged(Level level, BlockPos pos) {
+        if (level == null || level.isClientSide) return;
+        synchronized (LOADED) {
+            LOADED.removeIf(c -> c.isRemoved() || c.level == null);
+            // Other dimensions' controllers stay registered; they
+            // are skipped below, not pruned.
+            for (AcceleratorControllerBlockEntity c : LOADED) {
+                BlockPos o = c.worldPosition;
+                if (c.level == level
+                        && c.getBlockState().hasProperty(
+                            HorizontalDirectionalBlock.FACING)
+                        && StructureBounds.contains(c.facingCode(),
+                        pos.getX() - o.getX(), pos.getY() - o.getY(),
+                        pos.getZ() - o.getZ()))
+                    c.requestRevalidate();
+            }
+        }
+    }
     /** A pipe/port transfer changed shared state: mark dirty so it saves
-     *  (audit B5). Sync packets stay throttled in syncIfChanged (B9). */
-    public void markTransferChanged() { setChanged(); }
+     *  (audit B5), coalesced by the throttle; sync packets stay
+     *  throttled in syncIfChanged (B9). */
+    public void markTransferChanged() { markDirty(); }
+    /** Remember the builder as operator until someone opens the GUI. */
+    private void adoptOperator(ServerPlayer nearest) {
+        if (operatorUuid == null && nearest != null) {
+            operatorUuid = nearest.getUUID();
+            markDirtyNow();
+        }
+    }
+    /** Server-side advancement grant for a controller event. */
+    private void grantAdvancement(ResourceLocation advancement) {
+        if (advancement == null
+                || !(level instanceof ServerLevel serverLevel)) return;
+        adoptOperator(AtomicForgeAdvancements.grantNearbyAndOperator(
+            serverLevel, worldPosition, advancement, operatorUuid));
+    }
     /**
      * Controller block broken (audit B2): drop everything it holds —
      * inventory, the active recipe's already-consumed inputs, and stored
@@ -218,7 +340,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         formedSize = 0;
         state.formed = false;
         state.status = MachineStatus.UNFORMED;
-        setChanged();
+        markDirtyNow();
     }
     private void drop(ItemStack stack) {
         if (!stack.isEmpty())
@@ -251,18 +373,41 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         }
         activeRecipeId = ""; activeConsumed = "";
         activeFluidId = ""; activeFluidAmount = 0; progressTicks = 0;
+        progressRemainder = 0; steamBalanceMb = 0;
     }
     /** Force pipes to re-query capabilities after formation/link changes
      *  instead of keeping a stale cached handler (audit B1). */
     private void invalidateCapabilities(List<BlockPos> cells) {
         if (level == null || level.isClientSide) return;
-        level.invalidateCapabilities(worldPosition);
-        for (BlockPos pos : cells) level.invalidateCapabilities(pos);
+        if (level.isLoaded(worldPosition))
+            level.invalidateCapabilities(worldPosition);
+        // Unloaded cells keep no live capability cache to invalidate,
+        // and touching them could force-load their chunk.
+        for (BlockPos pos : cells)
+            if (level.isLoaded(pos)) level.invalidateCapabilities(pos);
     }
     @Override protected void machineTick() {
+        flushDirtyIfDue();
         if (revalidateRequested) { revalidateRequested = false; revalidate(); }
         formedParticles.tick(level);
         if (level == null || level.isClientSide) return;
+        // Advancements, re-checked every 5 s while formed: covers rings
+        // that were already formed before this update existed, steam
+        // piped in from elsewhere, and players arriving after formation.
+        // Awarding an earned criterion is a vanilla no-op.
+        if (state.formed && tickCount % 100 == 0
+                && level instanceof ServerLevel serverLevel) {
+            var sizeAdvancement =
+                AtomicForgeAdvancements.forFormedSize(formedSize);
+            if (sizeAdvancement != null) adoptOperator(
+                AtomicForgeAdvancements.grantNearbyAndOperator(
+                    serverLevel, worldPosition, sizeAdvancement,
+                    operatorUuid));
+            if (steamTank.getFluidAmount() > 0)
+                AtomicForgeAdvancements.grantNearbyAndOperator(
+                    serverLevel, worldPosition,
+                    AtomicForgeAdvancements.STEAM_AGE, operatorUuid);
+        }
         boolean running = processTick();
         if (!running) {
             state.temperature.driftToAmbient(
@@ -285,14 +430,14 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         // Datapack reload removed/disabled the selected recipe: clear it
         // safely instead of running a stale definition.
         if (!selectedRecipeId.isEmpty() && selectedHolder() == null) {
-            selectedRecipeId = ""; setChanged();
+            selectedRecipeId = ""; markDirtyNow();
         }
         // Active recipe removed mid-process: refund consumed inputs.
         if (!activeRecipeId.isEmpty() && activeHolder() == null) {
-            refundActive(false); setChanged();
+            refundActive(false); markDirtyNow();
         }
         TransmutationRecipe r = activeRecipe();
-        if(r==null && !selectedRecipeId.isEmpty()){TransmutationRecipe sel0=selectedRecipe();boolean present=false;if(sel0!=null)for(int s=0;s<2;s++)if(sel0.input().matches(inventory.getStackInSlot(s)))present=true;if(!present){selectedRecipeId="";setChanged();}}
+        if(r==null && !selectedRecipeId.isEmpty()){TransmutationRecipe sel0=selectedRecipe();boolean present=false;if(sel0!=null)for(int s=0;s<2;s++)if(sel0.input().matches(inventory.getStackInSlot(s)))present=true;if(!present){selectedRecipeId="";markDirtyNow();}}
         if(AtomicForgeConfig.REDSTONE_PAUSES.get() && level.hasNeighborSignal(worldPosition)){detail=ProcessingLogic.Detail.PAUSED_ENERGY;state.status=MachineStatus.PAUSED;return false;}
         // Exactly one recipe for the input: select it (unambiguous).
         // Multiple recipes: never auto-pick; player uses + list / JEI.
@@ -303,7 +448,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
                     matches.put(h.id().toString(), h.value());
             if (matches.size() == 1) {
                 selectedRecipeId = matches.keySet().iterator().next();
-                setChanged();
+                markDirtyNow();
             }
         }
         if (!state.formed) {
@@ -327,8 +472,8 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
                 return false;
             }
             consumeInputs(r); // only after every start condition passed
-            activeRecipeId = selectedRecipeId; progressTicks = 0; progressRemainder = 0; playSound(SoundEvents.RESPAWN_ANCHOR_CHARGE,0.6f,0.9f);
-            setChanged();
+            activeRecipeId = selectedRecipeId; progressTicks = 0; progressRemainder = 0; steamBalanceMb = 0; playSound(SoundEvents.RESPAWN_ANCHOR_CHARGE,0.6f,0.9f);
+            markDirtyNow();
         }
         if (!ProcessingLogic.ringAllows(formedSize, r.minRing())) {
             detail = ProcessingLogic.Detail.RING_TOO_SMALL;
@@ -344,12 +489,33 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
                 state.status = MachineStatus.BLOCKED; return false;
             }
             case COMPLETE -> {
+                // Any steam debt (only possible from a pre-1.0.4 save:
+                // shares are now paid before progress) is settled in
+                // full before the output exists. Trickle = wait here.
+                var settle = ProcessingLogic.planSteam(steamBalanceMb, 0,
+                    steamTank.getFluidAmount());
+                if (!settle.canRun()) {
+                    detail = ProcessingLogic.Detail.PRESSURIZING;
+                    state.status = MachineStatus.PAUSED; return false;
+                }
+                if (settle.drainMb() > 0)
+                    steamTank.drain(settle.drainMb(), IFluidHandler.FluidAction.EXECUTE);
+                steamBalanceMb = 0; syncSteamPressure();
                 insertOutput(r.output().stack());
                 r.waste().ifPresent(w -> insertOutput(w.stack()));
+                // Advancements fire on the actual completion, after the
+                // output exists. processTick only runs server-side.
+                grantAdvancement(
+                    AtomicForgeAdvancements.FIRST_TRANSMUTATION);
+                if (AtomicForgeAdvancements.HEART_OF_THE_SEA_ITEM
+                        .equals(r.output().id()))
+                    grantAdvancement(
+                        AtomicForgeAdvancements.HEART_OF_THE_SEA);
                 activeRecipeId = ""; activeConsumed = "";
                 activeFluidId = ""; activeFluidAmount = 0; progressTicks = 0;
+                progressRemainder = 0;
                 state.status = MachineStatus.IDLE;
-                detail = ProcessingLogic.Detail.IDLE; setChanged(); playSound(SoundEvents.EXPERIENCE_ORB_PICKUP,0.6f,1.2f); playSound(SoundEvents.AMETHYST_BLOCK_CHIME,0.7f,1.0f);
+                detail = ProcessingLogic.Detail.IDLE; markDirtyNow(); playSound(SoundEvents.EXPERIENCE_ORB_PICKUP,0.6f,1.2f); playSound(SoundEvents.AMETHYST_BLOCK_CHIME,0.7f,1.0f);
                 return false;
             }
             case PAUSE_ENERGY -> {
@@ -358,60 +524,84 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
             default -> { }
         }
         syncSteamPressure();
-        if (steamTank.getFluidAmount() <= 0) {
-            detail = ProcessingLogic.Detail.PRESSURIZING;
-            state.status = MachineStatus.PAUSED; return false;
-        }
+        // Plan the whole tick before consuming anything: cooling
+        // outcome, progress advance (tier speed x upgrade speed x
+        // temperature factor, capped at the remaining progress so the
+        // final tick never overpays steam), then the steam share for
+        // exactly that advance. If the tank cannot cover debt + share
+        // the machine pauses having consumed nothing (trickle fix).
+        CoolingLogic.TickPlan coolantPlan = null;
+        boolean cooled = false;
+        double tempAfter = state.temperature.current();
         if (AtomicForgeConfig.ENABLE_COOLING.get()) {
             overheatLatched = CoolingLogic.updateLatch(overheatLatched,
                 state.temperature.current(), CoolingLogic.OVERHEAT_C, CoolingLogic.RESUME_C);
-            var plan = CoolingLogic.planTick(Math.max(1,(int)Math.round(CoolingLogic.defaultRateMbPerSec(formedSize)*(1-0.2*coolantUpgrades))), coolantRemainderMilli);
-            boolean cooled = CoolingLogic.canCool(coolantTank.getFluidAmount(), plan);
-            if (cooled && state.outputTank.fill(new FluidStack(ThermalFluids.SCALDING.get(), plan.drainMb()),
-                    IFluidHandler.FluidAction.SIMULATE) < plan.drainMb()) {
+            // Coolant rate scales with speed: total coolant fixed.
+            coolantPlan = CoolingLogic.planTick(ProcessingLogic.coolantRateMbPerSec(
+                CoolingLogic.defaultRateMbPerSec(formedSize), formedSize,
+                speedUpgrades, coolantUpgrades), coolantRemainderMilli);
+            cooled = CoolingLogic.canCool(coolantTank.getFluidAmount(), coolantPlan);
+            if (cooled && state.outputTank.fill(new FluidStack(ThermalFluids.SCALDING.get(), coolantPlan.drainMb()),
+                    IFluidHandler.FluidAction.SIMULATE) < coolantPlan.drainMb()) {
                 detail = ProcessingLogic.Detail.PAUSED_SCALDING; state.status = MachineStatus.BLOCKED; return false;
             }
             if (overheatLatched) {
                 detail = ProcessingLogic.Detail.PAUSED_OVERHEAT; state.status = MachineStatus.PAUSED;
-                if (cooled) { coolantTank.drain(plan.drainMb(), IFluidHandler.FluidAction.EXECUTE);
-                    state.outputTank.fill(new FluidStack(ThermalFluids.SCALDING.get(), plan.drainMb()), IFluidHandler.FluidAction.EXECUTE);
-                    coolantRemainderMilli = plan.newRemainderMilli();
-                    state.temperature.set(CoolingLogic.tempAfterEmergencyTick(state.temperature.current())); setChanged(); }
+                if (cooled) { coolantTank.drain(coolantPlan.drainMb(), IFluidHandler.FluidAction.EXECUTE);
+                    state.outputTank.fill(new FluidStack(ThermalFluids.SCALDING.get(), coolantPlan.drainMb()), IFluidHandler.FluidAction.EXECUTE);
+                    coolantRemainderMilli = coolantPlan.newRemainderMilli();
+                    state.temperature.set(CoolingLogic.tempAfterEmergencyTick(state.temperature.current())); markDirty(); }
                 else state.temperature.driftToAmbient(0.2);
                 return false;
             }
-            if (cooled) { coolantTank.drain(plan.drainMb(), IFluidHandler.FluidAction.EXECUTE);
-                state.outputTank.fill(new FluidStack(ThermalFluids.SCALDING.get(), plan.drainMb()), IFluidHandler.FluidAction.EXECUTE);
-                coolantRemainderMilli = plan.newRemainderMilli(); }
             String cid = coolantTank.getFluid().isEmpty() ? "" :
                 BuiltInRegistries.FLUID.getKey(coolantTank.getFluid().getFluid()).toString();
-            state.temperature.set(CoolingLogic.tempAfterRunningTick(state.temperature.current(),
-                formedSize, cooled ? CoolingLogic.kindOf(cid) : CoolingLogic.Kind.NONE, 1.0));
+            tempAfter = CoolingLogic.tempAfterRunningTick(state.temperature.current(),
+                formedSize, cooled ? CoolingLogic.kindOf(cid) : CoolingLogic.Kind.NONE, 1.0);
+        }
+        double remainingProgress = r.durationTicks() - progressTicks - progressRemainder;
+        double advance = Math.min(remainingProgress,
+            CoolingLogic.speedFactor(tempAfter)
+                * ProcessingLogic.speedMultiplier(formedSize, speedUpgrades));
+        // Fixed steam total = requiredPressure (20..100 bar) * 100 mB;
+        // this tick's share is proportional to its progress advance,
+        // so faster tiers/upgrades drain steam proportionally faster
+        // and the total never drops.
+        var steamPlan = ProcessingLogic.planSteam(steamBalanceMb,
+            ProcessingLogic.steamShareMb(r.requiredPressure(), advance, r.durationTicks()),
+            steamTank.getFluidAmount());
+        if (!steamPlan.canRun()) {
+            detail = ProcessingLogic.Detail.PRESSURIZING;
+            state.status = MachineStatus.PAUSED; return false;
         }
         if (!state.energy.consume(effectiveEnergy(r))) {
             detail = ProcessingLogic.Detail.PAUSED_ENERGY;
             state.status = MachineStatus.PAUSED; return false;
         }
-        // Fixed recipe pressure is supplied only by steam:
-        // total steam = requiredPressure * 100 mB over the recipe.
-        steamRemainderMb += r.requiredPressure() * STEAM_MB_PER_BAR / r.durationTicks();
-        int steamUse = Math.min(steamTank.getFluidAmount(), (int) steamRemainderMb);
-        if (steamUse > 0) {
-            steamTank.drain(steamUse, IFluidHandler.FluidAction.EXECUTE);
-            steamRemainderMb -= steamUse;
+        // All gates passed: apply coolant, temperature, steam, progress.
+        if (coolantPlan != null) {
+            if (cooled) { coolantTank.drain(coolantPlan.drainMb(), IFluidHandler.FluidAction.EXECUTE);
+                state.outputTank.fill(new FluidStack(ThermalFluids.SCALDING.get(), coolantPlan.drainMb()), IFluidHandler.FluidAction.EXECUTE);
+                coolantRemainderMilli = coolantPlan.newRemainderMilli(); }
+            state.temperature.set(tempAfter);
         }
+        if (steamPlan.drainMb() > 0)
+            steamTank.drain(steamPlan.drainMb(), IFluidHandler.FluidAction.EXECUTE);
+        steamBalanceMb = steamPlan.newBalanceMb();
         syncSteamPressure();
-        double speed = CoolingLogic.speedFactor(state.temperature.current())
-            * (1.0 + 0.25 * speedUpgrades);
-        progressRemainder += speed;
-        int advance = (int) progressRemainder;
-        progressRemainder -= advance;
-        int prevProgress = progressTicks; progressTicks += advance;
+        int prevProgress = progressTicks;
+        if (advance >= remainingProgress - 1e-9) {
+            progressTicks = r.durationTicks(); progressRemainder = 0;
+        } else {
+            progressRemainder += advance;
+            int whole = (int) progressRemainder;
+            progressRemainder -= whole;
+            progressTicks += whole;
+        }
         if(progressTicks/40 != prevProgress/40) playSound(SoundEvents.BEACON_AMBIENT,0.22f,1.0f+progressPercent()/100f); // hum rises as charge builds, once per 40 ticks
         detail = ProcessingLogic.Detail.PROCESSING;
         state.status = MachineStatus.RUNNING;
-        
-        setChanged();
+        markDirty();
         return true;
     }
     private boolean ingredientsPresent() {
@@ -567,7 +757,8 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
             matchedCells == totalCells && !conflict, conflict, components, PortCounter.count(kinds));
     }
     private boolean claimedByOther(BlockPos pos) {
-        if (level.getBlockEntity(pos) instanceof AcceleratorComponentBlockEntity be
+        if (level.isLoaded(pos)
+                && level.getBlockEntity(pos) instanceof AcceleratorComponentBlockEntity be
                 && be.controllerPos != null && !be.controllerPos.equals(worldPosition)) {
             AcceleratorControllerBlockEntity other = be.linkedController();
             // A real claim: other controller formed AND this cell is in
@@ -600,6 +791,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         }
         if (best == null) return;
         boolean wasFormed = state.formed;
+        int previousFormedSize = formedSize;
         List<BlockPos> before = linkedCells;
         matched = best.matched(); total = best.total();
         portCounts.clear();
@@ -618,6 +810,12 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
             }
             linkAll(best.components());
             if (!wasFormed) {formedParticles.start(best.components()); playSound(SoundEvents.BEACON_ACTIVATE,0.8f,1.0f); playSound(SoundEvents.CONDUIT_ACTIVATE,0.5f,0.8f);}
+            // Newly formed (or resized 7->11->16): grant that ring's
+            // advancement now, while the builder is still standing here.
+            // The periodic machineTick check is the safety net.
+            if (!wasFormed || previousFormedSize != formedSize)
+                grantAdvancement(
+                    AtomicForgeAdvancements.forFormedSize(formedSize));
             // Always reconcile visuals: a component replaced while formed
             // must light up, a stale lit block must go dark (audit B8).
             setFormedVisuals(best.components(), true);
@@ -634,17 +832,18 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
             state.status = best.conflict() ? MachineStatus.ERROR : MachineStatus.UNFORMED;
             linkedCells = List.of();
         }
-        setChanged();
+        markDirtyNow();
     }
     private void linkAll(List<BlockPos> cells) {
         linkedCells = List.copyOf(cells);
         for (BlockPos pos : cells)
-            if (level.getBlockEntity(pos) instanceof AcceleratorComponentBlockEntity be)
+            if (level.isLoaded(pos)
+                    && level.getBlockEntity(pos) instanceof AcceleratorComponentBlockEntity be)
                 be.link(worldPosition);
     }
     private void unlinkAll(List<BlockPos> cells) {
         for (BlockPos pos : cells)
-            if (level != null
+            if (level != null && level.isLoaded(pos)
                     && level.getBlockEntity(pos) instanceof AcceleratorComponentBlockEntity be)
                 be.unlink(worldPosition);
     }
@@ -655,6 +854,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
             level.setBlock(worldPosition,
                 self.setValue(AcceleratorControllerBlock.FORMED, formed), 3);
         for (BlockPos pos : cells) {
+            if (!level.isLoaded(pos)) continue;
             BlockState st = level.getBlockState(pos);
             if (st.hasProperty(AcceleratorComponentBlock.FORMED)
                     && st.getValue(AcceleratorComponentBlock.FORMED) != formed)
@@ -689,7 +889,8 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         lastImportantHash = important;
         lastExtraHash = h;
         lastPacketTick = tickCount;
-        setChanged();
+        // No setChanged here: the state change behind this packet was
+        // already dirty-marked (forced or throttled) where it happened.
         level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
     }
     /** GUI data (20), short-safe encoding (see GuiEncoding):
@@ -728,8 +929,8 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
                 case 18 -> GuiEncoding.fluid(state.outputTank.getCapacity());
                 case 19 -> GuiEncoding.energyLow(state.energy.getEnergyStored());
                 case 20 -> detail.ordinal();
-                case 21 -> r != null ? r.energyPerTick()
-                    : sel != null ? sel.energyPerTick() : 0;
+                case 21 -> r != null ? effectiveEnergy(r)
+                    : sel != null ? effectiveEnergy(sel) : 0;
                 case 22 -> sel == null ? 0 : sel.minRing();
                 case 23 -> sel == null ? 0 : sel.category().ordinal() + 1;
                 case 24 -> GuiEncoding.fluid(coolantTank.getFluidAmount());
@@ -752,8 +953,14 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         public int getCount() { return GuiEncoding.COUNT; }
     };
     public void openGui(Player player) {
-        if (player instanceof ServerPlayer sp)
+        if (player instanceof ServerPlayer sp) {
+            // Whoever runs this controller gets its advancement credit.
+            if (!sp.getUUID().equals(operatorUuid)) {
+                operatorUuid = sp.getUUID();
+                setChanged();
+            }
             sp.openMenu(this, buf -> buf.writeBlockPos(worldPosition));
+        }
     }
     @Override public Component getDisplayName() {
         return Component.translatable("block.atomicforge.accelerator_controller");
@@ -765,6 +972,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
     @Override protected void saveAdditional(CompoundTag t, HolderLookup.Provider p) {
         super.saveAdditional(t, p);
         t.putInt("formedSize", formedSize);
+        if (operatorUuid != null) t.putUUID("operatorUuid", operatorUuid);
         t.putInt("matched", matched); t.putInt("total", total);
         for (ComponentKind k : ComponentKind.values())
             if (k.isPort()) t.putInt("ports_" + k.name(), portCount(k));
@@ -779,13 +987,15 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         t.putInt("detail", detail.ordinal());
         t.putDouble("progressRemainder", progressRemainder);
         t.put("coolantTank", coolantTank.writeToNBT(p, new CompoundTag()));
-        t.put("steamTank", steamTank.writeToNBT(p, new CompoundTag())); t.putDouble("steamRemainderMb", steamRemainderMb);
+        t.put("steamTank", steamTank.writeToNBT(p, new CompoundTag())); t.putDouble("steamBalanceMb", steamBalanceMb);
         t.putBoolean("overheatLatched", overheatLatched);
         t.putInt("coolantRemainderMilli", coolantRemainderMilli); t.putInt("speedUpgrades",speedUpgrades);t.putInt("efficiencyUpgrades",efficiencyUpgrades);t.putInt("coolantUpgrades",coolantUpgrades);
     }
     @Override protected void loadAdditional(CompoundTag t, HolderLookup.Provider p) {
         super.loadAdditional(t, p);
         formedSize = t.getInt("formedSize");
+        operatorUuid = t.hasUUID("operatorUuid")
+            ? t.getUUID("operatorUuid") : null;
         matched = t.getInt("matched"); total = t.getInt("total");
         portCounts.clear();
         for (ComponentKind k : ComponentKind.values())
@@ -801,8 +1011,17 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         progressTicks = t.getInt("progressTicks");
         detail = ProcessingLogic.Detail.byCode(t.getInt("detail"));
         progressRemainder = t.getDouble("progressRemainder");
+        if (!Double.isFinite(progressRemainder) || progressRemainder < 0 || progressRemainder >= 1)
+            progressRemainder = 0;
         if (t.contains("coolantTank")) coolantTank.readFromNBT(p, t.getCompound("coolantTank"));
-        if (t.contains("steamTank")) steamTank.readFromNBT(p, t.getCompound("steamTank")); steamRemainderMb = Math.max(0, t.getDouble("steamRemainderMb")); syncSteamPressure();
+        if (t.contains("steamTank")) steamTank.readFromNBT(p, t.getCompound("steamTank"));
+        // Pre-1.0.4 saves stored unpaid accrued steam as a positive
+        // remainder while progress ran anyway; migrate it to debt so
+        // it is paid before further progress/completion, not forgiven.
+        steamBalanceMb = t.contains("steamBalanceMb") ? t.getDouble("steamBalanceMb")
+            : -Math.max(0, t.getDouble("steamRemainderMb"));
+        if (!Double.isFinite(steamBalanceMb)) steamBalanceMb = 0;
+        syncSteamPressure();
         overheatLatched = t.getBoolean("overheatLatched");
         coolantRemainderMilli = Math.max(0,Math.min(999,t.getInt("coolantRemainderMilli"))); speedUpgrades=Math.max(0,Math.min(3,t.getInt("speedUpgrades")));efficiencyUpgrades=Math.max(0,Math.min(3,t.getInt("efficiencyUpgrades")));coolantUpgrades=Math.max(0,Math.min(3,t.getInt("coolantUpgrades"))); progressTicks=Math.max(0,progressTicks);
         revalidateRequested = true;

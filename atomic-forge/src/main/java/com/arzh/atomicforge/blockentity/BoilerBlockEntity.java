@@ -1,4 +1,5 @@
 package com.arzh.atomicforge.blockentity;
+import com.arzh.atomicforge.advancement.AtomicForgeAdvancements;
 import com.arzh.atomicforge.machine.MachineKind;
 import com.arzh.atomicforge.machine.Phase7Fluids;
 import com.arzh.atomicforge.machine.Phase7Logic;
@@ -9,6 +10,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.material.Fluid;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
@@ -22,6 +24,7 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
  */
 public class BoilerBlockEntity extends SimpleMachineBlockEntity {
     private int burnTicksLeft = 0;
+    private long lastSteamAdvancementTick = -1000;
     public BoilerBlockEntity(BlockPos pos, BlockState state) {
         super(Phase7Registries.BOILER_BE.get(), pos, state,
             MachineKind.BOILER);
@@ -87,6 +90,16 @@ public class BoilerBlockEntity extends SimpleMachineBlockEntity {
         tankIn.drain(mbPerTick, IFluidHandler.FluidAction.EXECUTE);
         tankOut.fill(new FluidStack(steam, steamOut),
             IFluidHandler.FluidAction.EXECUTE);
+        // Steam Age: actual steam just came out of this boiler. Credit
+        // nearby players, throttled to once per 5 s (award is a no-op
+        // once earned). Server tick only: machineTick is wired as the
+        // server ticker, and the ServerLevel check makes that explicit.
+        if (level instanceof ServerLevel serverLevel
+                && level.getGameTime() - lastSteamAdvancementTick >= 100) {
+            lastSteamAdvancementTick = level.getGameTime();
+            AtomicForgeAdvancements.grantNearby(serverLevel, pos,
+                AtomicForgeAdvancements.STEAM_AGE);
+        }
         status = Phase7Logic.Status.RUNNING;
         setChanged();
     }

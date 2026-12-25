@@ -1,0 +1,28 @@
+{
+  "parent": "atomicforge:first_transmutation",
+  "display": {
+    "icon": {
+      "id": "minecraft:blast_furnace"
+    },
+    "title": {
+      "translate": "advancement.atomicforge.steam_age.title"
+    },
+    "description": {
+      "translate": "advancement.atomicforge.steam_age.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "trigger": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "trigger"
+    ]
+  ]
+}

@@ -1,6 +1,11 @@
 package com.arzh.atomicforge.client;
+import com.arzh.atomicforge.block.AcceleratorComponentBlock;
 import com.arzh.atomicforge.block.AcceleratorControllerBlock;
 import com.arzh.atomicforge.blockentity.AcceleratorControllerBlockEntity;
+import com.arzh.atomicforge.multiblock.AcceleratorLayout;
+import com.arzh.atomicforge.multiblock.AcceleratorSize;
+import com.arzh.atomicforge.multiblock.CoilPulse;
+import com.arzh.atomicforge.multiblock.ComponentKind;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -12,7 +17,9 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -136,6 +143,7 @@ public class HologramRenderer
         particles(c, glow, AcceleratorParticles.update(be, be.getLevel().getGameTime(),
             running, halfWidth, half), partial, half, bob, running, anim.runBlend);
         if (running) progressRing(c, glow, half, bob, r, be.progressPercent() / 100f);
+        coilPulse(be, glow, pose, n, facing, anim, cx, half + bob, cz);
         pose.popPose();
     }
 
@@ -344,6 +352,157 @@ public class HologramRenderer
             (float) (r * Math.sin(theta) * Math.cos(phi)),
             (float) (r * Math.cos(theta)),
             (float) (r * Math.sin(theta) * Math.sin(phi)));
+    }
+
+    /**
+     * Travelling pulse around the formed coil ring (see CoilPulse for the
+     * phase math). Drawn from the controller because it is the one client
+     * block entity that already knows formed size, facing and running
+     * state; component block entities carry no client-synced ring geometry.
+     * The overlay is an additive band over the existing formed coil
+     * texture's cyan stripe - no new texture, and the base model/texture
+     * (including its connected look) is untouched. Only formed COIL blocks
+     * are drawn; frame corners, ports and the controller still consume
+     * perimeter slots, so the pulse keeps uniform spacing as it passes
+     * them. Idle: subtle and slow. Running: brighter, and anim.phase
+     * already advances faster (eased, so no jump on start/stop).
+     * The pose is currently centred on the orb; undo that translation so
+     * vertices can be placed in controller-block-local coordinates.
+     */
+    private void coilPulse(AcceleratorControllerBlockEntity be, VertexConsumer vc,
+            PoseStack pose, int n, Direction facing, Anim anim,
+            double orbCx, double orbCy, double orbCz) {
+        Level level = be.getLevel();
+        AcceleratorSize tier = null;
+        for (AcceleratorSize s : AcceleratorSize.values())
+            if (s.size() == n) tier = s;
+        if (level == null || tier == null) return;
+        // Same facing codes as AcceleratorLayout.rotate / controller BE.
+        int code = switch (facing) {
+            case SOUTH -> 0; case NORTH -> 1; case EAST -> 2; case WEST -> 3;
+            default -> 0;
+        };
+        int controllerX = controllerX(level, be.getBlockPos(), tier, code);
+        int perimeter = CoilPulse.perimeter(n);
+        double head = CoilPulse.headAt(anim.phase, perimeter);
+        float maxAlpha = 70f + 120f * anim.runBlend;
+
+        pose.pushPose();
+        pose.translate(-orbCx, -orbCy, -orbCz);
+        Matrix4f m = pose.last().pose();
+        for (int layer = 1; layer <= tier.coilLayers(); layer++) {
+            int oy = layer - tier.controllerLayer();
+            for (int z = 0; z < n; z++) {
+                for (int x = 0; x < n; x++) {
+                    if (!CoilPulse.isPerimeter(n, x, z)) continue;
+                    int[] o = AcceleratorLayout.rotate(code, x - controllerX, z - (n - 1));
+                    BlockState st = level.getBlockState(
+                        be.getBlockPos().offset(o[0], oy, o[1]));
+                    if (!(st.getBlock() instanceof AcceleratorComponentBlock b)
+                            || b.kind() != ComponentKind.COIL
+                            || !st.getValue(AcceleratorComponentBlock.FORMED))
+                        continue;
+                    int index = CoilPulse.indexAt(n, x, z);
+                    int[] tLocal = CoilPulse.travelDir(n, x, z);
+                    int[] nLocal = CoilPulse.outwardDir(n, x, z);
+                    int[] t = AcceleratorLayout.rotate(code, tLocal[0], tLocal[1]);
+                    int[] nor = AcceleratorLayout.rotate(code, nLocal[0], nLocal[1]);
+                    float cxp = o[0] + 0.5f, cyp = oy + 0.5f, czp = o[1] + 0.5f;
+                    float eps = 0.51f; // just off the face: no z-fighting
+                    // Outer and inner side faces, band across the cyan stripe.
+                    pulseBand(vc, m, index, perimeter, head, maxAlpha,
+                        cxp + nor[0] * eps, cyp, czp + nor[1] * eps,
+                        t[0], 0, t[1], 0, 1, 0);
+                    pulseBand(vc, m, index, perimeter, head, maxAlpha,
+                        cxp - nor[0] * eps, cyp, czp - nor[1] * eps,
+                        t[0], 0, t[1], 0, 1, 0);
+                    // Top face of the top coil layer only (lower tops are
+                    // covered by the coil above).
+                    if (layer == tier.coilLayers())
+                        pulseBand(vc, m, index, perimeter, head, maxAlpha,
+                            cxp, cyp + eps, czp,
+                            t[0], 0, t[1], nor[0], 0, nor[1]);
+                }
+            }
+        }
+        pose.popPose();
+    }
+
+    /** Controller x on the south edge. Only the 16x16 has two candidates;
+     *  pick the one whose first coil layer actually holds formed
+     *  components, so the ring is never offset by one block. */
+    private int controllerX(Level level, BlockPos controller,
+            AcceleratorSize tier, int code) {
+        int[] offsets = tier.controllerOffsets();
+        if (offsets.length == 1) return offsets[0];
+        int n = tier.size(), best = offsets[0], bestCount = -1;
+        for (int cx : offsets) {
+            int count = 0;
+            for (int z = 0; z < n; z++)
+                for (int x = 0; x < n; x++) {
+                    if (!CoilPulse.isPerimeter(n, x, z)) continue;
+                    int[] o = AcceleratorLayout.rotate(code, x - cx, z - (n - 1));
+                    BlockState st = level.getBlockState(controller.offset(o[0], 0, o[1]));
+                    if (st.getBlock() instanceof AcceleratorComponentBlock
+                            && st.getValue(AcceleratorComponentBlock.FORMED))
+                        count++;
+                }
+            if (count > bestCount) { bestCount = count; best = cx; }
+        }
+        return best;
+    }
+
+    /**
+     * One block face of the pulse: a soft band centred on the face,
+     * subdivided along the direction of travel. Vertex alpha is evaluated
+     * at the vertex's exact ring coordinate u = (index + t) / perimeter,
+     * so the t=1 edge of this block and the t=0 edge of the next block
+     * get identical alpha - the seam cannot show. Axis A is the travel
+     * direction, axis B crosses the band (vertical on side faces, outward
+     * on the top face); the band profile fades to 0 at B = +/-0.16,
+     * matching the formed texture's cyan stripe (rows 24-39 of 64).
+     */
+    private void pulseBand(VertexConsumer vc, Matrix4f m, int index, int perimeter,
+            double head, float maxAlpha,
+            float ox, float oy, float oz,
+            float ax, float ay, float az, float bx, float by, float bz) {
+        int segments = 4;
+        float[] bandAt = {-0.16f, 0f, 0.16f};
+        float[] profile = {0f, 1f, 0f};
+        for (int s = 0; s < segments; s++) {
+            double t0 = (double) s / segments, t1 = (double) (s + 1) / segments;
+            double b0 = CoilPulse.brightness(
+                CoilPulse.coordinate(index, t0, perimeter), head, perimeter);
+            double b1 = CoilPulse.brightness(
+                CoilPulse.coordinate(index, t1, perimeter), head, perimeter);
+            if (maxAlpha * Math.max(b0, b1) <= 1f) continue; // invisible tail
+            for (int row = 0; row < 2; row++) {
+                pulseVertex(vc, m, ox, oy, oz, ax, ay, az, bx, by, bz,
+                    t0, bandAt[row], b0, profile[row], maxAlpha);
+                pulseVertex(vc, m, ox, oy, oz, ax, ay, az, bx, by, bz,
+                    t1, bandAt[row], b1, profile[row], maxAlpha);
+                pulseVertex(vc, m, ox, oy, oz, ax, ay, az, bx, by, bz,
+                    t1, bandAt[row + 1], b1, profile[row + 1], maxAlpha);
+                pulseVertex(vc, m, ox, oy, oz, ax, ay, az, bx, by, bz,
+                    t0, bandAt[row + 1], b0, profile[row + 1], maxAlpha);
+            }
+        }
+    }
+
+    private void pulseVertex(VertexConsumer vc, Matrix4f m,
+            float ox, float oy, float oz,
+            float ax, float ay, float az, float bx, float by, float bz,
+            double t, float band, double brightness, float profile, float maxAlpha) {
+        float along = (float) (t - 0.5);
+        int alpha = Math.round(maxAlpha * (float) brightness * profile);
+        // Dim cyan in the tail, near-white cyan at the head.
+        int red = (int) (40 + 150 * brightness);
+        int green = (int) (180 + 65 * brightness);
+        vc.addVertex(m,
+            ox + ax * along + bx * band,
+            oy + ay * along + by * band,
+            oz + az * along + bz * band)
+            .setColor(red, green, 255, alpha);
     }
 
     private void vertex(Ctx c, VertexConsumer vc, Vector3f p, int red, int green, int blue, int alpha) {

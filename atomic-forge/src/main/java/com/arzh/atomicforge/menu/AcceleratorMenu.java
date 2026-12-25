@@ -33,7 +33,8 @@ public class AcceleratorMenu extends AbstractContainerMenu {
         super(ModRegistries.ACCELERATOR_MENU.get(), id);
         this.pos = pos;
         AcceleratorControllerBlockEntity be =
-            inv.player.level().getBlockEntity(pos)
+            inv.player.level().isLoaded(pos)
+            && inv.player.level().getBlockEntity(pos)
                 instanceof AcceleratorControllerBlockEntity c ? c : null;
         controller = be;
         data = inv.player.level().isClientSide || be == null
@@ -99,6 +100,7 @@ public class AcceleratorMenu extends AbstractContainerMenu {
     }
     @Override public boolean stillValid(Player p) {
         return controller!=null && !controller.isRemoved() && p.level()==controller.getLevel()
+            && p.level().isLoaded(pos)
             && p.level().getBlockEntity(pos)==controller
             && p.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64;
     }

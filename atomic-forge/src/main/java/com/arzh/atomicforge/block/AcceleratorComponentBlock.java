@@ -8,7 +8,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -84,12 +83,28 @@ public class AcceleratorComponentBlock extends BaseEntityBlock {
         }
         return InteractionResult.SUCCESS;
     }
+    // Placing the final coil/port/frame forms the structure: the new
+    // component is not linked yet, so notify by footprint.
+    @Override protected void onPlace(BlockState state, Level level, BlockPos pos,
+            BlockState oldState, boolean moved) {
+        super.onPlace(state, level, pos, oldState, moved);
+        if (!state.is(oldState.getBlock()))
+            AcceleratorControllerBlockEntity
+                .notifyStructureBlockChanged(level, pos);
+    }
     @Override protected void onRemove(BlockState state, Level level, BlockPos pos,
             BlockState newState, boolean moved) {
-        if (!state.is(newState.getBlock())
-                && level.getBlockEntity(pos) instanceof AcceleratorComponentBlockEntity be) {
-            AcceleratorControllerBlockEntity c = be.linkedController();
-            if (c != null) c.requestRevalidate();
+        if (!state.is(newState.getBlock())) {
+            if (level.getBlockEntity(pos) instanceof AcceleratorComponentBlockEntity be) {
+                AcceleratorControllerBlockEntity c = be.linkedController();
+                if (c != null) c.requestRevalidate();
+            }
+            // Footprint fallback (unlinked port, or controller chunk
+            // unloaded so the link could not resolve) plus immediate
+            // capability invalidation so pipes drop this port's
+            // handler instead of keeping a stale one.
+            AcceleratorControllerBlockEntity
+                .notifyStructureBlockChanged(level, pos);
             if (!level.isClientSide) level.invalidateCapabilities(pos);
         }
         super.onRemove(state, level, pos, newState, moved);

@@ -25,6 +25,11 @@ public class AcceleratorComponentBlockEntity extends AbstractComponentBlockEntit
     }
     @Nullable public AcceleratorControllerBlockEntity linkedController() {
         if (level == null || controllerPos == null) return null;
+        // Never force-load the controller's chunk just to resolve a
+        // link (capability queries, neighbour updates, GUI clicks):
+        // an unloaded controller is simply unavailable until it loads,
+        // and its persisted formed state is preserved meanwhile.
+        if (!level.isLoaded(controllerPos)) return null;
         return level.getBlockEntity(controllerPos)
             instanceof AcceleratorControllerBlockEntity c ? c : null;
     }

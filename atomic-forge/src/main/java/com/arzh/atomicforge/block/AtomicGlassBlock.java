@@ -2,7 +2,9 @@ package com.arzh.atomicforge.block;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import com.arzh.atomicforge.blockentity.AcceleratorControllerBlockEntity;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -43,6 +45,25 @@ public class AtomicGlassBlock extends Block {
     @Override protected BlockState updateShape(BlockState state, Direction dir,
             BlockState neighbor, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
         return connect(level, pos, state);
+    }
+    // Glass holds no controller link, so notify by footprint: breaking
+    // a pane (player, explosion, piston) unforms the accelerator on
+    // the next tick, placing the last pane forms it. Deferred via
+    // requestRevalidate because the new state is not in place yet
+    // while onRemove/onPlace run.
+    @Override protected void onPlace(BlockState state, Level level, BlockPos pos,
+            BlockState oldState, boolean moved) {
+        super.onPlace(state, level, pos, oldState, moved);
+        if (!state.is(oldState.getBlock()))
+            AcceleratorControllerBlockEntity
+                .notifyStructureBlockChanged(level, pos);
+    }
+    @Override protected void onRemove(BlockState state, Level level, BlockPos pos,
+            BlockState newState, boolean moved) {
+        if (!state.is(newState.getBlock()))
+            AcceleratorControllerBlockEntity
+                .notifyStructureBlockChanged(level, pos);
+        super.onRemove(state, level, pos, newState, moved);
     }
     @Override public boolean skipRendering(BlockState state, BlockState neighbor, Direction dir) {
         return neighbor.is(this) || super.skipRendering(state, neighbor, dir);
