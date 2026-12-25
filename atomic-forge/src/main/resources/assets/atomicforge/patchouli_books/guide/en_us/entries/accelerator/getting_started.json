@@ -6,11 +6,7 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "The accelerator is a hollow 3D ring. Every size is built the same way:$(br2)$(li)$(bold)Floor:$( ) a full square of Structural Frame.$(li)$(bold)Coil layer(s):$( ) a perimeter ring directly on the floor - 1 layer (7x7), 2 (11x11), 3 (16x16). Corners are Frame; every other perimeter cell is a Coil or any Port.$(li)$(bold)Controller:$( ) front-centre of the first coil layer, facing out. On 16x16 either centre cell works.$(li)$(bold)Pillars + top ring:$( ) Frame corners rise to a Frame perimeter ring on top.$(li)$(bold)Atomic Glass:$( ) fill every side above the coils and the whole roof with Atomic Glass - required to form.$(li)$(bold)Chamber:$( ) the inside must stay empty - the hologram orb floats there once formed."
-    },
-    {
-      "type": "patchouli:text",
-      "text": "When every cell is right the structure $(bold)forms$(): blocks light up, red particles flash for about 1.5 seconds, and the cyan orb appears. Break any part and it unforms with no loss of stored energy, items or fluid.$(br2)Bigger rings run every smaller ring's recipes. Ports can sit in any non-corner coil-layer cell, in any number - see $(l:accelerator/ports_and_power)Ports & Power$()."
+      "text": "Free-size accelerator (1.1.0): build any square width 7-64 and height 5-32.$(br2)$(li)$(bold)Frame:$( ) every one of the 12 box edges must be Structural Frame.$(li)$(bold)Coils:$( ) anywhere in the shell - walls, floor or roof. At least 12 coils to form (config). Ports and controller sit in a wall, never on a frame edge, and do not count as coils.$(li)$(bold)Glass:$( ) Atomic Glass is optional; shell cells may be open, glass, frame, coil or port (ports only in walls).$(li)$(bold)Chamber:$( ) the interior must stay clear.$(br2)More coils = faster: speed = sqrt(coils / 19), minimum 1x. FE/t scales by speed^1.5, coolant is 50 mB/s x speed, steam total per recipe stays fixed."
     },
     {
       "type": "patchouli:crafting",

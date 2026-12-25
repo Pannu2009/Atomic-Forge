@@ -88,19 +88,18 @@ public class AcceleratorScreen extends AbstractContainerScreen<AcceleratorMenu> 
             case PROCESSING -> GuiTheme.TEAL;
             case READY, PRESSURIZING -> GuiTheme.CYAN;
             case PAUSED_ENERGY, PAUSED_OUTPUT -> GuiTheme.ORANGE;
-            case INVALID, RING_TOO_SMALL, PAUSED_OVERHEAT, PAUSED_SCALDING -> GuiTheme.RED;
+            case INVALID, RING_TOO_SMALL, NEED_COILS, PAUSED_OVERHEAT, PAUSED_SCALDING -> GuiTheme.RED;
+            case VALIDATING -> GuiTheme.CYAN;
             case IDLE -> GuiTheme.IDLE;
         };
         GuiTheme.status(g, font, detail.label, leftPos + imageWidth - 7, topPos + 5,
             imageWidth - font.width(title) - 24, dot);
 
         int ring = d.get(6);
-        int hgt = switch (ring) { case 7 -> 5; case 11 -> 7; case 16 -> 9; default -> 0; };
-        String tier = switch (ring) {
-            case 7 -> "Experimental"; case 11 -> "Industrial";
-            case 16 -> "Advanced"; default -> "No ring";
-        };
-        String size = ring == 0 ? tier : ring + "x" + ring + "x" + hgt + " " + tier;
+        int hgt = d.get(34);
+        String size = ring == 0 ? "No structure"
+            : ring + "x" + ring + "x" + hgt + "  " + d.get(35) + " coils  "
+                + String.format(java.util.Locale.ROOT, "%.2fx", d.get(36) / 100.0);
         GuiTheme.text(g, font, size, x, topPos + 23, 120, GuiTheme.CYAN);
         GuiTheme.right(g, font, d.get(15) + "%", right, topPos + 23,
             d.get(4) == 1 ? GuiTheme.TEAL : GuiTheme.ORANGE);
@@ -130,10 +129,18 @@ public class AcceleratorScreen extends AbstractContainerScreen<AcceleratorMenu> 
         String req = selHolder == null ? ""
             : "  " + (int) selHolder.value().requiredPressure() + " bar";
         GuiTheme.text(g, font, "Recipe  " + pretty(selected) + req, x, topPos + 99, 166, GuiTheme.TEXT);
-        GuiTheme.text(g, font, "Ports E" + d.get(7) + "  Item " + d.get(8) + "/" + d.get(9)
-            + "  Fluid " + d.get(10) + "/" + d.get(11), x, topPos + 109, 166, GuiTheme.MUTED);
-        if (d.get(30) == 1)
-            GuiTheme.text(g, font, "RS pause", x, topPos + 118, 166, GuiTheme.MUTED);
+        String stage = com.arzh.atomicforge.multiblock.FreeSizeLogic.Stage
+            .byCode(d.get(37)).label;
+        String stageLine = d.get(4) == 1 ? stage
+            : stage + " " + d.get(38) + "%"
+                + (d.get(39) > 0 ? "  need " + d.get(39) + " more coils" : "");
+        GuiTheme.text(g, font, stageLine, x, topPos + 109, 166, GuiTheme.MUTED);
+        String preview = selHolder == null
+            ? "Ports E" + d.get(7) + "  Item " + d.get(8) + "/" + d.get(9)
+                + "  Fluid " + d.get(10) + "/" + d.get(11)
+            : d.get(21) + " FE/t  " + (d.get(42) / 10.0) + "s  cool "
+                + d.get(43) + "/s  steam " + (d.get(44) * 10) + "mB";
+        GuiTheme.text(g, font, preview, x, topPos + 118, 166, GuiTheme.MUTED);
 
         GuiTheme.bar(g, x, topPos + 128, 166, 11, d.get(16) / 100.0, 0xFF0F766E);
         GuiTheme.centred(g, font, (active.isEmpty() ? "Progress " : "Running ") + d.get(16) + "%",
@@ -188,7 +195,7 @@ public class AcceleratorScreen extends AbstractContainerScreen<AcceleratorMenu> 
                     && my >= ry && my < ry + ROW_H;
                 if (hover) g.fill(lx, ry, lx + LIST_W, ry + ROW_H, 0xFF23506A);
                 boolean picked = h.id().toString().equals(selected);
-                String info = h.value().minRing() + "x  " + h.value().energyPerTick() + " FE/t  "
+                String info = h.value().minWidth() + "w/" + h.value().minCoils() + "c  " + h.value().energyPerTick() + " FE/t  "
                     + (int) h.value().requiredPressure() + " bar";
                 GuiTheme.text(g, font, pretty(h.id().toString()), lx + 4, ry + 3,
                     LIST_W - 14 - font.width(info), picked ? GuiTheme.TEAL : GuiTheme.TEXT);

@@ -1,4 +1,4 @@
-# Atomic Forge 1.0.5
+# Atomic Forge 1.1.0
 
 Standalone NeoForge 1.21.1 technology mod. Particle accelerator transmutation, thermal engineering and steam.
 
@@ -8,30 +8,30 @@ Standalone NeoForge 1.21.1 technology mod. Particle accelerator transmutation, t
 - Optional: JEI, Patchouli (guide book + Visualize hologram), Jade (tooltips), Almost Unified (see below; not a dependency)
 
 ## Accelerator
-- Experimental 7x7x5 (1 coil layer), Industrial 11x11x7 (2), Advanced 16x16x9 (3)
-- Frame floor/pillars/top ring, coil/port ring, Atomic Glass sides above coils + Atomic Glass roof (65/189/420 glass; totals 170/442/932), controller front centre, empty chamber, hologram core
+- Free-size accelerator: square width 7-64 (config cap; 128 future config max after performance testing), height 5-32, frame on all 12 box edges, coils anywhere in shell (walls/floor/roof), interior clear, Atomic Glass optional/open shell allowed, ports/controller in any wall not on a frame edge. Classic 7x7x5 / 11x11x7 / 16x16x9 builds still form.
+- Minimum 12 coils to form by default (config freeSize.minCoils); ports do not count as coils. GUI shows measured width/height/coils/speed, validation stage and operating preview.
 - Ports: energy, item in/out, fluid in/out (any non-corner coil cell)
 - Build preview: Patchouli Visualize hologram from the guide book ring pages.
-- Tier speed: 11x11 runs recipes 1.5x, 16x16 2.5x (7x7 1x); FE/t, steam and coolant rates scale by the same factor, so faster tiers finish sooner at the same recipe totals, not cheaper.
+- Speed = sqrt(coils / 19), minimum 1x. FE/t = base x speed^1.5; coolant = 50 mB/s x speed; steam total per craft fixed (rate rises with speed). Faster is not cheaper.
 - Redstone signal on controller pauses processing (configurable).
 
 ## Recipes (fixed output, no %)
-7x7: 4 Coal -> Diamond Fragment; 4 Copper -> 4 Redstone; 4 Copper -> 2 Prismarine Shards; 4 Quartz -> 2 Glowstone Dust; 8 Redstone -> Lapis Lazuli.
-11x11: 4 Copper -> 2 Iron; 8 Iron + 1000 mB Water -> Gold; 4 Quartz -> Ender Pearl; 8 Lapis -> Blaze Rod; 4 Gold -> Emerald; 4 Amethyst Shards -> 2 Echo Shards.
-16x16: 8 Prismarine Crystals -> Heart of the Sea; 8 Gold -> Netherite Scrap (disabled by default, server config).
+7+ wide / 14+ coils: 4 Coal -> Diamond Fragment; 4 Copper -> 4 Redstone; 4 Copper -> 2 Prismarine Shards; 4 Quartz -> 2 Glowstone Dust; 8 Redstone -> Lapis Lazuli.
+11+ wide / 48+ coils: 4 Copper -> 2 Iron; 8 Iron + 1000 mB Water -> Gold; 4 Quartz -> Ender Pearl; 8 Lapis -> Blaze Rod; 4 Gold -> Emerald; 4 Amethyst Shards -> 2 Echo Shards.
+16+ wide / 80+ coils: 8 Prismarine Crystals -> Heart of the Sea; 8 Gold -> Netherite Scrap (disabled by default, server config).
 Crafting: 9 Diamond Fragments -> Diamond.
-Fixed pressure per recipe (bar): redstone/glowstone 20, prismarine 25, diamond fragment 30, lapis 35, blaze rod 45, iron 50, ender pearl/echo shard 55, emerald 60, gold 70, heart of the sea 90, netherite scrap 100. Pressure comes only from steam fed through a fluid input port (100 mB steam = 1 bar; no free pressure). A recipe consumes a fixed steam total of pressure x 100 mB, paid tick by tick before progress advances: if the tank cannot cover a tick's share the machine pauses (a steam trickle cannot carry a recipe to completion). Steam is a gas and moves through Atomic Forge fluid/universal pipes (or external pipes such as Pipez) via the standard fluid capability. Formed idle drain 5/10/20 FE/t. Temp can reach 100,000C; above 100C recipes slow (log scale, min 10% speed) unless cooled. Datapack type `atomicforge:transmutation`: category, input tag/item+count, output, energy_per_tick, duration_ticks, min_ring, pressure (20-100), optional fluid_input/temperature/waste/enabled. Recipe "+" button appears only for multi-recipe inputs; JEI transfer sets target.
+Fixed pressure per recipe (bar): redstone/glowstone 20, prismarine 25, diamond fragment 30, lapis 35, blaze rod 45, iron 50, ender pearl/echo shard 55, emerald 60, gold 70, heart of the sea 90, netherite scrap 100. Pressure comes only from steam fed through a fluid input port (100 mB steam = 1 bar; no free pressure). A recipe consumes a fixed steam total of pressure x 100 mB, paid tick by tick before progress advances: if the tank cannot cover a tick's share the machine pauses (a steam trickle cannot carry a recipe to completion). Steam is a gas and moves through Atomic Forge fluid/universal pipes (or external pipes such as Pipez) via the standard fluid capability. Formed idle drain 5 x speed FE/t. Temp can reach 100,000C; above 100C recipes slow (log scale, min 10% speed) unless cooled. Datapack type `atomicforge:transmutation`: category, input tag/item+count, output, energy_per_tick, duration_ticks, min_width + min_coils (legacy min_ring 7/11/16 maps to 7/14, 11/48, 16/80), pressure (20-100), optional fluid_input/temperature/waste/enabled. Recipe "+" button appears only for multi-recipe inputs; JEI transfer sets target.
 
 ## Thermal / steam
 Fluids: Cold Water 4C, Ice Water -15C, Scalding Water 85C, Steam 100C. No mixing.
 Chiller: water->cold 100 FE/t 4s/1000mB; cold->ice 400 FE/t 10s.
 Ice Crusher: ice/packed/blue -> 24/48/64 crushed ice. Cooling Tank: 250 mB + 1 crushed per step (water->cold, cold->ice).
-Coolant: 7x7 50 mB/s cold/ice, 11x11 100 mB/s ice, 16x16 200 mB/s ice (rate scales with tier speed, total fixed); scalding out 1:1; overheat pauses safely.
-Cooling (1.0.6 lane C): coolant consumption cools toward the coolant's own temperature (cold 4C, ice -15C), running or idle/paused (idle cooling starts above 30C, runs to coolant temperature, then stops; ambient drift cannot restart it). Dry heat climb 50/100/200 C/s by ring; net drop while running at nominal drain near target: cold -50/-100/-200 C/s, ice -80/-160/-320 C/s, plus 3%/s of the excess over coolant temperature (removal capped at 12x heat generation per tick, scaled by actual drain vs nominal, clamped 0.75-2.5x ). Full rates in CoolingLogic.
+Coolant: 50 mB/s x speed, cold or ice at any size (ice cools harder); scalding out 1:1; overheat pauses safely.
+Cooling (1.1.0 lane C): coolant consumption cools toward the coolant's own temperature (cold 4C, ice -15C), running or idle/paused (idle cooling starts above 30C, runs to coolant temperature, then stops; ambient drift cannot restart it). Dry heat climb 50/100/200 C/s by ring; net drop while running at nominal drain near target: cold -50/-100/-200 C/s, ice -80/-160/-320 C/s, plus 3%/s of the excess over coolant temperature (removal capped at 12x heat generation per tick, scaled by actual drain vs nominal, clamped 0.75-2.5x ). Full rates in CoolingLogic.
 Hologram: coolant level fills the orb (blue cold / cyan ice swirl + spirals), steam pressure drives white wisps + a pressure ring, temperature shifts the core cyan -> violet -> red. Client-side only, fixed quad cap.
 Machines push outputs to neighbours; buckets drain outputs / fill inputs.
 
-JEI transmutation pages show the exact steam total for one run (pressure bar x 100 mB, drained over the recipe) and the coolant for one run at the minimum ring, base rate, full speed (a bigger ring drains coolant faster). Patchouli guide has a Thermal & Steam section: boiler/steam/pressure, chiller/coolant loop, tier comparison.
+JEI transmutation pages show the exact steam total for one run (pressure bar x 100 mB, drained over the recipe) and the coolant for one run at the minimum size. Patchouli guide has a Thermal & Steam section: boiler/steam/pressure, chiller/coolant loop, size & coils.
 
 ## Almost Unified (optional, no dependency)
 Atomic Forge does not depend on Almost Unified. AU's generic unifier rewrites recipe `input`/`output` JSON, so the transmutation codec is lenient about it: unknown fields are ignored, an input carrying both `tag` and `item` uses the tag, `output`/`waste` accept `id` or `item`, and a missing `count` means 1. A recipe that is still malformed (unknown item/fluid, out-of-range numbers, tag-only output) loads disabled with a log warning instead of failing the datapack reload - check the log for "Ignoring invalid atomicforge:transmutation recipe" if a recipe is missing in game.

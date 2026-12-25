@@ -100,9 +100,8 @@ class AdvancementTest {
             "src/main/java/com/arzh/atomicforge/blockentity/"
             + "AcceleratorControllerBlockEntity.java"));
         // Formation transition + periodic formed/steam safety net.
-        assertTrue(controller.contains(
-            "previousFormedSize != formedSize"));
-        assertTrue(controller.contains("forFormedSize(formedSize)"));
+        assertTrue(controller.contains("prevWidth != formedSize"));
+        assertTrue(controller.contains("forFormed(formedSize, formedCoils)"));
         assertTrue(controller.contains("steamTank.getFluidAmount() > 0"));
         // Recipe completion grants, heart keyed on the output item id.
         assertTrue(controller.contains("FIRST_TRANSMUTATION"));

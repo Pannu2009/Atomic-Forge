@@ -17,7 +17,7 @@ class DocsCompatTest {
         String[][] entries = {
             {"boiler_steam_pressure", "100 mB of steam = 1 bar", "atomicforge:boiler"},
             {"chiller_coolant_loop", "50 mB/s", "atomicforge:chiller"},
-            {"tier_comparison", "932 blocks", "atomicforge:accelerator_controller"}};
+            {"tier_comparison", "Size & Coils", "atomicforge:accelerator_controller"}};
         for (String[] e : entries) {
             String j = read(GUIDE.resolve("entries/thermal/" + e[0] + ".json"));
             assertTrue(j.contains("\"category\":\"atomicforge:thermal\""), e[0]);
@@ -40,7 +40,7 @@ class DocsCompatTest {
         String category = read(Path.of(
             "src/main/java/com/arzh/atomicforge/compat/jei/TransmutationCategory.java"));
         assertTrue(category.contains("steamTotalMb()"), category);
-        assertTrue(category.contains("coolantMilliMbAtMinRing()"), category);
+        assertTrue(category.contains("coolantMilliMbAtMinSize()"), category);
         String recipe = read(Path.of(
             "src/main/java/com/arzh/atomicforge/recipe/TransmutationRecipe.java"));
         // Exact steam total: pressure bar x 100 mB.

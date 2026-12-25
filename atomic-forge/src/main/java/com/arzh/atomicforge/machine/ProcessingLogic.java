@@ -7,7 +7,9 @@ public final class ProcessingLogic {
         PAUSED_ENERGY("Paused: Insufficient Energy"),
         PAUSED_OUTPUT("Paused: Output Full"),
         INVALID("Invalid Structure"),
-        RING_TOO_SMALL("Unavailable: Ring Too Small"),
+        RING_TOO_SMALL("Unavailable: Ring Too Narrow"),
+        NEED_COILS("Unavailable: Not Enough Coils"),
+        VALIDATING("Validating Structure"),
         PAUSED_OVERHEAT("Paused: Overheated - Needs Coolant"),
         PAUSED_SCALDING("Paused: Scalding Output Full"),
         PRESSURIZING("Pressurizing");
@@ -53,6 +55,19 @@ public final class ProcessingLogic {
     /** Larger rings run smaller-ring recipes; smaller never runs higher. */
     public static boolean ringAllows(int formedSize, int minRing) {
         return formedSize >= minRing && minRing > 0;
+    }
+    /** Free-size gates: width and coils are separate requirements. */
+    public static boolean recipeAllows(int width, int coils, int minWidth, int minCoils) {
+        return com.arzh.atomicforge.multiblock.FreeSizeLogic.gatesMet(width, coils, minWidth, minCoils);
+    }
+    public static double coilSpeed(int coils, int baseCoils) {
+        return com.arzh.atomicforge.multiblock.FreeSizeLogic.speed(coils, baseCoils);
+    }
+    public static int energyPerTickAtSpeed(int baseEnergyPerTick, double speed) {
+        return com.arzh.atomicforge.multiblock.FreeSizeLogic.energyPerTick(baseEnergyPerTick, speed);
+    }
+    public static int coolantRateAtSpeed(int baseRateMbPerSec, double speed) {
+        return com.arzh.atomicforge.multiblock.FreeSizeLogic.coolantRateMbPerSec(baseRateMbPerSec, speed);
     }
     /** Energy after one running tick; never negative, no duplication. */
     public static int energyAfterTick(int stored, int perTick) {

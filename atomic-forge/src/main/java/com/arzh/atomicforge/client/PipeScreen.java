@@ -22,20 +22,17 @@ import net.minecraft.world.level.material.Fluid;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * Tabbed pipe settings: one tab per extracting face, then Settings /
- * Items / Fluids tabs for that face. Filter cells are ghost entries:
- * click a cell with an item (or a filled container, for fluids) on
- * the cursor to set it, click with an empty cursor or right-click
- * to clear it. Nothing here changes state locally; every click is a
- * payload the server re-validates, and the screen redraws from the
- * synced block entity.
+ * Clean single-screen pipe settings (1.1.0 redo, original layout):
+ * extracting-side chips on top, settings column left, filter grid
+ * right. No nested tabs. Every click is a payload the server
+ * re-validates; the screen redraws from the synced block entity and
+ * rebuilds its buttons whenever the synced view changes, so server
+ * replies are always visible.
  */
 public class PipeScreen extends AbstractContainerScreen<PipeMenu> {
-    private enum Section { SETTINGS, ITEMS, FLUIDS }
-
-    private static final int CELL_X = 83, CELL_Y = 77;
+    private static final int CELL_X = 139, CELL_Y = 92;
     private Direction side;
-    private Section section = Section.SETTINGS;
+    private boolean fluidFilterTab;
     private String builtSignature = "";
 
     public PipeScreen(PipeMenu menu, Inventory inv, Component title) {
@@ -43,6 +40,8 @@ public class PipeScreen extends AbstractContainerScreen<PipeMenu> {
         imageWidth = 220;
         imageHeight = 238;
         side = menu.initialSide();
+        fluidFilterTab = !menu.kind.carries(PipeLogic.Resource.ITEM)
+            && menu.kind.carries(PipeLogic.Resource.FLUID);
     }
 
     private PipeExtractorBlockEntity.SideView view() {
@@ -68,10 +67,12 @@ public class PipeScreen extends AbstractContainerScreen<PipeMenu> {
 
     private String signature() {
         var v = view();
-        return side + "|" + section + "|" + menu.extractSides() + "|"
+        return side + "|" + fluidFilterTab + "|" + menu.extractSides() + "|"
             + (v == null ? "none" : v.tier() + v.redstone().name()
                 + v.distribution().name() + v.itemWhitelist()
-                + v.fluidWhitelist());
+                + v.fluidWhitelist() + v.itemFilter() + v.fluidFilter()
+                + v.pendingItemCount() + v.pendingFluidAmount()
+                + v.pendingEnergy());
     }
 
     private void buildWidgets() {
@@ -89,60 +90,66 @@ public class PipeScreen extends AbstractContainerScreen<PipeMenu> {
                 .build();
             addRenderableWidget(b);
         }
-        Section[] sections = Section.values();
-        String[] labels = {"Settings", "Items", "Fluids"};
-        for (int i = 0; i < sections.length; i++) {
-            Section s = sections[i];
-            Button b = Button.builder(Component.literal(
-                    (s == section ? "> " : "") + labels[i]),
-                    btn -> { section = s; buildWidgets(); })
-                .bounds(leftPos + 8 + i * 68, topPos + 38, 66, 14).build();
-            b.active = s == Section.SETTINGS
-                || s == Section.ITEMS && menu.kind.carries(PipeLogic.Resource.ITEM)
-                || s == Section.FLUIDS && menu.kind.carries(PipeLogic.Resource.FLUID);
-            addRenderableWidget(b);
-        }
         var v = view();
         if (v == null) return;
-        if (section == Section.SETTINGS) {
-            Button redstone = Button.builder(Component.literal(
-                    "Redstone: " + v.redstone().label),
-                    btn -> send(PipeActionPayload.Action.CYCLE_REDSTONE, 0, ""))
-                .bounds(leftPos + 40, topPos + 70, 140, 14).build();
-            redstone.active = v.tier().redstoneControl()
-                || v.redstone() != PipeLogic.Redstone.IGNORE;
-            addRenderableWidget(redstone);
-            Button distribution = Button.builder(Component.literal(
-                    "Distribution: " + v.distribution().label),
-                    btn -> send(PipeActionPayload.Action.CYCLE_DISTRIBUTION, 0, ""))
-                .bounds(leftPos + 40, topPos + 87, 140, 14).build();
-            distribution.active = v.tier().distributionControl()
-                || v.distribution() != PipeLogic.Distribution.ROUND_ROBIN;
-            addRenderableWidget(distribution);
-            Button remove = Button.builder(Component.literal("Remove upgrade"),
-                    btn -> send(PipeActionPayload.Action.REMOVE_UPGRADE, 0, ""))
-                .bounds(leftPos + 40, topPos + 104, 140, 14).build();
-            remove.active = v.tier() != PipeTier.NONE;
-            addRenderableWidget(remove);
-        } else {
-            boolean items = section == Section.ITEMS;
-            boolean whitelist = items ? v.itemWhitelist() : v.fluidWhitelist();
-            Button mode = Button.builder(Component.literal(
-                    whitelist ? "Whitelist (only these)" : "Blacklist (all but these)"),
-                    btn -> send(items
-                        ? PipeActionPayload.Action.TOGGLE_ITEM_MODE
-                        : PipeActionPayload.Action.TOGGLE_FLUID_MODE, 0, ""))
-                .bounds(leftPos + 40, topPos + 59, 140, 14).build();
-            addRenderableWidget(mode);
-        }
+        // Left: settings column.
+        Button redstone = Button.builder(Component.literal(
+                "Redstone: " + v.redstone().label),
+                btn -> send(PipeActionPayload.Action.CYCLE_REDSTONE, 0, ""))
+            .bounds(leftPos + 11, topPos + 74, 96, 14).build();
+        redstone.active = v.tier().redstoneControl()
+            || v.redstone() != PipeLogic.Redstone.IGNORE;
+        addRenderableWidget(redstone);
+        Button distribution = Button.builder(Component.literal(
+                "Route: " + v.distribution().label),
+                btn -> send(PipeActionPayload.Action.CYCLE_DISTRIBUTION, 0, ""))
+            .bounds(leftPos + 11, topPos + 92, 96, 14).build();
+        distribution.active = v.tier().distributionControl()
+            || v.distribution() != PipeLogic.Distribution.ROUND_ROBIN;
+        addRenderableWidget(distribution);
+        Button remove = Button.builder(Component.literal("Remove upgrade"),
+                btn -> send(PipeActionPayload.Action.REMOVE_UPGRADE, 0, ""))
+            .bounds(leftPos + 11, topPos + 110, 96, 14).build();
+        remove.active = v.tier() != PipeTier.NONE;
+        addRenderableWidget(remove);
+        // Right: filter type toggle + mode.
+        boolean canItems = menu.kind.carries(PipeLogic.Resource.ITEM);
+        boolean canFluids = menu.kind.carries(PipeLogic.Resource.FLUID);
+        Button itemsBtn = Button.builder(Component.literal(
+                (!fluidFilterTab ? "> " : "") + "Items"),
+                btn -> { fluidFilterTab = false; buildWidgets(); })
+            .bounds(leftPos + 117, topPos + 56, 44, 14).build();
+        itemsBtn.active = canItems;
+        addRenderableWidget(itemsBtn);
+        Button fluidsBtn = Button.builder(Component.literal(
+                (fluidFilterTab ? "> " : "") + "Fluids"),
+                btn -> { fluidFilterTab = true; buildWidgets(); })
+            .bounds(leftPos + 163, topPos + 56, 44, 14).build();
+        fluidsBtn.active = canFluids;
+        addRenderableWidget(fluidsBtn);
+        boolean whitelist = fluidFilterTab ? v.fluidWhitelist() : v.itemWhitelist();
+        Button mode = Button.builder(Component.literal(
+                whitelist ? "Whitelist" : "Blacklist"),
+                btn -> send(fluidFilterTab
+                    ? PipeActionPayload.Action.TOGGLE_FLUID_MODE
+                    : PipeActionPayload.Action.TOGGLE_ITEM_MODE, 0, ""))
+            .bounds(leftPos + 117, topPos + 74, 90, 14).build();
+        mode.active = fluidFilterTab ? canFluids : canItems;
+        addRenderableWidget(mode);
     }
 
     private static String capitalise(String s) {
         return s.substring(0, 1).toUpperCase(Locale.ROOT) + s.substring(1);
     }
 
+    private boolean filterActive() {
+        return fluidFilterTab
+            ? menu.kind.carries(PipeLogic.Resource.FLUID)
+            : menu.kind.carries(PipeLogic.Resource.ITEM);
+    }
+
     @Override public boolean mouseClicked(double mx, double my, int button) {
-        if (section != Section.SETTINGS && (button == 0 || button == 1)) {
+        if (filterActive() && (button == 0 || button == 1)) {
             int col = (int) (mx - (leftPos + CELL_X)) / 18;
             int row = (int) (my - (topPos + CELL_Y)) / 18;
             if (mx >= leftPos + CELL_X && my >= topPos + CELL_Y
@@ -150,14 +157,14 @@ public class PipeScreen extends AbstractContainerScreen<PipeMenu> {
                 ItemStack carried = menu.getCarried();
                 String value = "";
                 if (button == 0 && !carried.isEmpty())
-                    value = section == Section.ITEMS
-                        ? PipeExtractorBlockEntity.itemId(carried)
-                        : PipeExtractorBlockEntity.carriedFluidId(carried);
+                    value = fluidFilterTab
+                        ? PipeExtractorBlockEntity.carriedFluidId(carried)
+                        : PipeExtractorBlockEntity.itemId(carried);
                 if (button == 1 || value.isEmpty() && carried.isEmpty()
                         || !value.isEmpty())
-                    send(section == Section.ITEMS
-                        ? PipeActionPayload.Action.SET_ITEM_FILTER
-                        : PipeActionPayload.Action.SET_FLUID_FILTER,
+                    send(fluidFilterTab
+                        ? PipeActionPayload.Action.SET_FLUID_FILTER
+                        : PipeActionPayload.Action.SET_ITEM_FILTER,
                         row * 3 + col, value);
                 return true;
             }
@@ -168,37 +175,52 @@ public class PipeScreen extends AbstractContainerScreen<PipeMenu> {
     @Override protected void renderBg(GuiGraphics g, float partial,
             int mx, int my) {
         GuiTheme.window(g, leftPos, topPos, imageWidth, imageHeight);
-        GuiTheme.card(g, leftPos + 6, topPos + 56, 208, 84);
+        GuiTheme.card(g, leftPos + 6, topPos + 38, 104, 102);
+        GuiTheme.card(g, leftPos + 112, topPos + 38, 102, 102);
         var v = view();
-        if (v != null && section == Section.SETTINGS) {
-            GuiTheme.text(g, font, "Side: " + capitalise(side.getName())
-                + "   Upgrade: " + capitalise(
+        GuiTheme.text(g, font, "Extract: " + capitalise(side.getName()),
+            leftPos + 11, topPos + 42, 96, GuiTheme.CYAN);
+        if (v != null) {
+            GuiTheme.text(g, font, "Upgrade: " + capitalise(
                     v.tier().name().toLowerCase(Locale.ROOT)),
-                leftPos + 11, topPos + 59, 198, GuiTheme.TEXT);
+                leftPos + 11, topPos + 53, 96, GuiTheme.TEXT);
+            GuiTheme.text(g, font, v.tier() == PipeTier.NONE
+                    ? "No upgrade installed"
+                    : v.tier().redstoneControl()
+                        ? (v.tier().distributionControl() ? "" : "Route needs Improved+")
+                        : "Redstone needs Basic+",
+                leftPos + 11, topPos + 128, 96, GuiTheme.MUTED);
             String holding = holdingText(v);
             if (!holding.isEmpty())
-                GuiTheme.centred(g, font, holding, leftPos + 110,
-                    topPos + 123, GuiTheme.ORANGE);
-            if (!v.tier().redstoneControl())
-                GuiTheme.centred(g, font,
-                    "Redstone needs Basic+, distribution Improved+",
-                    leftPos + 110, topPos + 133, GuiTheme.MUTED);
-        } else if (v != null) {
-            List<String> entries = section == Section.ITEMS
-                ? v.itemFilter() : v.fluidFilter();
-            for (int i = 0; i < PipeExtractorBlockEntity.FILTER_SLOTS; i++) {
-                int x = leftPos + CELL_X + (i % 3) * 18;
-                int y = topPos + CELL_Y + (i / 3) * 18;
-                GuiTheme.slot(g, x, y);
-                ItemStack ghost = ghostStack(entries.get(i));
-                if (!ghost.isEmpty()) g.renderItem(ghost, x, y);
-                else if (!entries.get(i).isEmpty())
-                    GuiTheme.centred(g, font, "?", x + 8, y + 4, GuiTheme.CYAN);
+                GuiTheme.text(g, font, holding, leftPos + 11,
+                    topPos + 137, 96, GuiTheme.ORANGE);
+            GuiTheme.text(g, font, "Filter", leftPos + 117,
+                topPos + 42, 60, GuiTheme.CYAN);
+            if (filterActive()) {
+                List<String> entries = fluidFilterTab
+                    ? v.fluidFilter() : v.itemFilter();
+                for (int i = 0; i < PipeExtractorBlockEntity.FILTER_SLOTS; i++) {
+                    int x = leftPos + CELL_X + (i % 3) * 18;
+                    int y = topPos + CELL_Y + (i / 3) * 18;
+                    GuiTheme.slot(g, x, y);
+                    ItemStack ghost = ghostStack(entries.get(i));
+                    if (!ghost.isEmpty()) g.renderItem(ghost, x, y);
+                    else if (!entries.get(i).isEmpty())
+                        GuiTheme.centred(g, font, "?", x + 8, y + 4, GuiTheme.CYAN);
+                }
+                GuiTheme.centred(g, font, fluidFilterTab
+                        ? "Click cell: filled container"
+                        : "Click cell: item on cursor",
+                    leftPos + 163, topPos + 128, GuiTheme.MUTED);
+                GuiTheme.centred(g, font, "Empty cursor clears",
+                    leftPos + 163, topPos + 137, GuiTheme.MUTED);
+            } else {
+                GuiTheme.centred(g, font, "No filter for this pipe",
+                    leftPos + 163, topPos + 100, GuiTheme.MUTED);
             }
-            GuiTheme.centred(g, font, section == Section.ITEMS
-                    ? "Click a cell with an item on the cursor"
-                    : "Click a cell with a filled container on the cursor",
-                leftPos + 110, topPos + 133, GuiTheme.MUTED);
+        } else {
+            GuiTheme.centred(g, font, "No extracting side - use the pipe wrench",
+                leftPos + 110, topPos + 80, GuiTheme.MUTED);
         }
         GuiTheme.playerSlots(g, leftPos + PipeMenu.PLAYER_X,
             topPos + PipeMenu.PLAYER_Y);
@@ -206,14 +228,11 @@ public class PipeScreen extends AbstractContainerScreen<PipeMenu> {
 
     private String holdingText(PipeExtractorBlockEntity.SideView v) {
         if (v.pendingItemCount() > 0)
-            return "Holding " + v.pendingItemCount() + "x "
-                + pretty(v.pendingItem()) + " (destination refused it)";
+            return "Holding " + v.pendingItemCount() + "x " + pretty(v.pendingItem());
         if (v.pendingFluidAmount() > 0)
-            return "Holding " + v.pendingFluidAmount() + " mB "
-                + pretty(v.pendingFluid()) + " (destination refused it)";
+            return "Holding " + v.pendingFluidAmount() + " mB " + pretty(v.pendingFluid());
         if (v.pendingEnergy() > 0)
-            return "Holding " + v.pendingEnergy()
-                + " FE (destination refused it)";
+            return "Holding " + v.pendingEnergy() + " FE";
         return "";
     }
 
@@ -226,7 +245,7 @@ public class PipeScreen extends AbstractContainerScreen<PipeMenu> {
         if (id.isEmpty()) return ItemStack.EMPTY;
         ResourceLocation rl = ResourceLocation.tryParse(id);
         if (rl == null) return ItemStack.EMPTY;
-        if (section == Section.ITEMS) {
+        if (!fluidFilterTab) {
             Item item = BuiltInRegistries.ITEM.get(rl);
             return item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item);
         }
@@ -245,13 +264,13 @@ public class PipeScreen extends AbstractContainerScreen<PipeMenu> {
         super.render(g, mx, my, partial);
         renderTooltip(g, mx, my);
         var v = view();
-        if (v != null && section != Section.SETTINGS) {
+        if (v != null && filterActive()) {
             int col = (mx - (leftPos + CELL_X)) / 18;
             int row = (my - (topPos + CELL_Y)) / 18;
             if (mx >= leftPos + CELL_X && my >= topPos + CELL_Y
                     && col >= 0 && col < 3 && row >= 0 && row < 3) {
-                String id = (section == Section.ITEMS
-                    ? v.itemFilter() : v.fluidFilter()).get(row * 3 + col);
+                String id = (fluidFilterTab
+                    ? v.fluidFilter() : v.itemFilter()).get(row * 3 + col);
                 if (!id.isEmpty())
                     g.renderTooltip(font, Component.literal(
                         pretty(id) + " (" + id + ")"), mx, my);

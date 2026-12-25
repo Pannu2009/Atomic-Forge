@@ -6,11 +6,11 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Outputs are fixed - no percentages. If several recipes share an input, pick one in the controller GUI (or JEI $(bold)+$()); nothing auto-starts.$(br2)$(bold)7x7:$( ) 4 Coal -> Diamond Fragment (300 FE/t, 10s); 4 Copper -> 4 Redstone (200, 8s); 4 Copper -> 2 Prismarine Shards (250, 10s); 4 Quartz -> 2 Glowstone Dust (200, 8s); 8 Redstone -> Lapis Lazuli (300, 15s). $(br2)$(bold)Pressure:$( ) every recipe needs steam pressure (20-100 bar, shown in JEI). Feed steam from a Boiler through a Fluid Input Port (external pipes such as Pipez work); 100 mB steam = 1 bar."
+      "text": "Outputs are fixed - no percentages. If several recipes share an input, pick one in the controller GUI. Recipe gates are separate: minimum width and minimum coils, shown in JEI and the GUI preview.$(br2)$(bold)7+ wide / 14+ coils:$( ) diamond fragment, redstone, prismarine shard, glowstone, lapis.$(br2)$(bold)Pressure:$( ) every recipe needs steam pressure (20-100 bar). 100 mB steam = 1 bar."
     },
     {
       "type": "patchouli:text",
-      "text": "$(bold)11x11:$( ) 4 Copper -> 2 Iron (800 FE/t, 20s); 8 Iron + 1000 mB Water -> Gold (1500, 40s); 4 Quartz -> Ender Pearl (1000, 25s); 8 Lapis -> Blaze Rod (900, 20s); 4 Gold -> Emerald (1200, 30s); 4 Amethyst Shards -> 2 Echo Shards (900, 25s).$(br2)$(bold)16x16:$( ) 8 Prismarine Crystals -> Heart of the Sea (2500, 50s); 8 Gold -> Netherite Scrap (3000, 60s) - $(italic)disabled by default$( ); a server admin enables it in config ($(italic)enableNetheriteRecipe$()).$(br2)Modpacks can add or change recipes with datapack JSON ($(italic)atomicforge:transmutation$())."
+      "text": "$(bold)11+ wide / 48+ coils:$( ) iron, gold, ender pearl, blaze rod, emerald, echo shard.$(br2)$(bold)16+ wide / 80+ coils:$( ) heart of the sea. Netherite scrap needs 16+ / 100+ coils and is disabled by default.$(br2)Datapacks: min_width + min_coils; legacy min_ring 7/11/16 maps to 7/14, 11/48, 16/80."
     },
     {
       "type": "patchouli:crafting",

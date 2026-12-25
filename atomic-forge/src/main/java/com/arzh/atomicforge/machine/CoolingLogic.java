@@ -263,6 +263,48 @@ public final class CoolingLogic {
         double f = 1.0 - 0.3 * Math.log10(tempC / SLOW_ABOVE_C);
         return Math.max(0.1, Math.min(1.0, f));
     }
+    // ---- Free-size (1.1.0) speed-based overloads ----
+    public static int defaultRateMbPerSecAtSpeed(double speed) {
+        return com.arzh.atomicforge.multiblock.FreeSizeLogic.coolantRateMbPerSec(50, speed);
+    }
+    public static double heatGenPerTickAtSpeed(double speed) {
+        return com.arzh.atomicforge.multiblock.FreeSizeLogic.heatGenPerTick(speed);
+    }
+    public static double drainFractionAtSpeed(int drainMb, double speed) {
+        if (drainMb <= 0) return 0.0;
+        double nominal = defaultRateMbPerSecAtSpeed(speed) / 20.0;
+        if (nominal <= 0) return 0.0;
+        return Math.max(MIN_DRAIN_FRACTION, Math.min(MAX_DRAIN_FRACTION, drainMb / nominal));
+    }
+    public static double coolingRemovalPerTickAtSpeed(double tempC, double speed,
+            Kind kind, double drainFraction) {
+        if (kind == Kind.NONE || drainFraction <= 0) return 0.0;
+        double gen = heatGenPerTickAtSpeed(speed);
+        double base = gen * (kind == Kind.ICE ? ICE_REMOVAL_X : COLD_REMOVAL_X)
+            * Math.max(MIN_DRAIN_FRACTION, Math.min(MAX_DRAIN_FRACTION, drainFraction));
+        double excess = Math.max(0.0, tempC - coolantTempC(kind));
+        return Math.min(gen * MAX_REMOVAL_X, base + PROPORTIONAL_PER_TICK * excess);
+    }
+    public static double tempAfterRunningTickAtSpeed(double tempC, double speed,
+            Kind kind, double drainFraction) {
+        double gen = heatGenPerTickAtSpeed(speed);
+        if (kind == Kind.NONE || drainFraction <= 0) return tempC + gen;
+        double target = coolantTempC(kind);
+        if (tempC <= target) return Math.min(target, tempC + gen);
+        return Math.max(target, tempC + gen
+            - coolingRemovalPerTickAtSpeed(tempC, speed, kind, drainFraction));
+    }
+    public static double tempAfterCoolingTickAtSpeed(double tempC, double speed,
+            Kind kind, double drainFraction) {
+        if (kind == Kind.NONE || drainFraction <= 0) return tempC;
+        double target = coolantTempC(kind);
+        if (tempC <= target) return tempC;
+        return Math.max(target, tempC
+            - coolingRemovalPerTickAtSpeed(tempC, speed, kind, drainFraction));
+    }
+    public static int idleDrainFePerTickAtSpeed(double speed) {
+        return com.arzh.atomicforge.multiblock.FreeSizeLogic.idleDrainFePerTick(speed);
+    }
     public static int idleDrainFePerTick(int formedSize) {
         return switch (formedSize) { case 7 -> 5; case 11 -> 10; case 16 -> 20; default -> 0; };
     }

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0
+- Free-size accelerator: width 7-64 (config cap, 128 future max after performance testing), height 5-32, frame on all 12 edges, coils in shell, interior clear, glass optional, ports/controller any wall.
+- Speed sqrt(coils/19) min 1x; FE/t base x speed^1.5; coolant 50 mB/s x speed; steam total fixed; pressure fixed per recipe.
+- Recipe gates split into min_width + min_coils (7/14, 11/48, 16/80, netherite 16/100); legacy min_ring mapped.
+- Incremental tick-spread validation, validation stages + operating preview in GUI, safe pause/revalidate on structure change, coil placement feedback, no chunk force-loading.
+- Hologram and coil pulse scale to measured size; advancements become width/coil milestones (same IDs).
+- Pipe settings GUI redone clean single-screen (original layout): side chips, settings left, filter grid right; fixes stale redraw.
+- Blueprint item and machine upgrades stay removed. No orange.
+
 ## 1.0.6
 - Approved textures/models installed: diamond fragment, vanilla-style buckets, modelled chiller/boiler/heat generator/water pump (animated fronts), pipes/wrench/pipe upgrades (animated pipe pulse). No orange/arrows.
 - Accelerator Blueprint item removed (Patchouli Visualize remains). Machine Speed/Efficiency/Coolant upgrades removed; installed levels refunded as materials once on load/break. Pipe upgrades stay.

@@ -11,7 +11,8 @@
   },
   "energy_per_tick": 300,
   "duration_ticks": 300,
-  "min_ring": 7,
   "enabled": true,
-  "pressure": 35
+  "pressure": 35,
+  "min_width": 7,
+  "min_coils": 14
 }

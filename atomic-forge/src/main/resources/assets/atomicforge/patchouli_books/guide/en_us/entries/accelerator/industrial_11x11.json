@@ -1,16 +1,16 @@
 {
-  "name": "Industrial 11x11x7",
+  "name": "Example 11x11x7",
   "icon": "atomicforge:accelerator_coil",
   "category": "atomicforge:accelerator",
   "sortnum": 2,
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "$(bold)11x11x7$() - 2 coil layer(s) on a Frame floor, Frame corner pillars, Atomic Glass sides above the coils, Frame top ring with Atomic Glass roof, empty chamber.$(br2)You need:$(br)$(li)181x Structural Frame$(li)71x Coil/Port cells (ports replace coils)$(li)189x Atomic Glass$(li)1x Accelerator Controller$(br)442 blocks total. Chamber interior must be air."
+      "text": "$(bold)11x11x7$() - 2 coil layer(s) on a Frame floor, Frame corner pillars, Atomic Glass sides above the coils, Frame top ring with Atomic Glass roof, empty chamber.$(br2)You need:$(br)$(li)181x Structural Frame$(li)71x Coil/Port cells (ports replace coils)$(li)189x Atomic Glass$(li)1x Accelerator Controller$(br)442 blocks total. Chamber interior must be air.$(br2)Example build only - any width 7-64 and height 5-32 forms if frame edges are complete, interior is clear and coil minimum is met. Glass is optional."
     },
     {
       "type": "patchouli:multiblock",
-      "name": "Industrial 11x11x7",
+      "name": "Example 11x11x7",
       "multiblock": {
         "pattern": [
           [

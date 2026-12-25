@@ -22,7 +22,7 @@ import net.minecraft.world.item.crafting.RecipeHolder;
 /** JEI category: Atomic Transmutation (datapack recipes).
  *  Shows the exact steam total for one run (pressure bar x 100 mB,
  *  drained over the recipe) and the coolant for one run at the
- *  minimum ring / base rate / full speed. */
+ *  minimum size / base rate / full speed. */
 public class TransmutationCategory
         implements IRecipeCategory<RecipeHolder<TransmutationRecipe>> {
     public static final RecipeType<RecipeHolder<TransmutationRecipe>> TYPE =
@@ -86,8 +86,8 @@ public class TransmutationCategory
             recipe.totalEnergy(), recipe.energyPerTick()), 44, y, color, false); y += 12;
         graphics.drawString(font, Component.translatable("jei.atomicforge.time",
             trim(recipe.durationTicks() / 20.0)), 44, y, color, false); y += 12;
-        graphics.drawString(font, Component.translatable("jei.atomicforge.ring",
-            recipe.minRing(), recipe.minRing()), 44, y, color, false); y += 12;
+        graphics.drawString(font, Component.translatable("jei.atomicforge.gates",
+            recipe.minWidth(), recipe.minCoils()), 44, y, color, false); y += 12;
         graphics.drawString(font, Component.translatable(
             "jei.atomicforge.pressure", trim(recipe.requiredPressure())),
             44, y, color, false); y += 12;
@@ -97,7 +97,7 @@ public class TransmutationCategory
             12, y, color, false); y += 12;
         graphics.drawString(font, Component.translatable(
             "jei.atomicforge.coolant_total",
-            trim(recipe.coolantMilliMbAtMinRing() / 1000.0)),
+            trim(recipe.coolantMilliMbAtMinSize() / 1000.0)),
             12, y, color, false); y += 12;
         int fluidY = y;
         recipe.fluidInput().ifPresent(f -> graphics.drawString(font,

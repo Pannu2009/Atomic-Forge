@@ -6,6 +6,7 @@ import com.arzh.atomicforge.multiblock.AcceleratorLayout;
 import com.arzh.atomicforge.multiblock.AcceleratorMultiblock;
 import com.arzh.atomicforge.multiblock.AcceleratorSize;
 import com.arzh.atomicforge.multiblock.ComponentKind;
+import com.arzh.atomicforge.multiblock.FreeSizeLogic;
 import com.arzh.atomicforge.machine.GuiEncoding;
 import com.arzh.atomicforge.machine.Membership;
 import com.arzh.atomicforge.machine.PortCounter;
@@ -68,7 +69,15 @@ import org.jetbrains.annotations.Nullable;
  */
 public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         implements MenuProvider {
-    private int formedSize = 0;
+    private int formedSize = 0; // formed width (legacy name)
+    private int formedHeight = 0;
+    private int formedCoils = 0;
+    private int controllerLeft = 0;
+    private int controllerDown = 0;
+    private FreeSizeLogic.Stage validationStage = FreeSizeLogic.Stage.INVALID;
+    private int validationPercent = 0;
+    private int missingCoils = 0;
+    private boolean validating = false;
     private int matched = 0, total = 0;
     private final Map<ComponentKind, Integer> portCounts = new EnumMap<>(ComponentKind.class);
     private boolean revalidateRequested = true;
@@ -135,7 +144,15 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
     // cannot lose or duplicate the refund. Never read for processing.
     private int legacyRefundSpeed=0, legacyRefundEfficiency=0, legacyRefundCoolant=0;
     /** FE/t scaled by tier speed (recipe total not discounted). */
-    private int effectiveEnergy(TransmutationRecipe r){return ProcessingLogic.energyPerTick(r.energyPerTick(),formedSize);}
+    public double speedMultiplier() {
+        return FreeSizeLogic.speed(formedCoils, AtomicForgeConfig.FREE_BASE_COILS.get());
+    }
+    public int coolantRateMbPerSec() {
+        return FreeSizeLogic.coolantRateMbPerSec(
+            AtomicForgeConfig.FREE_COOLANT_BASE_MB_PER_SEC.get(), speedMultiplier());
+    }
+    private int effectiveEnergy(TransmutationRecipe r){
+        return ProcessingLogic.energyPerTickAtSpeed(r.energyPerTick(), speedMultiplier());}
     /** Drop the one-time material refund for upgrades installed in a
      *  pre-1.0.6 save (per level: the upgrade recipe's ingredients -
      *  4 redstone / gold ingots / blue ice plus 1 accelerator coil).
@@ -166,7 +183,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
             public boolean isFluidValid(int t,FluidStack f){return t==0?!coolantTank.isFluidValid(f)&&!steamTank.isFluidValid(f):t==1?coolantTank.isFluidValid(f):steamTank.isFluidValid(f);}
             public int fill(FluidStack f,FluidAction a){
                 if(!isTransferActive()) return 0;
-                boolean gradeOk = formedSize<=7 ? f.getFluid()==ThermalFluids.COLD.get()||f.getFluid()==ThermalFluids.ICE.get() : f.getFluid()==ThermalFluids.ICE.get();
+                boolean gradeOk = true; // cold or ice at any size; ice cools harder
                 if(coolantTank.isFluidValid(f)&&!gradeOk) return 0;
                 if(!steamTank.isFluidValid(f)&&!coolantTank.isFluidValid(f)&&f.getFluid()!=net.minecraft.world.level.material.Fluids.WATER) return 0; // recipe tank: water only, no permanent jam
                 int n = steamTank.isFluidValid(f)?steamTank.fill(f,a):coolantTank.isFluidValid(f)?coolantTank.fill(f,a):state.inputTank.fill(f,a); if(a.execute()&&n>0) syncSteamPressure();
@@ -231,6 +248,14 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         return AcceleratorMultiblock.definition(AcceleratorSize.EXPERIMENTAL);
     }
     public int formedSize() { return formedSize; }
+    public int formedHeight() { return formedHeight; }
+    public int formedCoils() { return formedCoils; }
+    public int controllerLeft() { return controllerLeft; }
+    public int controllerDown() { return controllerDown; }
+    public FreeSizeLogic.Stage validationStage() { return validationStage; }
+    public int validationPercent() { return validationPercent; }
+    public int missingCoils() { return missingCoils; }
+    public boolean isValidating() { return validating; }
     public boolean isFormed() { return state.formed; }
     public int portCount(ComponentKind kind) { return portCounts.getOrDefault(kind, 0); }
     public void requestRevalidate() { revalidateRequested = true; }
@@ -245,7 +270,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
     public boolean isTransferActive() {
         return state.formed && !isRemoved() && level != null
             && level.isLoaded(worldPosition)
-            && (level.isClientSide || !revalidateRequested);
+            && (level.isClientSide || (!revalidateRequested && !validating));
     }
     /** Continuous change: dirty-mark at most once per interval. */
     private void markDirty() {
@@ -358,7 +383,8 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         invalidateCapabilities(cells);
         linkedCells = List.of();
         portCounts.clear();
-        formedSize = 0;
+        formedSize = 0; formedHeight = 0; formedCoils = 0;
+        validationStage = FreeSizeLogic.Stage.INVALID; validating = false;
         state.formed = false;
         state.status = MachineStatus.UNFORMED;
         markDirtyNow();
@@ -410,7 +436,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
     @Override protected void machineTick() {
         dropLegacyUpgradeRefund();
         flushDirtyIfDue();
-        if (revalidateRequested) { revalidateRequested = false; revalidate(); }
+        tickValidation();
         formedParticles.tick(level);
         if (level == null || level.isClientSide) return;
         // Advancements, re-checked every 5 s while formed: covers rings
@@ -419,12 +445,10 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         // Awarding an earned criterion is a vanilla no-op.
         if (state.formed && tickCount % 100 == 0
                 && level instanceof ServerLevel serverLevel) {
-            var sizeAdvancement =
-                AtomicForgeAdvancements.forFormedSize(formedSize);
-            if (sizeAdvancement != null) adoptOperator(
-                AtomicForgeAdvancements.grantNearbyAndOperator(
-                    serverLevel, worldPosition, sizeAdvancement,
-                    operatorUuid));
+            for (var sizeAdvancement :
+                    AtomicForgeAdvancements.forFormed(formedSize, formedCoils))
+                adoptOperator(AtomicForgeAdvancements.grantNearbyAndOperator(
+                    serverLevel, worldPosition, sizeAdvancement, operatorUuid));
             if (steamTank.getFluidAmount() > 0)
                 AtomicForgeAdvancements.grantNearbyAndOperator(
                     serverLevel, worldPosition,
@@ -446,7 +470,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
                 // Idle drain: formed chamber systems always draw a little.
                 state.energy.consume(Math.min(
                     state.energy.getEnergyStored(),
-                    CoolingLogic.idleDrainFePerTick(formedSize)));
+                    CoolingLogic.idleDrainFePerTickAtSpeed(speedMultiplier())));
                 syncSteamPressure();
             } else syncSteamPressure();
         }
@@ -476,8 +500,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         }
         idleCoolingActive = true;
         CoolingLogic.TickPlan plan = CoolingLogic.planTick(
-            ProcessingLogic.coolantRateMbPerSec(
-                CoolingLogic.defaultRateMbPerSec(formedSize), formedSize), coolantRemainderMilli);
+            coolantRateMbPerSec(), coolantRemainderMilli);
         if (!CoolingLogic.canCool(coolantTank.getFluidAmount(), plan))
             return false;
         if (state.outputTank.fill(new FluidStack(
@@ -490,9 +513,9 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
             IFluidHandler.FluidAction.EXECUTE);
         coolantRemainderMilli = plan.newRemainderMilli();
         coolantAppliedThisTick = true;
-        state.temperature.set(CoolingLogic.tempAfterCoolingTick(
-            state.temperature.current(), formedSize, kind,
-            CoolingLogic.drainFraction(plan.drainMb(), formedSize)));
+        state.temperature.set(CoolingLogic.tempAfterCoolingTickAtSpeed(
+            state.temperature.current(), speedMultiplier(), kind,
+            CoolingLogic.drainFractionAtSpeed(plan.drainMb(), speedMultiplier())));
         markDirty();
         return true;
     }
@@ -526,6 +549,11 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
                 markDirtyNow();
             }
         }
+        if (validating || revalidateRequested) {
+            detail = ProcessingLogic.Detail.VALIDATING;
+            if (r != null) state.status = MachineStatus.PAUSED;
+            return false;
+        }
         if (!state.formed) {
             detail = ProcessingLogic.Detail.INVALID;
             if (r != null) state.status = MachineStatus.PAUSED;
@@ -536,8 +564,10 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
             if (r == null) {
                 state.status = MachineStatus.IDLE;
                 TransmutationRecipe sel = selectedRecipe();
-                if (sel != null && !ProcessingLogic.ringAllows(formedSize, sel.minRing()))
+                if (sel != null && formedSize < sel.minWidth())
                     detail = ProcessingLogic.Detail.RING_TOO_SMALL;
+                else if (sel != null && formedCoils < sel.minCoils())
+                    detail = ProcessingLogic.Detail.NEED_COILS;
                 else if (sel != null && ingredientsPresent()
                         && state.pressure.current() < sel.requiredPressure())
                     detail = ProcessingLogic.Detail.PRESSURIZING;
@@ -550,8 +580,10 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
             activeRecipeId = selectedRecipeId; progressTicks = 0; progressRemainder = 0; steamBalanceMb = 0; playSound(SoundEvents.RESPAWN_ANCHOR_CHARGE,0.6f,0.9f);
             markDirtyNow();
         }
-        if (!ProcessingLogic.ringAllows(formedSize, r.minRing())) {
-            detail = ProcessingLogic.Detail.RING_TOO_SMALL;
+        if (!r.gatesMet(formedSize, formedCoils)) {
+            detail = formedSize < r.minWidth()
+                ? ProcessingLogic.Detail.RING_TOO_SMALL
+                : ProcessingLogic.Detail.NEED_COILS;
             state.status = MachineStatus.PAUSED;
             return false;
         }
@@ -612,8 +644,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
             overheatLatched = CoolingLogic.updateLatch(overheatLatched,
                 state.temperature.current(), CoolingLogic.OVERHEAT_C, CoolingLogic.RESUME_C);
             // Coolant rate scales with speed: total coolant fixed.
-            coolantPlan = CoolingLogic.planTick(ProcessingLogic.coolantRateMbPerSec(
-                CoolingLogic.defaultRateMbPerSec(formedSize), formedSize),
+            coolantPlan = CoolingLogic.planTick(coolantRateMbPerSec(),
                 coolantRemainderMilli);
             cooled = CoolingLogic.canCool(coolantTank.getFluidAmount(), coolantPlan);
             if (cooled && state.outputTank.fill(new FluidStack(ThermalFluids.SCALDING.get(), coolantPlan.drainMb()),
@@ -624,8 +655,8 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
                 BuiltInRegistries.FLUID.getKey(coolantTank.getFluid().getFluid()).toString();
             CoolingLogic.Kind kind = cooled
                 ? CoolingLogic.kindOf(cid) : CoolingLogic.Kind.NONE;
-            double drainFraction = cooled ? CoolingLogic.drainFraction(
-                coolantPlan.drainMb(), formedSize) : 0.0;
+            double drainFraction = cooled ? CoolingLogic.drainFractionAtSpeed(
+                coolantPlan.drainMb(), speedMultiplier()) : 0.0;
             if (overheatLatched) {
                 detail = ProcessingLogic.Detail.PAUSED_OVERHEAT; state.status = MachineStatus.PAUSED;
                 if (cooled) { coolantTank.drain(coolantPlan.drainMb(), IFluidHandler.FluidAction.EXECUTE);
@@ -634,19 +665,18 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
                     coolantAppliedThisTick = true;
                     // Same removal model as idle cooling (no heat gen
                     // while latched), not the old flat 2C/tick.
-                    state.temperature.set(CoolingLogic.tempAfterCoolingTick(
-                        state.temperature.current(), formedSize, kind,
+                    state.temperature.set(CoolingLogic.tempAfterCoolingTickAtSpeed(
+                        state.temperature.current(), speedMultiplier(), kind,
                         drainFraction)); markDirty(); }
                 else state.temperature.driftToAmbient(0.2);
                 return false;
             }
-            tempAfter = CoolingLogic.tempAfterRunningTick(state.temperature.current(),
-                formedSize, kind, 1.0, drainFraction);
+            tempAfter = CoolingLogic.tempAfterRunningTickAtSpeed(
+                state.temperature.current(), speedMultiplier(), kind, drainFraction);
         }
         double remainingProgress = r.durationTicks() - progressTicks - progressRemainder;
         double advance = Math.min(remainingProgress,
-            CoolingLogic.speedFactor(tempAfter)
-                * ProcessingLogic.speedMultiplier(formedSize));
+            CoolingLogic.speedFactor(tempAfter) * speedMultiplier());
         // Fixed steam total = requiredPressure (20..100 bar) * 100 mB;
         // this tick's share is proportional to its progress advance,
         // so faster tiers drain steam proportionally faster
@@ -740,7 +770,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         syncSteamPressure();
         TransmutationRecipe r = selectedRecipe();
         if (r == null) return null;
-        if (!ProcessingLogic.ringAllows(formedSize, r.minRing())) return null;
+        if (!r.gatesMet(formedSize, formedCoils)) return null;
         if (countInput(r) < r.input().count()) return null;
         if (state.pressure.current() < r.requiredPressure()) return null;
         if (state.energy.getEnergyStored() < effectiveEnergy(r)) return null;
@@ -794,62 +824,29 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
             default -> 0;
         };
     }
-    private record Attempt(AcceleratorSize size, int controllerX, int matched,
-                           int total, boolean complete, boolean conflict,
-                           List<BlockPos> components,
-                           Map<ComponentKind, Integer> ports) {}
-    private Attempt attempt(AcceleratorSize size, int cx) {
-        int n = size.size(), code = facingCode();
-        int matchedCells = 0, totalCells = 0;
-        boolean conflict = false;
-        List<BlockPos> components = new ArrayList<>();
-        List<ComponentKind> kinds = new ArrayList<>();
-        for (AcceleratorLayout.Cell3 cell : AcceleratorLayout.cells3d(n, cx)) {
-            int[] o = AcceleratorLayout.rotate(code, cell.x() - cx, cell.z() - (n - 1));
-            BlockPos pos = worldPosition.offset(o[0], cell.y() - size.controllerLayer(), o[1]);
-            if (!level.hasChunkAt(pos)) return null; // unloaded: keep prior state
-            BlockState st = level.getBlockState(pos);
-            switch (cell.kind()) {
-                case CONTROLLER -> { totalCells++; if (pos.equals(worldPosition)) matchedCells++; }
-                case FRAME -> {
-                    totalCells++;
-                    if (st.is(ModRegistries.STRUCTURAL_FRAME.get())) {
-                        matchedCells++; components.add(pos);
-                        conflict |= claimedByOther(pos);
-                    }
-                }
-                case COIL_OR_PORT -> {
-                    totalCells++;
-                    if (ModRegistries.isCoilOrPort(st)) {
-                        matchedCells++; components.add(pos);
-                        conflict |= claimedByOther(pos);
-                        if (st.getBlock() instanceof AcceleratorComponentBlock b)
-                            kinds.add(b.kind());
-                    }
-                }
-                case GLASS -> {
-                    totalCells++;
-                    if (st.is(ModRegistries.ATOMIC_GLASS.get()))
-                        matchedCells++;
-                }
-                case INTERIOR -> {
-                    totalCells++;
-                    if (st.isAir() || st.canBeReplaced()) matchedCells++;
-                }
-            }
-        }
-        return new Attempt(size, cx, matchedCells, totalCells,
-            matchedCells == totalCells && !conflict, conflict, components, PortCounter.count(kinds));
-    }
+    // ---- Free-size incremental validation (1.1.0) ----
+    // Candidate boxes are inferred from frame blocks around the
+    // controller: corner pillars left/right in its wall and frame
+    // edges below/above it. Each candidate is then checked cell by
+    // cell across ticks (config cap), largest first. Processing and
+    // transfers pause while validating; unloaded chunks pause the
+    // job without force-loading and preserve the prior formed state.
+    private List<FreeSizeLogic.Dims> jobCandidates = List.of();
+    private int jobIndex = 0;
+    private long jobCursor = 0;
+    private int jobMatched = 0, jobCoils = 0;
+    private boolean jobConflict = false;
+    private List<BlockPos> jobComponents = new ArrayList<>();
+    private List<ComponentKind> jobKinds = new ArrayList<>();
+    private int bestMatched = 0, bestTotal = 0, bestCoils = 0;
+    private boolean jobConflictSeen = false;
+    private int validationWaitTicks = 0;
+
     private boolean claimedByOther(BlockPos pos) {
         if (level.isLoaded(pos)
                 && level.getBlockEntity(pos) instanceof AcceleratorComponentBlockEntity be
                 && be.controllerPos != null && !be.controllerPos.equals(worldPosition)) {
             AcceleratorControllerBlockEntity other = be.linkedController();
-            // A real claim: other controller formed AND this cell is in
-            // its membership. Anything else is an orphan link (controller
-            // broken, unformed, or membership moved on) — clear it so the
-            // component can be claimed again (audit B4).
             if (other != null && other.state.formed
                     && other.linkedCells.contains(pos)) return true;
             be.unlink(be.controllerPos);
@@ -857,68 +854,282 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         }
         return false;
     }
+
+    /** Core calls this every 20 ticks; free-size validation is
+     *  event-driven (block changes / load / GUI open), never a
+     *  periodic full rescan of a large shell. */
     @Override public void revalidate() {
         if (level == null || level.isClientSide) return;
-        Attempt best = null;
-        // Largest first: a smaller structure nested in a larger one must
-        // never qualify instead of the larger tier.
-        for (AcceleratorSize size : new AcceleratorSize[]{
-                AcceleratorSize.ADVANCED, AcceleratorSize.INDUSTRIAL,
-                AcceleratorSize.EXPERIMENTAL}) {
-            for (int cx : size.controllerOffsets()) {
-                Attempt a = attempt(size, cx);
-                if (a == null) return; // some chunk unloaded: preserve state
-                if (a.complete()) { best = a; break; }
-                if (best == null || (double) a.matched() / a.total()
-                        > (double) best.matched() / best.total()) best = a;
-            }
-            if (best != null && best.complete()) break;
+        if (revalidateRequested || validating) tickValidation();
+        else if (!state.formed && tickCount % 100 == 1) {
+            revalidateRequested = true;
+            tickValidation();
         }
-        if (best == null) return;
+    }
+
+    private void tickValidation() {
+        if (level == null || level.isClientSide) return;
+        if (validationWaitTicks > 0) { validationWaitTicks--; return; }
+        if (!validating) {
+            if (!revalidateRequested) return;
+            revalidateRequested = false;
+            if (!startValidation()) return; // waiting for chunks / finished invalid
+        }
+        int budget = Math.max(256, AtomicForgeConfig.VALIDATION_CELLS_PER_TICK.get());
+        while (budget > 0 && validating) {
+            if (jobIndex >= jobCandidates.size()) { finishInvalid(); return; }
+            FreeSizeLogic.Dims d = jobCandidates.get(jobIndex);
+            long volume = d.volume();
+            if (jobCursor >= volume) {
+                if (jobCoils >= AtomicForgeConfig.FREE_MIN_COILS.get() && !jobConflict) {
+                    finishFormed(d);
+                    return;
+                }
+                recordBest(d);
+                nextCandidate();
+                continue;
+            }
+            int w = d.width();
+            long idx = jobCursor++;
+            budget--;
+            int x = (int) (idx % w);
+            int z = (int) ((idx / w) % w);
+            int y = (int) (idx / ((long) w * w));
+            validationPercent = (int) Math.min(100, idx * 100 / Math.max(1, volume));
+            double frac = volume == 0 ? 1 : (double) idx / volume;
+            validationStage = frac < 0.25 ? FreeSizeLogic.Stage.CHECKING_FRAME
+                : frac < 0.5 ? FreeSizeLogic.Stage.MEASURING
+                : frac < 0.75 ? FreeSizeLogic.Stage.COUNTING_COILS
+                : frac < 0.95 ? FreeSizeLogic.Stage.CHECKING_PORTS
+                : FreeSizeLogic.Stage.CALCULATING;
+            int[] o = AcceleratorLayout.rotate(facingCode(), x - d.left(), z - (w - 1));
+            BlockPos pos = worldPosition.offset(o[0], y - d.down(), o[1]);
+            if (!level.hasChunkAt(pos)) {
+                // Pause, preserve prior state, retry; never force-load.
+                validationStage = FreeSizeLogic.Stage.WAITING_CHUNKS;
+                validationWaitTicks = 20;
+                jobCursor--; // recheck this cell when chunks return
+                return;
+            }
+            BlockState st = level.getBlockState(pos);
+            FreeSizeLogic.CellKind kind = FreeSizeLogic.kindAt(d, x, y, z);
+            boolean ok = switch (kind) {
+                case CONTROLLER -> pos.equals(worldPosition);
+                case EDGE -> st.is(ModRegistries.STRUCTURAL_FRAME.get());
+                case INTERIOR -> st.isAir() || st.canBeReplaced();
+                case SHELL_WALL -> st.isAir() || st.canBeReplaced()
+                    || st.is(ModRegistries.ATOMIC_GLASS.get())
+                    || ModRegistries.isCoilOrPort(st)
+                    || st.is(ModRegistries.STRUCTURAL_FRAME.get());
+                case SHELL_FLOOR_ROOF -> st.isAir() || st.canBeReplaced()
+                    || st.is(ModRegistries.ATOMIC_GLASS.get())
+                    || st.is(ModRegistries.STRUCTURAL_FRAME.get())
+                    || (st.getBlock() instanceof AcceleratorComponentBlock b
+                        && b.kind() == ComponentKind.COIL);
+            };
+            if (!ok) {
+                recordBest(d);
+                nextCandidate();
+                continue;
+            }
+            jobMatched++;
+            if (st.getBlock() instanceof AcceleratorComponentBlock b
+                    && kind != FreeSizeLogic.CellKind.INTERIOR
+                    && kind != FreeSizeLogic.CellKind.CONTROLLER) {
+                jobComponents.add(pos);
+                jobKinds.add(b.kind());
+                if (b.kind() == ComponentKind.COIL) jobCoils++;
+                jobConflict |= claimedByOther(pos);
+            }
+        }
+    }
+
+    private void recordBest(FreeSizeLogic.Dims d) {
+        int totalCells = (int) Math.min(Integer.MAX_VALUE, d.volume());
+        if (bestTotal == 0 || (double) jobMatched / Math.max(1, totalCells)
+                > (double) bestMatched / Math.max(1, bestTotal)) {
+            bestMatched = jobMatched;
+            bestTotal = totalCells;
+        }
+        bestCoils = Math.max(bestCoils, jobCoils);
+        jobConflictSeen |= jobConflict;
+    }
+
+    private void nextCandidate() {
+        jobIndex++;
+        jobCursor = 0;
+        jobMatched = 0;
+        jobCoils = 0;
+        jobConflict = false;
+        jobComponents = new ArrayList<>();
+        jobKinds = new ArrayList<>();
+    }
+
+    /** @return true if a job is now running. */
+    private boolean startValidation() {
+        int code = facingCode();
+        int maxW = Math.max(AtomicForgeConfig.FREE_MIN_WIDTH.get(),
+            FreeSizeLogic.clampMaxWidth(AtomicForgeConfig.FREE_MAX_WIDTH.get()));
+        int maxH = Math.max(AtomicForgeConfig.FREE_MIN_HEIGHT.get(),
+            FreeSizeLogic.clampMaxHeight(AtomicForgeConfig.FREE_MAX_HEIGHT.get()));
+        List<Integer> lefts = frameDistances(code, -1, 0, 0, maxW - 2);
+        List<Integer> rights = frameDistances(code, 1, 0, 0, maxW - 2);
+        List<Integer> downs = frameDistances(code, 0, 0, -1, maxH - 2);
+        List<Integer> ups = frameDistances(code, 0, 0, 1, maxH - 2);
+        if (lefts == null || rights == null || downs == null || ups == null) {
+            validationStage = FreeSizeLogic.Stage.WAITING_CHUNKS;
+            validationWaitTicks = 20;
+            revalidateRequested = true; // retry, preserve formed state
+            return false;
+        }
+        jobCandidates = FreeSizeLogic.candidates(lefts, rights, downs, ups,
+            AtomicForgeConfig.FREE_MIN_WIDTH.get(), maxW,
+            AtomicForgeConfig.FREE_MIN_HEIGHT.get(), maxH,
+            formedSize, formedHeight);
+        bestMatched = 0; bestTotal = 0; bestCoils = 0; jobConflictSeen = false;
+        jobIndex = 0;
+        nextCandidate();
+        jobIndex = 0;
+        if (jobCandidates.isEmpty()) {
+            finishInvalid();
+            return false;
+        }
+        validating = true;
+        validationStage = FreeSizeLogic.Stage.CHECKING_FRAME;
+        validationPercent = 0;
+        detail = ProcessingLogic.Detail.VALIDATING;
+        return true;
+    }
+
+    /** Frame distances in one direction from the controller, or null
+     *  if the scan crosses an unloaded chunk (caller waits). Local
+     *  dx is lateral in the controller wall; dy vertical. */
+    private List<Integer> frameDistances(int code, int localDx, int localDz,
+            int dy, int maxDist) {
+        List<Integer> out = new ArrayList<>();
+        for (int dist = 1; dist <= maxDist; dist++) {
+            int[] o = AcceleratorLayout.rotate(code, localDx * dist, localDz * dist);
+            BlockPos pos = worldPosition.offset(o[0], dy * dist, o[1]);
+            if (!level.hasChunkAt(pos)) return null;
+            if (level.getBlockState(pos).is(ModRegistries.STRUCTURAL_FRAME.get()))
+                out.add(dist);
+        }
+        return out;
+    }
+
+    private void finishFormed(FreeSizeLogic.Dims d) {
         boolean wasFormed = state.formed;
-        int previousFormedSize = formedSize;
+        int prevWidth = formedSize, prevHeight = formedHeight, prevCoils = formedCoils;
         List<BlockPos> before = linkedCells;
-        matched = best.matched(); total = best.total();
+        List<BlockPos> components = List.copyOf(jobComponents);
+        matched = jobMatched;
+        total = (int) Math.min(Integer.MAX_VALUE, d.volume());
         portCounts.clear();
-        if (best.complete()) portCounts.putAll(best.ports());
-        if (best.complete()) {
-            formedSize = best.size().size();
-            state.formed = true;
-            if (activeRecipe() == null) state.status = MachineStatus.IDLE;
-            // Orphans: cells linked before that are no longer members
-            // get unlinked, unlit and capability-invalidated (B4/B8/B1).
-            List<BlockPos> orphans = Membership.orphans(before, best.components());
-            if (!orphans.isEmpty()) {
-                setFormedVisuals(orphans, false);
-                unlinkAll(orphans);
-                invalidateCapabilities(orphans);
-            }
-            linkAll(best.components());
-            if (!wasFormed) {formedParticles.start(best.components()); playSound(SoundEvents.BEACON_ACTIVATE,0.8f,1.0f); playSound(SoundEvents.CONDUIT_ACTIVATE,0.5f,0.8f);}
-            // Newly formed (or resized 7->11->16): grant that ring's
-            // advancement now, while the builder is still standing here.
-            // The periodic machineTick check is the safety net.
-            if (!wasFormed || previousFormedSize != formedSize)
-                grantAdvancement(
-                    AtomicForgeAdvancements.forFormedSize(formedSize));
-            // Always reconcile visuals: a component replaced while formed
-            // must light up, a stale lit block must go dark (audit B8).
-            setFormedVisuals(best.components(), true);
-            if (!wasFormed || Membership.changed(before, best.components()))
-                invalidateCapabilities(best.components());
-        } else {
-            // Unform: every previously linked cell is unlit + unlinked,
-            // even if it was already replaced (audit B4/B8).
-            formedParticles.stop(); if (wasFormed) playSound(SoundEvents.BEACON_DEACTIVATE,0.7f,1.0f); setFormedVisuals(before, false);
-            unlinkAll(before);
-            if (wasFormed || !before.isEmpty()) invalidateCapabilities(before);
-            formedSize = 0;
-            state.formed = false;
-            state.status = best.conflict() ? MachineStatus.ERROR : MachineStatus.UNFORMED;
-            linkedCells = List.of();
+        portCounts.putAll(PortCounter.count(jobKinds));
+        formedSize = d.width();
+        formedHeight = d.height();
+        formedCoils = jobCoils;
+        controllerLeft = d.left();
+        controllerDown = d.down();
+        missingCoils = 0;
+        validating = false;
+        validationStage = FreeSizeLogic.Stage.FORMED;
+        validationPercent = 100;
+        state.formed = true;
+        if (activeRecipe() == null) state.status = MachineStatus.IDLE;
+        List<BlockPos> orphans = Membership.orphans(before, components);
+        if (!orphans.isEmpty()) {
+            setFormedVisuals(orphans, false);
+            unlinkAll(orphans);
+            invalidateCapabilities(orphans);
         }
+        linkAll(components);
+        if (!wasFormed) {
+            formedParticles.start(components);
+            playSound(SoundEvents.BEACON_ACTIVATE, 0.8f, 1.0f);
+            playSound(SoundEvents.CONDUIT_ACTIVATE, 0.5f, 0.8f);
+        }
+        if (!wasFormed || prevWidth != formedSize
+                || prevHeight != formedHeight || prevCoils != formedCoils)
+            for (var adv : AtomicForgeAdvancements.forFormed(formedSize, formedCoils))
+                grantAdvancement(adv);
+        setFormedVisuals(components, true);
+        if (!wasFormed || Membership.changed(before, components))
+            invalidateCapabilities(components);
         markDirtyNow();
     }
+
+    private void finishInvalid() {
+        boolean wasFormed = state.formed;
+        List<BlockPos> before = linkedCells;
+        matched = bestMatched;
+        total = bestTotal;
+        missingCoils = Math.max(0,
+            AtomicForgeConfig.FREE_MIN_COILS.get() - bestCoils);
+        validating = false;
+        validationStage = FreeSizeLogic.Stage.INVALID;
+        validationPercent = 0;
+        portCounts.clear();
+        formedParticles.stop();
+        if (wasFormed) playSound(SoundEvents.BEACON_DEACTIVATE, 0.7f, 1.0f);
+        setFormedVisuals(before, false);
+        unlinkAll(before);
+        if (wasFormed || !before.isEmpty()) invalidateCapabilities(before);
+        formedSize = 0; formedHeight = 0; formedCoils = 0;
+        state.formed = false;
+        state.status = jobConflictSeen ? MachineStatus.ERROR : MachineStatus.UNFORMED;
+        linkedCells = List.of();
+        markDirtyNow();
+    }
+
+    /** Coil placement feedback (ChatGPT addition): explain invalid
+     *  coil spots relative to a formed structure. Server side. */
+    public static void notifyCoilPlaced(Level level, BlockPos pos, Player player) {
+        if (level == null || level.isClientSide || player == null) return;
+        synchronized (LOADED) {
+            for (AcceleratorControllerBlockEntity c : LOADED) {
+                if (c.level != level || !c.state.formed || c.formedSize == 0) continue;
+                int code = c.facingCode();
+                int dx = pos.getX() - c.worldPosition.getX();
+                int dy = pos.getY() - c.worldPosition.getY();
+                int dz = pos.getZ() - c.worldPosition.getZ();
+                int localX, localZ;
+                switch (code) {
+                    case 0 -> { localX = dx; localZ = dz; }
+                    case 1 -> { localX = -dx; localZ = -dz; }
+                    case 2 -> { localX = -dz; localZ = dx; }
+                    default -> { localX = dz; localZ = -dx; }
+                }
+                int x = localX + c.controllerLeft;
+                int z = localZ + c.formedSize - 1;
+                int y = dy + c.controllerDown;
+                boolean inside = x >= 0 && x < c.formedSize
+                    && z >= 0 && z < c.formedSize
+                    && y >= 0 && y < c.formedHeight;
+                if (inside) {
+                    var kind = FreeSizeLogic.kindAt(new FreeSizeLogic.Dims(
+                        c.controllerLeft, c.formedSize - 1 - c.controllerLeft,
+                        c.controllerDown, c.formedHeight - 1 - c.controllerDown), x, y, z);
+                    if (kind == FreeSizeLogic.CellKind.INTERIOR)
+                        player.displayClientMessage(Component.literal(
+                            "Coil inside central chamber - coils go in walls, floor or roof"), true);
+                    else if (kind == FreeSizeLogic.CellKind.EDGE)
+                        player.displayClientMessage(Component.literal(
+                            "Coil on a frame edge - edges must stay structural frame"), true);
+                    return;
+                }
+                boolean adjacent = x >= -1 && x <= c.formedSize
+                    && z >= -1 && z <= c.formedSize
+                    && y >= -1 && y <= c.formedHeight;
+                if (adjacent) {
+                    player.displayClientMessage(Component.literal(
+                        "Coil outside accelerator boundary"), true);
+                    return;
+                }
+            }
+        }
+    }
+
     private void linkAll(List<BlockPos> cells) {
         linkedCells = List.copyOf(cells);
         for (BlockPos pos : cells)
@@ -956,7 +1167,9 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
      */
     @Override public void syncIfChanged() {
         if (level == null || level.isClientSide) return;
-        int important = formedSize * 31 + (state.formed ? 1 : 0) * 7
+        int important = formedSize * 31 + formedHeight * 17 + formedCoils * 13
+            + controllerLeft * 7 + controllerDown * 3 + validationStage.ordinal() * 101
+            + validationPercent + missingCoils * 19 + (state.formed ? 1 : 0) * 7
             + state.status.ordinal() * 13 + detail.ordinal() * 101 + activeRecipeId.hashCode() * 31
             + selectedRecipeId.hashCode();
         for (ComponentKind k : ComponentKind.values())
@@ -1021,19 +1234,34 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
                 case 20 -> detail.ordinal();
                 case 21 -> r != null ? effectiveEnergy(r)
                     : sel != null ? effectiveEnergy(sel) : 0;
-                case 22 -> sel == null ? 0 : sel.minRing();
+                case 22 -> sel == null ? 0 : sel.minWidth();
                 case 23 -> sel == null ? 0 : sel.category().ordinal() + 1;
                 case 24 -> GuiEncoding.fluid(coolantTank.getFluidAmount());
                 case 25 -> GuiEncoding.fluid(coolantTank.getCapacity());
                 case 26 -> coolantTank.getFluid().isEmpty() ? 0 :
                     CoolingLogic.kindOf(BuiltInRegistries.FLUID.getKey(coolantTank.getFluid().getFluid()).toString()).code;
-                case 27 -> CoolingLogic.defaultRateMbPerSec(formedSize);
+                case 27 -> coolantRateMbPerSec();
                 case 28 -> overheatLatched ? 1 : 0;
-                case 29 -> 0; // reserved: was packed upgrade levels pre-1.0.6
+                case 29 -> formedCoils; // was packed upgrade levels pre-1.0.6
                 case 30 -> level!=null&&level.hasNeighborSignal(worldPosition)?1:0;
                 case 31 -> (int) state.temperature.current() % 1000;
                 case 32 -> GuiEncoding.fluid(steamTank.getFluidAmount());
                 case 33 -> GuiEncoding.fluid(steamTank.getCapacity());
+                case 34 -> formedHeight;
+                case 35 -> formedCoils;
+                case 36 -> (int) Math.round(speedMultiplier() * 100);
+                case 37 -> validationStage.ordinal();
+                case 38 -> validationPercent;
+                case 39 -> missingCoils;
+                case 40 -> sel == null ? 0 : sel.minWidth();
+                case 41 -> sel == null ? 0 : sel.minCoils();
+                case 42 -> sel == null ? 0
+                    : (int) Math.round(sel.durationTicks() / speedMultiplier() / 2.0);
+                case 43 -> coolantRateMbPerSec();
+                case 44 -> sel == null ? 0 : (int) (sel.steamTotalMb() / 10);
+                case 45 -> controllerLeft;
+                case 46 -> controllerDown;
+                case 47 -> AtomicForgeConfig.FREE_MIN_COILS.get();
                 default -> 0;
             };
         }
@@ -1043,6 +1271,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         public int getCount() { return GuiEncoding.COUNT; }
     };
     public void openGui(Player player) {
+        requestRevalidate();
         if (player instanceof ServerPlayer sp) {
             // Whoever runs this controller gets its advancement credit.
             if (!sp.getUUID().equals(operatorUuid)) {
@@ -1062,6 +1291,12 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
     @Override protected void saveAdditional(CompoundTag t, HolderLookup.Provider p) {
         super.saveAdditional(t, p);
         t.putInt("formedSize", formedSize);
+        t.putInt("formedHeight", formedHeight);
+        t.putInt("formedCoils", formedCoils);
+        t.putInt("controllerLeft", controllerLeft);
+        t.putInt("controllerDown", controllerDown);
+        t.putInt("validationStage", validationStage.ordinal());
+        t.putInt("missingCoils", missingCoils);
         if (operatorUuid != null) t.putUUID("operatorUuid", operatorUuid);
         t.putInt("matched", matched); t.putInt("total", total);
         for (ComponentKind k : ComponentKind.values())
@@ -1089,6 +1324,18 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
     @Override protected void loadAdditional(CompoundTag t, HolderLookup.Provider p) {
         super.loadAdditional(t, p);
         formedSize = t.getInt("formedSize");
+        formedHeight = t.getInt("formedHeight");
+        formedCoils = t.getInt("formedCoils");
+        controllerLeft = t.getInt("controllerLeft");
+        controllerDown = t.getInt("controllerDown");
+        validationStage = FreeSizeLogic.Stage.byCode(t.getInt("validationStage"));
+        missingCoils = t.getInt("missingCoils");
+        // Old saves have no height/coils: derive classic height so the
+        // hologram/GUI are sane until the first revalidation lands.
+        if (formedHeight == 0 && formedSize > 0)
+            formedHeight = formedSize == 7 ? 5 : formedSize == 11 ? 7 : formedSize == 16 ? 9 : 0;
+        if (controllerLeft == 0 && formedSize > 0) controllerLeft = (formedSize - 1) / 2;
+        if (controllerDown == 0 && formedSize > 0) controllerDown = 1;
         operatorUuid = t.hasUUID("operatorUuid")
             ? t.getUUID("operatorUuid") : null;
         matched = t.getInt("matched"); total = t.getInt("total");
@@ -1136,6 +1383,12 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
     @Override public CompoundTag getUpdateTag(HolderLookup.Provider p) {
         CompoundTag t = super.getUpdateTag(p);
         t.putInt("formedSize", formedSize);
+        t.putInt("formedHeight", formedHeight);
+        t.putInt("formedCoils", formedCoils);
+        t.putInt("controllerLeft", controllerLeft);
+        t.putInt("controllerDown", controllerDown);
+        t.putInt("validationStage", validationStage.ordinal());
+        t.putInt("missingCoils", missingCoils);
         t.putInt("matched", matched); t.putInt("total", total);
         for (ComponentKind k : ComponentKind.values())
             if (k.isPort()) t.putInt("ports_" + k.name(), portCount(k));

@@ -45,7 +45,8 @@ class Phase5RecipeTest {
             assertEquals(x[2], str(j, "id"), e.getKey());
             assertEquals(x[4], num(j, "energy_per_tick"), e.getKey());
             assertEquals(x[5], num(j, "duration_ticks"), e.getKey());
-            assertEquals(x[6], num(j, "min_ring"), e.getKey());
+            assertEquals(x[6], num(j, "min_width"), e.getKey());
+            assertEquals((int)x[6]==7?14:(int)x[6]==11?48:100, num(j, "min_coils"), e.getKey());
             assertTrue(j.contains("\"enabled\": " + x[7]), e.getKey());
             assertFalse(j.contains("\"waste\""), e.getKey() + ": no invented waste");
             // input count is the first "count", output count the second
@@ -72,7 +73,7 @@ class Phase5RecipeTest {
             String j = recipe(a[0]);
             assertEquals("atomicforge:transmutation", str(j, "type"), a[0]);
             assertEquals(a[1], str(j, "id"), a[0]);
-            assertEquals(Integer.parseInt(a[2]), num(j, "min_ring"), a[0]);
+            assertEquals(Integer.parseInt(a[2]), num(j, "min_width"), a[0]);
             assertEquals(Integer.parseInt(a[3]), num(j, "pressure"), a[0]);
             assertTrue(j.contains("\"enabled\": true"), a[0]);
         }

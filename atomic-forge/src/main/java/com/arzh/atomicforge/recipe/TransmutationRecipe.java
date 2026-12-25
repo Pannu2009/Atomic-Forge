@@ -46,7 +46,7 @@ import org.slf4j.Logger;
  * RecipeCatalog, so one bad/AU-mangled recipe cannot take the rest down.
  */
 public record TransmutationRecipe(Category category, InputSpec input,
-        OutputSpec output, int energyPerTick, int durationTicks, int minRing,
+        OutputSpec output, int energyPerTick, int durationTicks, int minWidth, int minCoils,
         Optional<FluidSpec> fluidInput, Optional<Double> temperature,
         Optional<Double> pressure, Optional<OutputSpec> waste, boolean enabled)
         implements Recipe<RecipeInput> {
@@ -63,7 +63,7 @@ public record TransmutationRecipe(Category category, InputSpec input,
         if (pressure == null) pressure = Optional.empty();
         if (waste == null) waste = Optional.empty();
         List<String> errors = validateFields(input, output, energyPerTick,
-            durationTicks, minRing, fluidInput, temperature, pressure, waste);
+            durationTicks, minWidth, minCoils, fluidInput, temperature, pressure, waste);
         if (!errors.isEmpty()) {
             enabled = false;
             LOGGER.warn("Ignoring invalid atomicforge:transmutation recipe"
@@ -181,10 +181,10 @@ public record TransmutationRecipe(Category category, InputSpec input,
      *  Non-empty means the recipe loads disabled (see constructor). */
     public List<String> validate() {
         return validateFields(input, output, energyPerTick, durationTicks,
-            minRing, fluidInput, temperature, pressure, waste);
+            minWidth, minCoils, fluidInput, temperature, pressure, waste);
     }
     private static List<String> validateFields(InputSpec input, OutputSpec output,
-            int energyPerTick, int durationTicks, int minRing,
+            int energyPerTick, int durationTicks, int minWidth, int minCoils,
             Optional<FluidSpec> fluidInput, Optional<Double> temperature,
             Optional<Double> pressure, Optional<OutputSpec> waste) {
         List<String> errors = new ArrayList<>();
@@ -203,8 +203,10 @@ public record TransmutationRecipe(Category category, InputSpec input,
         {var rl=ResourceLocation.tryParse(output.id()); if(rl!=null&&!BuiltInRegistries.ITEM.containsKey(rl))errors.add("output.id not found: "+output.id());}
         if (energyPerTick <= 0 || energyPerTick > 32767) errors.add("energy_per_tick must be 1..32767");
         if (durationTicks <= 0 || durationTicks > 72000) errors.add("duration_ticks must be 1..72000");
-        if (minRing != 7 && minRing != 11 && minRing != 16)
-            errors.add("min_ring must be 7, 11 or 16");
+        if (minWidth < 7 || minWidth > 128)
+            errors.add("min_width must be 7..128");
+        if (minCoils < 0 || minCoils > 20000)
+            errors.add("min_coils must be 0..20000");
         fluidInput.ifPresent(f -> {
             if (ResourceLocation.tryParse(f.fluid()) == null) errors.add("fluid_input.fluid is not a valid id");
             if (f.amount() <= 0 || f.amount() > 64000) errors.add("fluid_input.amount must be 1..64000"); var frl=ResourceLocation.tryParse(f.fluid()); if(frl!=null&&!BuiltInRegistries.FLUID.containsKey(frl))errors.add("fluid_input.fluid not found: "+f.fluid());
@@ -237,13 +239,20 @@ public record TransmutationRecipe(Category category, InputSpec input,
      *  so the tank must hold this much to start and it is drained
      *  spread over the recipe duration. */
     public long steamTotalMb() { return Math.round(requiredPressure() * 100.0); }
+    /** Legacy accessor: old code/JEI meant ring width. */
+    public int minRing() { return minWidth; }
+    public boolean gatesMet(int width, int coils) {
+        return ProcessingLogic.recipeAllows(width, coils, minWidth, minCoils);
+    }
     /** Coolant for one full run at the minimum ring, base rate and
      *  full speed, in milli-mB (rates are mB/s, so 50 mB/s can give
      *  half-mB totals). A bigger ring drains faster and heat
      *  slowdown changes the running time - JEI labels this
      *  "min ring". */
-    public long coolantMilliMbAtMinRing() {
-        return (long) CoolingLogic.defaultRateMbPerSec(minRing) * durationTicks * 50L;
+    public long coolantMilliMbAtMinRing() { return coolantMilliMbAtMinSize(); }
+    public long coolantMilliMbAtMinSize() {
+        double speed = com.arzh.atomicforge.multiblock.FreeSizeLogic.speed(minCoils);
+        return (long) CoolingLogic.defaultRateMbPerSecAtSpeed(speed) * durationTicks * 50L;
     }
     public long totalEnergy() { return (long)energyPerTick * durationTicks; }
     /** Pure output-fit check across the two output slots. */
@@ -278,6 +287,20 @@ public record TransmutationRecipe(Category category, InputSpec input,
     }
     @Override public RecipeType<?> getType() { return ModRegistries.TRANSMUTATION_TYPE.get(); }
     @Override public String getGroup() { return category.name().toLowerCase(Locale.ROOT); }
+    private static TransmutationRecipe create(Category category, InputSpec input,
+            OutputSpec output, int fe, int ticks, int minWidth, int minCoils,
+            int legacyMinRing, Optional<FluidSpec> fluid,
+            Optional<Double> temp, Optional<Double> pressure,
+            Optional<OutputSpec> waste, boolean enabled) {
+        if (minWidth == 0 && legacyMinRing != 0) {
+            int[] g = com.arzh.atomicforge.multiblock.FreeSizeLogic.legacyGates(legacyMinRing);
+            minWidth = g[0];
+            if (minCoils < 0) minCoils = g[1];
+        }
+        if (minCoils < 0) minCoils = 0;
+        return new TransmutationRecipe(category, input, output, fe, ticks,
+            minWidth, minCoils, fluid, temp, pressure, waste, enabled);
+    }
     public static class Serializer implements RecipeSerializer<TransmutationRecipe> {
         private static final MapCodec<TransmutationRecipe> CODEC =
             // Core fields are optional-with-sentinel on purpose: a
@@ -295,14 +318,18 @@ public record TransmutationRecipe(Category category, InputSpec input,
                     .forGetter(TransmutationRecipe::energyPerTick),
                 Codec.INT.optionalFieldOf("duration_ticks", 0)
                     .forGetter(TransmutationRecipe::durationTicks),
+                Codec.INT.optionalFieldOf("min_width", 0)
+                    .forGetter(TransmutationRecipe::minWidth),
+                Codec.INT.optionalFieldOf("min_coils", -1)
+                    .forGetter(TransmutationRecipe::minCoils),
                 Codec.INT.optionalFieldOf("min_ring", 0)
-                    .forGetter(TransmutationRecipe::minRing),
+                    .forGetter(r -> 0),
                 FluidSpec.CODEC.optionalFieldOf("fluid_input").forGetter(TransmutationRecipe::fluidInput),
                 Codec.DOUBLE.optionalFieldOf("temperature").forGetter(TransmutationRecipe::temperature),
                 Codec.DOUBLE.optionalFieldOf("pressure").forGetter(TransmutationRecipe::pressure),
                 OutputSpec.CODEC.optionalFieldOf("waste").forGetter(TransmutationRecipe::waste),
                 Codec.BOOL.optionalFieldOf("enabled", true).forGetter(TransmutationRecipe::enabled)
-            ).apply(i, TransmutationRecipe::new));
+            ).apply(i, TransmutationRecipe::create));
         private static final StreamCodec<RegistryFriendlyByteBuf, TransmutationRecipe> STREAM =
             StreamCodec.of(Serializer::write, Serializer::read);
         @Override public MapCodec<TransmutationRecipe> codec() { return CODEC; }
@@ -318,7 +345,7 @@ public record TransmutationRecipe(Category category, InputSpec input,
             buf.writeVarInt(r.input().count());
             buf.writeUtf(r.output().id()); buf.writeVarInt(r.output().count());
             buf.writeVarInt(r.energyPerTick()); buf.writeVarInt(r.durationTicks());
-            buf.writeVarInt(r.minRing());
+            buf.writeVarInt(r.minWidth()); buf.writeVarInt(r.minCoils());
             buf.writeBoolean(r.fluidInput().isPresent());
             r.fluidInput().ifPresent(f -> { buf.writeUtf(f.fluid()); buf.writeVarInt(f.amount()); });
             buf.writeBoolean(r.temperature().isPresent());
@@ -335,14 +362,14 @@ public record TransmutationRecipe(Category category, InputSpec input,
             Optional<String> item = buf.readBoolean() ? Optional.of(buf.readUtf()) : Optional.empty();
             InputSpec input = new InputSpec(tag, item, buf.readVarInt());
             OutputSpec output = new OutputSpec(buf.readUtf(), buf.readVarInt());
-            int fe = buf.readVarInt(), ticks = buf.readVarInt(), ring = buf.readVarInt();
+            int fe = buf.readVarInt(), ticks = buf.readVarInt(), minW = buf.readVarInt(), minC = buf.readVarInt();
             Optional<FluidSpec> fluid = buf.readBoolean()
                 ? Optional.of(new FluidSpec(buf.readUtf(), buf.readVarInt())) : Optional.empty();
             Optional<Double> temp = buf.readBoolean() ? Optional.of(buf.readDouble()) : Optional.empty();
             Optional<Double> pressure = buf.readBoolean() ? Optional.of(buf.readDouble()) : Optional.empty();
             Optional<OutputSpec> waste = buf.readBoolean()
                 ? Optional.of(new OutputSpec(buf.readUtf(), buf.readVarInt())) : Optional.empty();
-            return new TransmutationRecipe(category, input, output, fe, ticks, ring,
+            return new TransmutationRecipe(category, input, output, fe, ticks, minW, minC,
                 fluid, temp, pressure, waste, buf.readBoolean());
         }
     }

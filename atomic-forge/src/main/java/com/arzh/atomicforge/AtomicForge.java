@@ -61,9 +61,15 @@ public class AtomicForge {
                 .notifyStructureBlockChanged(level, e.getPos());
     }
     private static void onBlockPlace(BlockEvent.EntityPlaceEvent e) {
-        if (e.getLevel() instanceof net.minecraft.world.level.Level level)
+        if (e.getLevel() instanceof net.minecraft.world.level.Level level) {
             AcceleratorControllerBlockEntity
                 .notifyStructureBlockChanged(level, e.getPos());
+            if (e.getPlacedBlock().getBlock()
+                    instanceof com.arzh.atomicforge.block.AcceleratorComponentBlock b
+                    && b.kind() == com.arzh.atomicforge.multiblock.ComponentKind.COIL
+                    && e.getEntity() instanceof net.minecraft.world.entity.player.Player player)
+                AcceleratorControllerBlockEntity.notifyCoilPlaced(level, e.getPos(), player);
+        }
     }
     /** Shared port gate: formed, loaded, revalidation not pending,
      *  still linked to this controller, port itself not broken. A

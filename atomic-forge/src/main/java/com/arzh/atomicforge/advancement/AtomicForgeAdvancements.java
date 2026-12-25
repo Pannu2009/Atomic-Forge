@@ -66,6 +66,16 @@ public final class AtomicForgeAdvancements {
         };
     }
 
+    /** Free-size milestones (IDs kept from fixed tiers): every
+     *  satisfied milestone, so building big first grants the chain. */
+    public static java.util.List<ResourceLocation> forFormed(int width, int coils) {
+        java.util.List<ResourceLocation> out = new java.util.ArrayList<>();
+        if (width >= 7 && coils >= 14) out.add(FORM_7X7);
+        if (width >= 11 && coils >= 48) out.add(FORM_11X11);
+        if (width >= 16 && coils >= 80) out.add(FORM_16X16);
+        return out;
+    }
+
     /** Grant one advancement to one player. Server thread only. */
     public static boolean grant(ServerPlayer player, ResourceLocation id) {
         if (player == null || id == null || player.getServer() == null)

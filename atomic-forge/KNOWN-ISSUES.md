@@ -1,4 +1,4 @@
-# Known issues (1.0.5 draft)
+# Known issues (1.1.0 draft)
 - Runtime NOT TESTED by builder: boot, forming, recipes, thermal chain, Patchouli/Jade/JEI, multiplayer, dedicated server all need in-game check (see TESTING-REPORT.md). 1.0.4 docs/compat changes specifically need a check with and without Almost Unified, JEI and Patchouli installed: AU-lenient recipe loading, JEI steam/coolant totals, Patchouli Thermal & Steam pages.
 - Pressure is enforced (since 1.0.2): steam only, 100 mB = 1 bar, the recipe's full steam total must be in the tank to start and is drained over the run. It is not a full pressure-network simulation. No explosions by design.
 - Recipe `temperature` field is parsed/validated but not enforced; chamber temperature, coolant and the heat slowdown are the enforced system.
@@ -6,7 +6,7 @@
 - JEI coolant total is the minimum-ring, base-rate, full-speed figure; a bigger ring or heat slowdown changes the actual drain.
 - Fluids/energy in broken machines/controller are lost (no free buckets).
 - Patchouli tag cells render as one representative block in Visualize; any port may replace a coil.
-- 16x16 Patchouli pattern shows one controller centre; validator accepts either.
+- Free-size: width cap 64 by default; raising toward 128 needs performance testing (multiple large accelerators, simultaneous validation, chunk reload). Validation is incremental/event-driven with a per-tick cell cap; unloaded chunks pause validation without force-loading. Floor/roof interior coils do not show the perimeter pulse.
 - Repo visibility: check GitHub settings if private is intended.
 
-- Pipes stage 1: pull-only (machine cannot push in), removing last extracting side forgets redstone/distribution settings, large networks not performance tested, no gas/filters/GUI/destination tool/copy settings yet. Pipe textures 16x16 (rest of mod 32x32), look not yet approved in-game.
+- Pipes: pull-only, large networks not performance tested, no gas pipe/destination tool/copy settings. 1.1.0 pipe GUI is a clean single-screen redo (side chips, settings left, filter grid right); runtime NOT TESTED by builder.

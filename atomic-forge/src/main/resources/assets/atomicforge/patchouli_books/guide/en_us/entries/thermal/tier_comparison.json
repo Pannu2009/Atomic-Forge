@@ -1,1 +1,16 @@
-{"category":"atomicforge:thermal","icon":"atomicforge:accelerator_controller","name":"Tier Comparison","pages":[{"text":"All three rings are built the same way; bigger unlocks more and costs more to run. Bigger rings also run every smaller ring's recipes.$(br2)$(bold)Experimental 7x7x5$() - 170 blocks, 1 coil layer$(li)Idle drain 5 FE/t, coolant 50 mB/s (cold or ice)$(li)Recipes up to 35 bar: redstone, prismarine, glowstone, diamond fragment, lapis$(br2)$(bold)Industrial 11x11x7$() - 442 blocks, 2 coil layers$(li)Idle drain 10 FE/t, coolant 100 mB/s (ice only)$(li)Adds iron, gold, ender pearl, blaze rod, emerald, echo shard (up to 70 bar)","type":"patchouli:text"},{"text":"$(bold)Advanced 16x16x9$() - 932 blocks, 3 coil layers$(li)Idle drain 20 FE/t, coolant 200 mB/s (ice only)$(li)Adds heart of the sea (90 bar) and netherite scrap (100 bar, disabled unless a server admin enables it)$(br2)Bigger rings run faster: 11x11 at 1.5x and 16x16 at 2.5x speed, with FE/t, steam and coolant rates scaled by the same factor - same totals, less time.","type":"patchouli:text"},{"text":"Heat climbs faster on bigger rings when coolant runs dry (about 2.5 / 5 / 10C per tick for 7 / 11 / 16), so a dry 16x16 hits the slowdown and the overheat latch much sooner.$(br2)See $(l:thermal/boiler_steam_pressure)Boiler, Steam & Pressure$() for sizing steam supply per tier.","type":"patchouli:text"}],"sortnum":2}
+{
+  "category": "atomicforge:thermal",
+  "icon": "atomicforge:accelerator_controller",
+  "name": "Size & Coils",
+  "pages": [
+    {
+      "text": "Size & Coils: width 7-64, height 5-32, frame on all 12 edges, coils in shell, interior clear, glass optional. Classic 7x7x5, 11x11x7 and 16x16x9 builds still form.$(br2)Speed = sqrt(coils / 19), minimum 1x. FE/t = base x speed^1.5. Coolant = 50 mB/s x speed. Steam total per recipe is fixed, so steam rate rises with speed. Idle drain = 5 x speed FE/t.",
+      "type": "patchouli:text"
+    },
+    {
+      "text": "Recipe gates: 7+ wide / 14+ coils starter; 11+ / 48+ industrial; 16+ / 80+ heart of the sea; 16+ / 100+ netherite (disabled by default). Ports do not count as coils. Bigger/faster costs more FE and coolant per second - not cheaper overall.",
+      "type": "patchouli:text"
+    }
+  ],
+  "sortnum": 2
+}

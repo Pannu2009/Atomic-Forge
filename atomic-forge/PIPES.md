@@ -119,3 +119,6 @@ filter by tag/component, more than 9 filter entries per resource.
 - Large networks have not been performance tested. The 100-tick cache
   age backstop still rebuilds each extracting side's search about
   every 5 s while it is actively moving resources.
+
+
+1.1.0 GUI redo: clean single screen, original layout - extracting-side chips on top, settings column left (side, upgrade, redstone, route, remove upgrade, holding), filter panel right (Items/Fluids toggle, whitelist/blacklist, 3x3 ghost grid). No nested tabs, no copied Pipez artwork/code. Server re-validates every action.

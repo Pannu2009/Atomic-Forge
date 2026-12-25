@@ -4,7 +4,6 @@ import com.arzh.atomicforge.block.AcceleratorControllerBlock;
 import com.arzh.atomicforge.blockentity.AcceleratorControllerBlockEntity;
 import com.arzh.atomicforge.machine.CoolingLogic;
 import com.arzh.atomicforge.multiblock.AcceleratorLayout;
-import com.arzh.atomicforge.multiblock.AcceleratorSize;
 import com.arzh.atomicforge.multiblock.CoilPulse;
 import com.arzh.atomicforge.multiblock.ComponentKind;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
@@ -60,7 +59,7 @@ public class HologramRenderer
     @Override public boolean shouldRenderOffScreen(AcceleratorControllerBlockEntity be) { return true; }
     @Override public int getViewDistance() { return 128; }
     @Override public AABB getRenderBoundingBox(AcceleratorControllerBlockEntity be) {
-        return new AABB(be.getBlockPos()).inflate(18);
+        return new AABB(be.getBlockPos()).inflate(Math.max(18, Math.max(be.formedSize(), be.formedHeight()) + 4));
     }
 
     /** Two blend modes, neither writes depth (that caused the hard-edged holes). */
@@ -108,17 +107,30 @@ public class HologramRenderer
                 || !be.getBlockState().getValue(AcceleratorControllerBlock.FORMED)) return;
 
         Direction facing = be.getBlockState().getValue(HorizontalDirectionalBlock.FACING);
+        int hgt = Math.max(5, be.formedHeight());
+        // Chamber centre relative to the controller, free-size:
+        // lateral centre minus controller offset, inward to centre,
+        // vertical centre minus controller height offset.
+        double lat = (n - 1) / 2.0 - be.controllerLeft();
         double back = (n - 1) / 2.0;
         double cx = 0.5, cz = 0.5;
-        switch (facing) {
-            case SOUTH -> cz -= back;
-            case NORTH -> cz += back;
-            case EAST -> cx -= back;
-            case WEST -> cx += back;
-            default -> { }
-        }
-        // Half the open chamber height: 7x7 = 1.5, 11x11 = 2.5, 16x16 = 3.5.
-        float half = n == 7 ? 1.5f : n == 11 ? 2.5f : 3.5f;
+        int code0 = switch (facing) {
+            case SOUTH -> 0; case NORTH -> 1; case EAST -> 2; case WEST -> 3;
+            default -> 0;
+        };
+        // Keep fractional centre for even widths.
+        double[] centreExact = switch (code0) {
+            case 0 -> new double[]{lat, -back};
+            case 1 -> new double[]{-lat, back};
+            case 2 -> new double[]{-back, -lat};
+            default -> new double[]{back, lat};
+        };
+        cx += centreExact[0];
+        cz += centreExact[1];
+        double centreY = (hgt - 1) / 2.0 - be.controllerDown();
+        // Orb fits the smaller of chamber width/height.
+        float half = (float) Math.max(1.0,
+            Math.min((n - 2) / 2.0, (hgt - 2) / 2.0));
 
         boolean running = !be.activeRecipeId().isEmpty();
         Anim anim = anims.computeIfAbsent(be.getBlockPos(), k -> new Anim());
@@ -167,11 +179,11 @@ public class HologramRenderer
         Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         Vector3f camLocal = new Vector3f(
             (float) (cam.x - (pos.getX() + cx)),
-            (float) (cam.y - (pos.getY() + half + bob)),
+            (float) (cam.y - (pos.getY() + centreY + 0.5 + bob)),
             (float) (cam.z - (pos.getZ() + cz)));
 
         pose.pushPose();
-        pose.translate(cx, half + bob, cz);
+        pose.translate(cx, centreY + 0.5 + bob, cz);
         Ctx c = new Ctx(pose.last().pose(), camLocal);
 
         boolean detail = camLocal.lengthSquared() < 64f * 64f;
@@ -203,11 +215,11 @@ public class HologramRenderer
             orbit(c, glow, i, half, time, 0.022f, 45);
             comet(c, glow, i, half, time, running);
         }
-        float halfWidth = n == 7 ? 2.5f : n == 11 ? 4.5f : 7f;
+        float halfWidth = Math.max(1f, (n - 2) / 2f);
         particles(c, glow, AcceleratorParticles.update(be, be.getLevel().getGameTime(),
             running, halfWidth, half), partial, half, bob, running, anim.runBlend);
         if (running) progressRing(c, glow, half, bob, r, be.progressPercent() / 100f);
-        coilPulse(be, glow, pose, n, facing, anim, cx, half + bob, cz);
+        coilPulse(be, glow, pose, n, facing, anim, cx, centreY + 0.5 + bob, cz);
         pose.popPose();
     }
 
@@ -602,101 +614,65 @@ public class HologramRenderer
     }
 
     /**
-     * Travelling pulse around the formed coil ring (see CoilPulse for the
-     * phase math). Drawn from the controller because it is the one client
-     * block entity that already knows formed size, facing and running
-     * state; component block entities carry no client-synced ring geometry.
-     * The overlay is an additive band over the existing formed coil
-     * texture's cyan stripe - no new texture, and the base model/texture
-     * (including its connected look) is untouched. Only formed COIL blocks
-     * are drawn; frame corners, ports and the controller still consume
-     * perimeter slots, so the pulse keeps uniform spacing as it passes
-     * them. Idle: subtle and slow. Running: brighter, and anim.phase
-     * already advances faster (eased, so no jump on start/stop).
-     * The pose is currently centred on the orb; undo that translation so
-     * vertices can be placed in controller-block-local coordinates.
+     * Travelling pulse around every horizontal perimeter layer of the
+     * free-size shell (see CoilPulse for phase math: one block's end
+     * alpha equals the next block's start, including wrap). Only
+     * indices near the pulse head are visited, so a 64-wide, 32-high
+     * shell costs the same per frame as a 7x7. Floor/roof interior
+     * coils are not on a perimeter and do not pulse (documented).
      */
     private void coilPulse(AcceleratorControllerBlockEntity be, VertexConsumer vc,
             PoseStack pose, int n, Direction facing, Anim anim,
             double orbCx, double orbCy, double orbCz) {
         Level level = be.getLevel();
-        AcceleratorSize tier = null;
-        for (AcceleratorSize s : AcceleratorSize.values())
-            if (s.size() == n) tier = s;
-        if (level == null || tier == null) return;
-        // Same facing codes as AcceleratorLayout.rotate / controller BE.
+        if (level == null || n < 3) return;
+        int hgt = Math.max(5, be.formedHeight());
         int code = switch (facing) {
             case SOUTH -> 0; case NORTH -> 1; case EAST -> 2; case WEST -> 3;
             default -> 0;
         };
-        int controllerX = controllerX(level, be.getBlockPos(), tier, code);
         int perimeter = CoilPulse.perimeter(n);
         double head = CoilPulse.headAt(anim.phase, perimeter);
         float maxAlpha = 70f + 120f * anim.runBlend;
-
+        int headIndex = (int) Math.floor(head * perimeter);
+        int tail = 14; // brightness e^-14/2.5 is invisible
         pose.pushPose();
         pose.translate(-orbCx, -orbCy, -orbCz);
         Matrix4f m = pose.last().pose();
-        for (int layer = 1; layer <= tier.coilLayers(); layer++) {
-            int oy = layer - tier.controllerLayer();
-            for (int z = 0; z < n; z++) {
-                for (int x = 0; x < n; x++) {
-                    if (!CoilPulse.isPerimeter(n, x, z)) continue;
-                    int[] o = AcceleratorLayout.rotate(code, x - controllerX, z - (n - 1));
-                    BlockState st = level.getBlockState(
-                        be.getBlockPos().offset(o[0], oy, o[1]));
-                    if (!(st.getBlock() instanceof AcceleratorComponentBlock b)
-                            || b.kind() != ComponentKind.COIL
-                            || !st.getValue(AcceleratorComponentBlock.FORMED))
-                        continue;
-                    int index = CoilPulse.indexAt(n, x, z);
-                    int[] tLocal = CoilPulse.travelDir(n, x, z);
-                    int[] nLocal = CoilPulse.outwardDir(n, x, z);
-                    int[] t = AcceleratorLayout.rotate(code, tLocal[0], tLocal[1]);
-                    int[] nor = AcceleratorLayout.rotate(code, nLocal[0], nLocal[1]);
-                    float cxp = o[0] + 0.5f, cyp = oy + 0.5f, czp = o[1] + 0.5f;
-                    float eps = 0.51f; // just off the face: no z-fighting
-                    // Outer and inner side faces, band across the cyan stripe.
-                    pulseBand(vc, m, index, perimeter, head, maxAlpha,
-                        cxp + nor[0] * eps, cyp, czp + nor[1] * eps,
-                        t[0], 0, t[1], 0, 1, 0);
-                    pulseBand(vc, m, index, perimeter, head, maxAlpha,
-                        cxp - nor[0] * eps, cyp, czp - nor[1] * eps,
-                        t[0], 0, t[1], 0, 1, 0);
-                    // Top face of the top coil layer only (lower tops are
-                    // covered by the coil above).
-                    if (layer == tier.coilLayers())
-                        pulseBand(vc, m, index, perimeter, head, maxAlpha,
-                            cxp, cyp + eps, czp,
-                            t[0], 0, t[1], nor[0], 0, nor[1]);
-                }
+        for (int y = 0; y < hgt; y++) {
+            int oy = y - be.controllerDown();
+            for (int k = 0; k <= tail; k++) {
+                int index = headIndex - k;
+                int[] xz = CoilPulse.posAtIndex(n, index);
+                int x = xz[0], z = xz[1];
+                int[] o = AcceleratorLayout.rotate(code,
+                    x - be.controllerLeft(), z - (n - 1));
+                BlockState st = level.getBlockState(
+                    be.getBlockPos().offset(o[0], oy, o[1]));
+                if (!(st.getBlock() instanceof AcceleratorComponentBlock b)
+                        || b.kind() != ComponentKind.COIL
+                        || !st.getValue(AcceleratorComponentBlock.FORMED))
+                    continue;
+                int idx = CoilPulse.indexAt(n, x, z);
+                int[] tLocal = CoilPulse.travelDir(n, x, z);
+                int[] nLocal = CoilPulse.outwardDir(n, x, z);
+                int[] t = AcceleratorLayout.rotate(code, tLocal[0], tLocal[1]);
+                int[] nor = AcceleratorLayout.rotate(code, nLocal[0], nLocal[1]);
+                float cxp = o[0] + 0.5f, cyp = oy + 0.5f, czp = o[1] + 0.5f;
+                float eps = 0.51f;
+                pulseBand(vc, m, idx, perimeter, head, maxAlpha,
+                    cxp + nor[0] * eps, cyp, czp + nor[1] * eps,
+                    t[0], 0, t[1], 0, 1, 0);
+                pulseBand(vc, m, idx, perimeter, head, maxAlpha,
+                    cxp - nor[0] * eps, cyp, czp - nor[1] * eps,
+                    t[0], 0, t[1], 0, 1, 0);
+                if (y == hgt - 1)
+                    pulseBand(vc, m, idx, perimeter, head, maxAlpha,
+                        cxp, cyp + eps, czp,
+                        t[0], 0, t[1], nor[0], 0, nor[1]);
             }
         }
         pose.popPose();
-    }
-
-    /** Controller x on the south edge. Only the 16x16 has two candidates;
-     *  pick the one whose first coil layer actually holds formed
-     *  components, so the ring is never offset by one block. */
-    private int controllerX(Level level, BlockPos controller,
-            AcceleratorSize tier, int code) {
-        int[] offsets = tier.controllerOffsets();
-        if (offsets.length == 1) return offsets[0];
-        int n = tier.size(), best = offsets[0], bestCount = -1;
-        for (int cx : offsets) {
-            int count = 0;
-            for (int z = 0; z < n; z++)
-                for (int x = 0; x < n; x++) {
-                    if (!CoilPulse.isPerimeter(n, x, z)) continue;
-                    int[] o = AcceleratorLayout.rotate(code, x - cx, z - (n - 1));
-                    BlockState st = level.getBlockState(controller.offset(o[0], 0, o[1]));
-                    if (st.getBlock() instanceof AcceleratorComponentBlock
-                            && st.getValue(AcceleratorComponentBlock.FORMED))
-                        count++;
-                }
-            if (count > bestCount) { bestCount = count; best = cx; }
-        }
-        return best;
     }
 
     /**

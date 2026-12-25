@@ -115,6 +115,17 @@ public final class CoilPulse {
         return Math.exp(-behindBlocks / TAIL_BLOCKS);
     }
 
+    /** Inverse of indexAt: {x,z} for a perimeter index (wraps). */
+    public static int[] posAtIndex(int size, int index) {
+        int per = perimeter(size);
+        int i = ((index % per) + per) % per;
+        int n = size - 1;
+        if (i < n) return new int[]{i, 0};
+        if (i < 2 * n) return new int[]{n, i - n};
+        if (i < 3 * n) return new int[]{n - (i - 2 * n), n};
+        return new int[]{0, n - (i - 3 * n)};
+    }
+
     static double frac(double v) {
         return v - Math.floor(v);
     }
