@@ -9,18 +9,20 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluid;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-/** FE + 1000 mB water -> 1000 mB cold_water over 100 ticks.
+/** FE + 1000 mB water -> 1000 mB cold_water (100 FE/t, 80
+ *  ticks), or cold_water -> ice_water (400 FE/t, 200 ticks).
  *  Inputs are checked every tick and only moved on completion,
- *  so pausing/unloading can neither lose nor duplicate fluid. */
+ *  and progress + input-fluid identity persist, so pausing,
+ *  unloading or reloading can neither lose nor duplicate fluid
+ *  or progress. A real input-fluid change restarts the batch. */
 public class ChillerBlockEntity extends SimpleMachineBlockEntity {
-    private String lastInputFluid="";
     public ChillerBlockEntity(BlockPos pos, BlockState state) {
         super(Phase7Registries.CHILLER_BE.get(), pos, state,
             MachineKind.CHILLER);
     }
     @Override protected void machineTick(Level level, BlockPos pos,
             BlockState state) {
-        String fid=tankIn.getFluid().isEmpty()?"":net.minecraft.core.registries.BuiltInRegistries.FLUID.getKey(tankIn.getFluid().getFluid()).toString(); if(!fid.equals(lastInputFluid)){lastInputFluid=fid;progress=0;}
+        trackInputFluid(); // persisted identity: reload keeps progress
         boolean iceMode = Phase7Fluids.is(tankIn.getFluid(), Phase7Fluids.coldWater());
         int fe = iceMode ? Phase7Logic.CHILLER_ICE_FE_PER_TICK : Phase7Logic.CHILLER_FE_PER_TICK;
         int ticks = iceMode ? Phase7Logic.CHILLER_ICE_TICKS : Phase7Logic.CHILLER_TICKS;

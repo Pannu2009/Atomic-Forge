@@ -70,7 +70,7 @@ public class MachineCategory implements IRecipeCategory<MachineCategory.Display>
             new Display("lava_heat", stack(Phase7Registries.LAVA_HEAT_GENERATOR_ITEM.get()),
                 new ItemStack(Items.LAVA_BUCKET), ItemStack.EMPTY,
                 new ItemStack(ThermalFluids.SCALDING_BUCKET.get()),
-                "Lava Heat Generator", "Finite FE + scalding"));
+                "Lava Heat Generator", "Passive lava sides + tank lava"));
     }
     private static ItemStack stack(net.minecraft.world.item.Item item) {
         return new ItemStack(item);

@@ -4,7 +4,7 @@
   "name": "Size & Coils",
   "pages": [
     {
-      "text": "Size & Coils: width 7-64, height 5-32, frame on all 12 edges, coils in shell, interior clear, glass optional. Classic 7x7x5, 11x11x7 and 16x16x9 builds still form.$(br2)Speed = sqrt(coils / 19), minimum 1x. FE/t = base x speed^1.5. Coolant = 50 mB/s x speed. Steam total per recipe is fixed, so steam rate rises with speed. Idle drain = 5 x speed FE/t.",
+      "text": "Size & Coils: width 7-64, height 5-32, frame on all 12 edges, coils in shell, interior clear, glass optional but shell complete, no holes. Classic 7x7x5, 11x11x7 and 16x16x9 builds still form.$(br2)Speed = sqrt(coils / 19), minimum 1x. FE/t = base x speed^1.5. Coolant = 50 mB/s x speed. Steam total per recipe is fixed, so steam rate rises with speed. Idle drain = 5 x speed FE/t.",
       "type": "patchouli:text"
     },
     {

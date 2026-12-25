@@ -36,20 +36,21 @@ import java.util.Map;
  * a progress ring, plus the particle swarm. Everything is sized from the chamber height, so nothing
  * cuts into the coils or the top frame.
  *
- * <p>Storage/thermal read-out (1.0.6 lane C, client renderer only):
- * coolant level fills the orb from the bottom (blue cold water, brighter
- * cyan ice water) with a swirling surface and three spiral ribbons
- * climbing to the fill line; steam pressure drives white wisps rising
- * and spiralling off the orb plus an expanding pressure ring; machine
- * temperature shifts shell/core colour cyan -&gt; violet -&gt; hot red
- * (log scale, 100C = 0, 100,000C = 1) and core intensity. All levels
- * are eased per-controller blends over the synced tank/temperature
- * values, and every phase derives from the accumulated anim.phase, so
- * nothing pops or resets when tanks sync, recipes start/stop, or game
- * time wraps. Performance is capped by construction: the added effect
- * is at most ~700 fixed quads per controller per frame (fill 280 +
- * surface 80 + spirals 144 + wisps 160 + ring 48), independent of tank
- * amounts, and spirals/wisps are skipped beyond 64 blocks.
+ * <p>Storage/thermal read-out (client renderer only): coolant is a
+ * real, static cold-water fill of the chamber itself (brighter cyan
+ * for ice water) at the exact synced tank fraction - no swirl, no
+ * spirals, no easing, and every plane inset inside the chamber walls.
+ * Steam is a static fog clamped inside the same chamber volume, its
+ * layer count/alpha proportional to pressure, plus the orb pressure
+ * ring. Machine temperature shifts shell/core colour cyan -&gt; violet
+ * -&gt; hot red (log scale, 100C = 0, 100,000C = 1) and core
+ * intensity; the hologram's own levels are eased per-controller
+ * blends and every phase derives from the accumulated anim.phase, so
+ * the hologram never pops or resets when tanks sync, recipes
+ * start/stop, or game time wraps. Chamber volumes are skipped beyond
+ * 64 blocks from the chamber centre (the detail cutoff) and use
+ * fewer fog layers beyond 32 blocks, so the big translucent planes
+ * cost nothing at distance.
  */
 public class HologramRenderer
         implements BlockEntityRenderer<AcceleratorControllerBlockEntity> {
@@ -92,19 +93,41 @@ public class HologramRenderer
      *  when a recipe starts/stops or game time wraps. */
     private static final class Anim {
         double phase; double lastTime = -1; float speed = 1f; float runBlend = 0f;
-        // Eased storage/thermal blends (0..1), snapped on first sight
-        // so a freshly loaded machine does not fake-fill from empty.
-        float coolantLevel = 0f; float steamLevel = 0f; float steamPressure = 0f;
-        float heat = 0f; float iceBlend = 0f;
+        // Eased hologram blends (0..1), snapped on first sight so a
+        // freshly loaded machine does not ramp up from nothing. The
+        // chamber coolant/fog do not use these: they are static and
+        // read the exact synced tank values.
+        float steamLevel = 0f; float heat = 0f;
     }
     private final Map<BlockPos, Anim> anims = new HashMap<>();
+    /** Cache eviction (audit 12): entries unseen for this many client
+     *  ticks are dropped on a sweep at most every 20 ticks, so broken
+     *  or long-unloaded controllers cannot accumulate in the map. */
+    private static final double ANIM_EVICT_AFTER_TICKS = 1200; // 60 s
+    private double lastEvictTime = -1;
+
+    private void evictStaleAnims(double now) {
+        if (lastEvictTime >= 0 && now >= lastEvictTime
+                && now - lastEvictTime < 20 && anims.size() <= 256) return;
+        lastEvictTime = now;
+        // Age far in either direction is stale: the negative side covers
+        // a world/dimension change resetting game time under old entries.
+        anims.values().removeIf(a -> {
+            double age = now - a.lastTime;
+            return age > ANIM_EVICT_AFTER_TICKS || age < -ANIM_EVICT_AFTER_TICKS;
+        });
+    }
 
     @Override public void render(AcceleratorControllerBlockEntity be, float partial,
             PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
         int n = be.formedSize();
-        if (n == 0 || be.getLevel() == null) return;
-        if (!be.getBlockState().hasProperty(AcceleratorControllerBlock.FORMED)
-                || !be.getBlockState().getValue(AcceleratorControllerBlock.FORMED)) return;
+        if (n == 0 || be.getLevel() == null
+                || !be.getBlockState().hasProperty(AcceleratorControllerBlock.FORMED)
+                || !be.getBlockState().getValue(AcceleratorControllerBlock.FORMED)) {
+            // Unformed/broken: its animation state is dead weight.
+            anims.remove(be.getBlockPos());
+            return;
+        }
 
         Direction facing = be.getBlockState().getValue(HorizontalDirectionalBlock.FACING);
         int hgt = Math.max(5, be.formedHeight());
@@ -138,6 +161,7 @@ public class HologramRenderer
         boolean firstSight = anim.lastTime < 0;
         double dt = firstSight ? 0 : Math.max(0, Math.min(2.0, now - anim.lastTime));
         anim.lastTime = now;
+        evictStaleAnims(now); // current entry has age 0, never swept
         float targetSpeed = running ? 2.4f : 1.0f;
         anim.speed += (targetSpeed - anim.speed) * (float) Math.min(1.0, dt * 0.06);
         anim.runBlend += ((running ? 1f : 0f) - anim.runBlend) * (float) Math.min(1.0, dt * 0.08);
@@ -160,17 +184,11 @@ public class HologramRenderer
         float heatTarget = tempC <= 100.0 ? 0f : clamp01(
             Math.log10(tempC / 100.0) / 3.0);
         if (firstSight) {
-            anim.coolantLevel = coolantTarget;
             anim.steamLevel = steamTarget;
-            anim.steamPressure = steamPressureTarget;
             anim.heat = heatTarget;
-            anim.iceBlend = iceTarget;
         } else {
-            anim.coolantLevel = ease(anim.coolantLevel, coolantTarget, dt, 0.04);
             anim.steamLevel = ease(anim.steamLevel, steamTarget, dt, 0.06);
-            anim.steamPressure = ease(anim.steamPressure, steamPressureTarget, dt, 0.06);
             anim.heat = ease(anim.heat, heatTarget, dt, 0.05);
-            anim.iceBlend = ease(anim.iceBlend, iceTarget, dt, 0.05);
         }
         float time = (float) (anim.phase % (Math.PI * 2000));
         float bob = (float) Math.sin(time * 0.05f) * half * 0.03f;
@@ -188,16 +206,25 @@ public class HologramRenderer
         pose.translate(cx, centreY + 0.5 + bob, cz);
         Ctx c = new Ctx(pose.last().pose(), camLocal);
 
-        boolean detail = camLocal.lengthSquared() < 64f * 64f;
+        float camDistSq = camLocal.lengthSquared();
+        boolean detail = camDistSq < 64f * 64f;
         int[] heatRgb = heatColour(anim.heat);
         // All VEIL geometry first, then all GLOW: never interleave the two buffers.
         VertexConsumer veil = buffers.getBuffer(Types.VEIL);
-        chamberVolumes(c, veil, n, hgt, bob, anim.coolantLevel,
-            anim.iceBlend, anim.steamPressure, anim.heat, time);
+        // Distance cutoff: the chamber-sized translucent planes are
+        // the fill-rate cost, so they stop at the 64-block detail
+        // range. Exact synced values, not eased blends: the fill is
+        // static and only moves when the tank itself changes.
+        if (detail) chamberVolumes(c, veil, n, hgt, bob, coolantTarget,
+            iceTarget, steamPressureTarget, anim.heat, camDistSq);
         beam(c, veil, half, bob, r, anim.runBlend, time);
-        coolantFill(c, veil, r, anim.coolantLevel, anim.iceBlend, time);
         shell(c, veil, r, time, anim.heat);
-        for (int i = 0; i < 3; i++) orbit(c, veil, i, half, time, 0.010f, 110);
+        // Orbit radius clamped inside the chamber walls (tall narrow
+        // chambers would otherwise leak orbits through the sides);
+        // the 0.12*half reserve covers comet head disc + line width.
+        float orbitRadius = Math.min(half * 1.3f,
+            Math.max(0.5f, (n - 2) / 2f - CHAMBER_MARGIN - half * 0.12f));
+        for (int i = 0; i < 3; i++) orbit(c, veil, i, half, orbitRadius, time, 0.010f, 110);
 
         VertexConsumer glow = buffers.getBuffer(Types.GLOW);
         globe(c, glow, r * 1.02f, half * 0.006f, time);
@@ -210,14 +237,10 @@ public class HologramRenderer
             lerp(255, heatRgb[2], anim.heat * 0.6f),
             (int) (130 + 60 * anim.runBlend + 40 * anim.heat));
         disc(c, glow, new Vector3f(), r * 0.22f, 255, 255, 255, 255);
-        if (detail) coolantSpirals(c, glow, half, r,
-            anim.coolantLevel, anim.iceBlend, time);
         steamRing(c, glow, half, r, anim.steamLevel, time);
-        if (detail) steamWisps(c, glow, half, r,
-            anim.steamLevel, anim.heat, time);
         for (int i = 0; i < 3; i++) {
-            orbit(c, glow, i, half, time, 0.022f, 45);
-            comet(c, glow, i, half, time, running);
+            orbit(c, glow, i, half, orbitRadius, time, 0.022f, 45);
+            comet(c, glow, i, half, orbitRadius, time, running);
         }
         float halfWidth = Math.max(1f, (n - 2) / 2f);
         particles(c, glow, AcceleratorParticles.update(be, be.getLevel().getGameTime(),
@@ -286,102 +309,6 @@ public class HologramRenderer
             lerp(230, 255, iceBlend)};
     }
 
-    /**
-     * Coolant stored in the orb: translucent volume below the fill
-     * line (level = tank fraction, mapped to height), a swirling
-     * alpha pattern, and a brighter surface disc + rim at the fill
-     * line. 10x28 fill quads + 32 surface + 48 rim, fixed.
-     */
-    private void coolantFill(Ctx c, VertexConsumer vc, float r,
-            float level, float iceBlend, float time) {
-        if (level < 0.01f) return;
-        int[] rgb = coolantColour(iceBlend);
-        float fillY = -r + 2f * r * level;
-        int rows = 10, lon = 28;
-        for (int row = 0; row < rows; row++) {
-            float y0 = -r + 2f * r * row / rows;
-            float y1 = Math.min(fillY, -r + 2f * r * (row + 1) / rows);
-            if (y1 <= y0) break;
-            float rad0 = (float) Math.sqrt(Math.max(0f, r * r - y0 * y0)) * 0.97f;
-            float rad1 = (float) Math.sqrt(Math.max(0f, r * r - y1 * y1)) * 0.97f;
-            for (int j = 0; j < lon; j++) {
-                float a0 = (float) (Math.PI * 2) * j / lon;
-                float a1 = (float) (Math.PI * 2) * (j + 1) / lon;
-                // Swirl: three-lobed pattern rotating with phase.
-                float swirl = 0.5f + 0.5f * (float) Math.sin(
-                    a0 * 3f - time * 0.07f + y0 * 2.5f);
-                int alpha = (int) ((22 + 44 * level) * (0.55f + 0.45f * swirl));
-                vertex(c, vc, new Vector3f((float) Math.cos(a0) * rad0, y0,
-                    (float) Math.sin(a0) * rad0), rgb[0], rgb[1], rgb[2], alpha);
-                vertex(c, vc, new Vector3f((float) Math.cos(a1) * rad0, y0,
-                    (float) Math.sin(a1) * rad0), rgb[0], rgb[1], rgb[2], alpha);
-                vertex(c, vc, new Vector3f((float) Math.cos(a1) * rad1, y1,
-                    (float) Math.sin(a1) * rad1), rgb[0], rgb[1], rgb[2], alpha);
-                vertex(c, vc, new Vector3f((float) Math.cos(a0) * rad1, y1,
-                    (float) Math.sin(a0) * rad1), rgb[0], rgb[1], rgb[2], alpha);
-            }
-        }
-        // Surface: horizontal fan, bright centre, plus a rim ring.
-        float surfRad = (float) Math.sqrt(Math.max(0f, r * r - fillY * fillY)) * 0.97f;
-        if (surfRad < r * 0.05f) return;
-        int seg = 32;
-        int centreAlpha = (int) (50 + 70 * level);
-        for (int j = 0; j < seg; j++) {
-            float a0 = (float) (Math.PI * 2) * j / seg;
-            float a1 = (float) (Math.PI * 2) * (j + 1) / seg;
-            Vector3f e0 = new Vector3f((float) Math.cos(a0) * surfRad, fillY,
-                (float) Math.sin(a0) * surfRad);
-            Vector3f e1 = new Vector3f((float) Math.cos(a1) * surfRad, fillY,
-                (float) Math.sin(a1) * surfRad);
-            vertex(c, vc, new Vector3f(0, fillY, 0), rgb[0], rgb[1], rgb[2], centreAlpha);
-            vertex(c, vc, e0, rgb[0], rgb[1], rgb[2], centreAlpha / 3);
-            vertex(c, vc, e1, rgb[0], rgb[1], rgb[2], centreAlpha / 3);
-            vertex(c, vc, new Vector3f(0, fillY, 0), rgb[0], rgb[1], rgb[2], centreAlpha);
-        }
-        for (int j = 0; j < 48; j++) {
-            float a0 = (float) (Math.PI * 2) * j / 48;
-            float a1 = (float) (Math.PI * 2) * (j + 1) / 48;
-            int alpha = (int) (90 + 110 * level);
-            line(c, vc,
-                new Vector3f((float) Math.cos(a0) * surfRad, fillY,
-                    (float) Math.sin(a0) * surfRad),
-                new Vector3f((float) Math.cos(a1) * surfRad, fillY,
-                    (float) Math.sin(a1) * surfRad),
-                r * 0.02f, rgb[0], rgb[1], rgb[2], alpha, alpha);
-        }
-    }
-
-    /** Three spiral ribbons winding up the outside of the shell to the
-     *  coolant fill line; length and alpha scale with level. 3x48 quads. */
-    private void coolantSpirals(Ctx c, VertexConsumer vc, float half, float r,
-            float level, float iceBlend, float time) {
-        if (level < 0.01f) return;
-        int[] rgb = coolantColour(iceBlend);
-        float fillY = -r + 2f * r * level;
-        int seg = 48;
-        for (int k = 0; k < 3; k++) {
-            Vector3f prev = null;
-            int prevAlpha = 0;
-            for (int s = 0; s <= seg; s++) {
-                float t = (float) s / seg;
-                float y = -r * 0.85f + t * (fillY + r * 0.85f);
-                float angle = t * (float) (Math.PI * 4) + k * (float) (Math.PI * 2 / 3)
-                    - time * 0.06f;
-                float rad = r * 1.07f * (float) Math.sqrt(
-                    Math.max(0.15f, 1f - 0.55f * (y / r) * (y / r)));
-                Vector3f p = new Vector3f((float) Math.cos(angle) * rad, y,
-                    (float) Math.sin(angle) * rad);
-                int alpha = (int) ((30 + 130 * level)
-                    * Math.sqrt(Math.sin(Math.PI * t)));
-                if (prev != null && (alpha > 2 || prevAlpha > 2))
-                    line(c, vc, prev, p, half * 0.018f,
-                        rgb[0], rgb[1], rgb[2], prevAlpha, alpha);
-                prev = p;
-                prevAlpha = alpha;
-            }
-        }
-    }
-
     /** Equatorial pressure ring: radius, pulse and alpha grow with
      *  steam pressure. 48 quads. */
     private void steamRing(Ctx c, VertexConsumer vc, float half, float r,
@@ -400,36 +327,6 @@ public class HologramRenderer
                 new Vector3f((float) Math.cos(a1) * rad, y,
                     (float) Math.sin(a1) * rad),
                 half * 0.014f, 235, 245, 255, alpha, alpha);
-        }
-    }
-
-    /**
-     * White steam wisps rising and spiralling off the orb. Count,
-     * size and alpha scale with steam pressure; heat tints them warm
-     * and brightens them. Each wisp's lifecycle phase derives from
-     * anim.phase with a sin fade in/out, so wraps are invisible.
-     * At most 10 billboards x 16 segments.
-     */
-    private void steamWisps(Ctx c, VertexConsumer vc, float half, float r,
-            float steam, float heat, float time) {
-        if (steam < 0.02f) return;
-        float visible = 2f + 8f * steam;
-        for (int i = 0; i < 10; i++) {
-            float fade = clamp01((visible - i) / 2f);
-            if (fade <= 0f) continue;
-            double cycle = time * 0.008 * (0.8 + 0.04 * i) + i * 0.618;
-            float p = (float) (cycle - Math.floor(cycle));
-            float life = (float) Math.sin(Math.PI * p);
-            float angle = i * 2.4f + p * 2.2f + time * 0.01f;
-            float rad = r * (0.55f + 0.75f * p);
-            float y = Math.min(half * 0.9f, r * 0.35f + p * half * 0.95f);
-            Vector3f pos = new Vector3f((float) Math.cos(angle) * rad, y,
-                (float) Math.sin(angle) * rad);
-            float size = half * (0.10f + 0.20f * p) * (0.7f + 0.5f * steam);
-            int alpha = (int) ((26 + 74 * steam + 40 * heat) * life * fade);
-            if (alpha <= 2) continue;
-            disc(c, vc, pos, size, 255,
-                lerp(245, 205, heat), lerp(255, 190, heat), alpha, 16);
         }
     }
 
@@ -453,27 +350,27 @@ public class HologramRenderer
         }
     }
 
-    /** Point on orbit i. Tilts stay shallow enough to clear floor and ceiling. */
-    private Vector3f orbitPoint(int i, float half, float time, float angle) {
-        float radius = half * 1.3f;
+    /** Point on orbit i. Radius is pre-clamped inside the chamber
+     *  walls by the caller; tilts clear floor and ceiling. */
+    private Vector3f orbitPoint(int i, float radius, float time, float angle) {
         float tilt = (float) Math.toRadians(i == 0 ? 8 : i == 1 ? 34 : -34);
         float yaw = (float) Math.toRadians(i * 60) + time * 0.004f;
         Vector3f p = new Vector3f((float) Math.cos(angle) * radius, 0f, (float) Math.sin(angle) * radius);
         return p.rotate(new Quaternionf().rotationY(yaw).rotateX(tilt));
     }
 
-    private void orbit(Ctx c, VertexConsumer vc, int i, float half, float time,
+    private void orbit(Ctx c, VertexConsumer vc, int i, float half, float radius, float time,
             float widthFactor, int alpha) {
         int seg = 72;
         for (int s = 0; s < seg; s++) {
             float a0 = (float) (Math.PI * 2) * s / seg, a1 = (float) (Math.PI * 2) * (s + 1) / seg;
-            line(c, vc, orbitPoint(i, half, time, a0), orbitPoint(i, half, time, a1),
+            line(c, vc, orbitPoint(i, radius, time, a0), orbitPoint(i, radius, time, a1),
                 half * widthFactor, 30, 200, 235, alpha, alpha);
         }
     }
 
     /** A bright particle with a tapering, fading tail. */
-    private void comet(Ctx c, VertexConsumer vc, int i, float half, float time, boolean running) {
+    private void comet(Ctx c, VertexConsumer vc, int i, float half, float radius, float time, boolean running) {
         boolean warm = running && i == 1;
         int red = warm ? 190 : 130, green = warm ? 120 : 235, blue = 255;
         float head = time * (0.055f + i * 0.012f) + i * 2.1f;
@@ -481,11 +378,11 @@ public class HologramRenderer
         float tail = 1.9f;
         for (int s = 0; s < seg; s++) {
             float f0 = (float) s / seg, f1 = (float) (s + 1) / seg;
-            line(c, vc, orbitPoint(i, half, time, head - tail * f0), orbitPoint(i, half, time, head - tail * f1),
+            line(c, vc, orbitPoint(i, radius, time, head - tail * f0), orbitPoint(i, radius, time, head - tail * f1),
                 half * 0.035f * (1f - f0), red, green, blue,
                 (int) (230 * (1f - f0)), (int) (230 * (1f - f1)));
         }
-        Vector3f p = orbitPoint(i, half, time, head);
+        Vector3f p = orbitPoint(i, radius, time, head);
         disc(c, vc, p, half * 0.11f, red, green, blue, 220);
         disc(c, vc, p, half * 0.045f, 255, 255, 255, 255);
     }
@@ -734,59 +631,82 @@ public class HologramRenderer
 
 
     /**
-     * Chamber storage volumes (1.1.0): cold/ice coolant fills the
-     * chamber from the floor to the exact tank fraction - a 100%
-     * tank fills the whole chamber height with a bright surface.
-     * Steam is a fog filling the WHOLE chamber volume at any
-     * pressure; density (layer count + alpha) is proportional to
+     * Chamber storage volumes: coolant is a real, static cold-water
+     * fill of the chamber from the floor to the exact synced tank
+     * fraction (a 100% tank fills the whole interior height), with a
+     * flat surface at the fill line. Nothing here animates: no time
+     * input, no easing, no swirl - the level only moves when the tank
+     * itself changes, and the bob offset is cancelled so the fill is
+     * fixed in the world while the orb bobs inside it.
+     *
+     * <p>Steam is a static fog filling the whole chamber volume at
+     * any pressure; density (layer count + alpha) is proportional to
      * pressure, so full 100-bar steam is thick white fog wall to
-     * wall, not a few particles. Layers swirl slowly and condense
-     * denser near the cold coolant surface.
+     * wall, not a few particles, condensing denser near the cold
+     * coolant surface.
+     *
+     * <p>Containment (audit 11): every plane is inset
+     * {@link #CHAMBER_MARGIN} inside the chamber's inner faces on all
+     * axes, fog-layer insets are fixed and always positive, and layer
+     * corners are clamped to the inset bound before emitting - no
+     * plane can reach or cross a wall, floor, or roof. The caller
+     * only invokes this inside the 64-block detail cutoff, and fog
+     * layers thin out beyond 32 blocks.
      */
+    private static final float CHAMBER_MARGIN = 0.03f;
+
     private void chamberVolumes(Ctx c, VertexConsumer vc, int n, int hgt,
             float bob, float coolant, float ice, float pressure,
-            float heat, float time) {
-        float hw = Math.max(0.5f, (n - 2) / 2f);
-        float bottom = -(hgt - 2) / 2f - bob;
-        float top = (hgt - 2) / 2f - bob;
+            float heat, float camDistSq) {
+        float hw = Math.max(0.5f, (n - 2) / 2f - CHAMBER_MARGIN);
+        float bottom = -(hgt - 2) / 2f + CHAMBER_MARGIN - bob;
+        float top = (hgt - 2) / 2f - CHAMBER_MARGIN - bob;
         float height = top - bottom;
         if (coolant > 0.005f) {
             int[] rgb = coolantColour(ice);
             float fillTop = bottom + height * clamp01(coolant);
-            int alpha = (int) (34 + 54 * coolant);
-            boxFaces(c, vc, hw, bottom, fillTop, rgb[0], rgb[1], rgb[2], alpha);
-            // Bright exact surface at the fill line (top of chamber at 100%).
-            int surf = (int) (90 + 120 * coolant);
+            // Constant alpha: a body of water, not a level gauge glow.
+            boxFaces(c, vc, hw, bottom, fillTop, rgb[0], rgb[1], rgb[2], 64);
+            // Flat surface at the exact fill line.
             quad(c, vc, new Vector3f(-hw, fillTop, -hw),
                 new Vector3f(hw, fillTop, -hw),
                 new Vector3f(hw, fillTop, hw),
                 new Vector3f(-hw, fillTop, hw),
-                rgb[0], rgb[1], rgb[2], surf);
+                rgb[0], rgb[1], rgb[2], 150);
         }
         if (pressure > 0.005f) {
-            int layers = 4 + (int) (14 * pressure);
-            int baseAlpha = (int) (10 + 95 * pressure);
+            boolean near = camDistSq < 32f * 32f;
+            int layers = near ? 4 + (int) (10 * pressure)
+                              : 3 + (int) (5 * pressure);
+            // Fewer far layers carry more alpha each, same total fog.
+            int baseAlpha = (int) ((10 + 95 * pressure) * (near ? 1f : 1.6f));
             int warm = (int) (heat * 30);
             for (int i = 0; i < layers; i++) {
                 float t = layers == 1 ? 0.5f : i / (float) (layers - 1);
                 float y = bottom + height * t;
-                float swirl = (float) Math.sin(time * 0.03f + i * 1.7f) * 0.12f;
-                float inset = hw * (0.04f + 0.05f * (float) Math.sin(i * 2.3f + time * 0.02f));
+                // Fixed per-layer inset, always inside the walls.
+                float inset = hw * (0.06f + 0.04f * (float) Math.sin(i * 2.3f));
+                float lim = Math.max(0f, hw - inset);
+                float x0 = clamp(-lim, -hw, hw), x1 = clamp(lim, -hw, hw);
+                float z0 = clamp(-lim, -hw, hw), z1 = clamp(lim, -hw, hw);
                 // Denser near the cold surface / floor, thinner at roof.
                 float condense = coolant > 0.05f
                     ? 1f + 0.7f * (1f - Math.abs(t - coolant)) : 1f;
                 int a = (int) Math.min(170, baseAlpha * (1.15f - 0.45f * t) * condense);
                 quad(c, vc,
-                    new Vector3f(-hw + inset + swirl, y, -hw + inset),
-                    new Vector3f(hw - inset + swirl, y, -hw + inset),
-                    new Vector3f(hw - inset - swirl, y, hw - inset),
-                    new Vector3f(-hw + inset - swirl, y, hw - inset),
+                    new Vector3f(x0, y, z0), new Vector3f(x1, y, z0),
+                    new Vector3f(x1, y, z1), new Vector3f(x0, y, z1),
                     235, 245 - warm, 255 - warm, a);
             }
-            // Fog walls so the chamber reads full from the side too.
-            boxFaces(c, vc, hw * 0.99f, bottom, top,
+            // Fog walls so the chamber reads full from the side too,
+            // on the same inset bound as the coolant.
+            boxFaces(c, vc, hw, bottom, top,
                 230, 242 - warm, 255 - warm, (int) (8 + 62 * pressure));
         }
+    }
+
+    private static float clamp(float v, float lo, float hi) {
+        return Math.max(lo, Math.min(hi, v));
     }
 
     private void boxFaces(Ctx c, VertexConsumer vc, float hw,
@@ -803,10 +723,9 @@ public class HologramRenderer
 
     private void quad(Ctx c, VertexConsumer vc, Vector3f a, Vector3f b,
             Vector3f d, Vector3f e, int r, int g, int blue, int alpha) {
+        // Exactly 4 vertices: Types buffers are VertexFormat.Mode.QUADS.
         vertex(c, vc, a, r, g, blue, alpha);
         vertex(c, vc, b, r, g, blue, alpha);
-        vertex(c, vc, d, r, g, blue, alpha);
-        vertex(c, vc, a, r, g, blue, alpha);
         vertex(c, vc, d, r, g, blue, alpha);
         vertex(c, vc, e, r, g, blue, alpha);
     }

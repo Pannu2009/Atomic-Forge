@@ -334,10 +334,15 @@ public class PipeExtractorBlockEntity extends BlockEntity implements MenuProvide
         long now = level.getGameTime();
         Cached cached = cache.get(resource);
         // Scoped invalidation: only a change at/next to this network's
-        // footprint rebuilds it. The age limit is a backstop for chunk
-        // loads and capability-only changes, which record no change.
+        // footprint rebuilds it. Chunk unload/load records no block
+        // change, so the cached route is re-checked against live
+        // chunk state: a route segment that unloaded (or a frontier
+        // chunk that loaded) rebuilds instead of transferring
+        // through an unloaded pipe. The age limit stays as a
+        // backstop for capability-only changes.
         if (cached == null || now - cached.time() > 100 || now < cached.time()
-                || PipeNetwork.stale(level, cached.search(), cached.seq())) {
+                || PipeNetwork.stale(level, cached.search(), cached.seq())
+                || PipeNetwork.chunkStateChanged(level, cached.search())) {
             cached = new Cached(PipeNetwork.find(level, worldPosition, resource),
                 PipeNetwork.seq(), now);
             cache.put(resource, cached);

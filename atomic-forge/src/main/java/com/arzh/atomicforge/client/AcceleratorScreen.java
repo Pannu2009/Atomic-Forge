@@ -98,11 +98,13 @@ public class AcceleratorScreen extends AbstractContainerScreen<AcceleratorMenu> 
         int ring = d.get(6);
         int hgt = d.get(34);
         String size = ring == 0 ? "No structure"
-            : ring + "x" + ring + "x" + hgt + "  " + d.get(35) + " coils  "
-                + String.format(java.util.Locale.ROOT, "%.2fx", d.get(36) / 100.0);
-        GuiTheme.text(g, font, size, x, topPos + 23, 120, GuiTheme.CYAN);
-        GuiTheme.right(g, font, d.get(15) + "%", right, topPos + 23,
-            d.get(4) == 1 ? GuiTheme.TEAL : GuiTheme.ORANGE);
+            : ring + "x" + ring + "x" + hgt + "  " + d.get(35) + " coils";
+        GuiTheme.text(g, font, size, x, topPos + 23, 104, GuiTheme.CYAN);
+        // Speed multiplier, labelled. (Progress % already sits on the
+        // progress bar below, so it is not repeated here.)
+        if (ring != 0) GuiTheme.right(g, font,
+            String.format(java.util.Locale.ROOT, "Speed %.2fx", d.get(36) / 100.0),
+            right, topPos + 23, GuiTheme.CYAN);
 
         int energy = GuiEncoding.decodeEnergy(d.get(0), d.get(19));
         int cap = GuiEncoding.decodeEnergy(d.get(1), 0);
@@ -111,35 +113,38 @@ public class AcceleratorScreen extends AbstractContainerScreen<AcceleratorMenu> 
         GuiTheme.bar(g, x, topPos + 45, 166, 4, cap == 0 ? 0 : (double) energy / cap, GuiTheme.CYAN);
 
         int temp = d.get(3) * 1000 + d.get(31);
-        GuiTheme.text(g, font, String.format(java.util.Locale.ROOT, "%.1f bar", d.get(2) / 10.0),
-            x, topPos + 53, 80, GuiTheme.TEXT);
-        GuiTheme.right(g, font, GuiEncoding.compact(temp) + " C" + (temp > 100 ? " slow" : ""),
+        GuiTheme.text(g, font, String.format(java.util.Locale.ROOT,
+                "Pressure %.1f bar", d.get(2) / 10.0),
+            x, topPos + 53, 100, GuiTheme.TEXT);
+        GuiTheme.right(g, font, GuiEncoding.compact(temp) + " C" + (temp > 100 ? " (slow)" : ""),
             right, topPos + 53, temp > 100 ? GuiTheme.ORANGE : GuiTheme.TEXT);
 
-        tank(g, "In", 64, d.get(12), d.get(13), "", GuiTheme.BLUE);
-        tank(g, "Out", 73, d.get(14), d.get(18), "", GuiTheme.TEAL);
-        tank(g, "Cool", 82, d.get(24), d.get(25), " " + d.get(27) + "/s", GuiTheme.CYAN);
-
-        tank(g, "Steam", 91, d.get(32), d.get(33), "", GuiTheme.ORANGE);
+        tank(g, "In", 64, d.get(12), d.get(13), GuiTheme.BLUE);
+        tank(g, "Out", 73, d.get(14), d.get(18), GuiTheme.TEAL);
+        tank(g, "Coolant", 82, d.get(24), d.get(25), GuiTheme.CYAN);
+        tank(g, "Steam", 91, d.get(32), d.get(33), GuiTheme.ORANGE);
         String selected = menu.controller() == null ? ""
             : menu.controller().selectedRecipeId();
         String active = menu.controller() == null ? ""
             : menu.controller().activeRecipeId();
         var selHolder = RecipeCatalog.byId(Minecraft.getInstance().level, selected);
         String req = selHolder == null ? ""
-            : "  " + (int) selHolder.value().requiredPressure() + " bar";
-        GuiTheme.text(g, font, "Recipe  " + pretty(selected) + req, x, topPos + 99, 166, GuiTheme.TEXT);
+            : "  needs " + (int) selHolder.value().requiredPressure() + " bar";
+        GuiTheme.text(g, font, "Recipe: " + pretty(selected) + req, x, topPos + 99, 166, GuiTheme.TEXT);
         String stage = com.arzh.atomicforge.multiblock.FreeSizeLogic.Stage
             .byCode(d.get(37)).label;
         String stageLine = d.get(4) == 1 ? stage
             : stage + " " + d.get(38) + "%"
                 + (d.get(39) > 0 ? "  need " + d.get(39) + " more coils" : "");
         GuiTheme.text(g, font, stageLine, x, topPos + 109, 166, GuiTheme.MUTED);
+        // Compact numbers so the line fits the 166px card instead of
+        // truncating. Steam total is not repeated here: the recipe
+        // line above already states the pressure it needs.
         String preview = selHolder == null
             ? "Ports E" + d.get(7) + "  Item " + d.get(8) + "/" + d.get(9)
                 + "  Fluid " + d.get(10) + "/" + d.get(11)
-            : d.get(21) + " FE/t  " + (d.get(42) / 10.0) + "s  cool "
-                + d.get(43) + "/s  steam " + (d.get(44) * 10) + "mB";
+            : GuiEncoding.compact(d.get(21)) + " FE/t  " + (d.get(42) / 10.0)
+                + "s  Coolant " + GuiEncoding.compact(d.get(43)) + " mB/s";
         GuiTheme.text(g, font, preview, x, topPos + 118, 166, GuiTheme.MUTED);
 
         GuiTheme.bar(g, x, topPos + 128, 166, 11, d.get(16) / 100.0, 0xFF0F766E);
@@ -164,11 +169,14 @@ public class AcceleratorScreen extends AbstractContainerScreen<AcceleratorMenu> 
         GuiTheme.playerSlots(g, leftPos + AcceleratorMenu.PLAYER_X, topPos + AcceleratorMenu.PLAYER_Y);
     }
     private void tank(GuiGraphics g, String label, int dy, int amount, int capacity,
-            String suffix, int colour) {
+            int colour) {
         int a = GuiEncoding.decodeFluid(amount), c = GuiEncoding.decodeFluid(capacity);
-        GuiTheme.text(g, font, label, leftPos + 11, topPos + dy, 28, GuiTheme.MUTED);
-        GuiTheme.bar(g, leftPos + 40, topPos + dy + 1, 36, 6, c == 0 ? 0 : (double) a / c, colour);
-        GuiTheme.right(g, font, GuiEncoding.fluidText(a, c) + suffix, leftPos + 177, topPos + dy, GuiTheme.TEXT);
+        // Label column is wide enough for the full "Coolant" (the old
+        // 28px column forced the truncated "Cool"); the gauge shifts
+        // right and narrows, the amount stays right-aligned.
+        GuiTheme.text(g, font, label, leftPos + 11, topPos + dy, 42, GuiTheme.MUTED);
+        GuiTheme.bar(g, leftPos + 55, topPos + dy + 1, 28, 6, c == 0 ? 0 : (double) a / c, colour);
+        GuiTheme.right(g, font, GuiEncoding.fluidText(a, c), leftPos + 177, topPos + dy, GuiTheme.TEXT);
     }
     @Override protected void renderLabels(GuiGraphics g, int mx, int my) {
         g.drawString(font, title, 8, 5, GuiTheme.TEXT, false);
@@ -195,7 +203,8 @@ public class AcceleratorScreen extends AbstractContainerScreen<AcceleratorMenu> 
                     && my >= ry && my < ry + ROW_H;
                 if (hover) g.fill(lx, ry, lx + LIST_W, ry + ROW_H, 0xFF23506A);
                 boolean picked = h.id().toString().equals(selected);
-                String info = h.value().minWidth() + "w/" + h.value().minCoils() + "c  " + h.value().energyPerTick() + " FE/t  "
+                String info = h.value().minWidth() + " wide, " + h.value().minCoils() + " coils, "
+                    + GuiEncoding.compact(h.value().energyPerTick()) + " FE/t, "
                     + (int) h.value().requiredPressure() + " bar";
                 GuiTheme.text(g, font, pretty(h.id().toString()), lx + 4, ry + 3,
                     LIST_W - 14 - font.width(info), picked ? GuiTheme.TEAL : GuiTheme.TEXT);

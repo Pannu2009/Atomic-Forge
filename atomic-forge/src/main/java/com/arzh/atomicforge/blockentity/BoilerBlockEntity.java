@@ -16,7 +16,9 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 /**
  * Fuel heat boils water (10 mB/t at >=100 C) or scalding_water
- * (20 mB/t at >=80 C) into steam 1:1. Fuel burns down
+ * (20 mB/t at >=80 C) into steam 1:1. Scalding removes 0.25x
+ * the heat per mB (Phase7Logic.boilerHeatFraction), so at twice
+ * the mB/t it cools 0.25 C/t against water's 0.5 C/t. Fuel burns down
  * only while there is something to boil or heat to raise; with
  * an empty input tank the fire is banked (burn time kept).
  * Dry-boil safety: no input -> no steam, temperature drifts
@@ -86,7 +88,7 @@ public class BoilerBlockEntity extends SimpleMachineBlockEntity {
             setChanged();
             return;
         }
-        temperature.cool(scalding?0.25:0.5);
+        temperature.cool(Phase7Logic.boilerCoolPerTick(scalding));
         tankIn.drain(mbPerTick, IFluidHandler.FluidAction.EXECUTE);
         tankOut.fill(new FluidStack(steam, steamOut),
             IFluidHandler.FluidAction.EXECUTE);

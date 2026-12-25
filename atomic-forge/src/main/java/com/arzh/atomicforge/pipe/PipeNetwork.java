@@ -27,8 +27,18 @@ final class PipeNetwork {
      * or over-limit neighbours). A later change at or next to the
      * footprint is exactly what can change this result, so cache
      * invalidation is scoped to it instead of global.
+     *
+     * <p>{@code route} is the visited pipe path itself and
+     * {@code unloaded} the frontier positions that were in unloaded
+     * chunks when the search ran. Chunk unload/load records no block
+     * change, so {@link #chunkStateChanged} compares both sets
+     * against the live chunk state before a cached result is reused:
+     * a route segment that has since unloaded (audit item 9) or a
+     * frontier chunk that has since loaded both force a rebuild
+     * instead of transferring through, or missing, that chunk.
      */
-    record Search(List<Target> targets, Set<Long> footprint) {}
+    record Search(List<Target> targets, Set<Long> footprint,
+            Set<Long> route, Set<Long> unloaded) {}
 
     private static final PipeLogic.ChangeLog CHANGES = new PipeLogic.ChangeLog();
 
@@ -45,14 +55,32 @@ final class PipeNetwork {
             search.footprint(), sinceSeq);
     }
 
+    /**
+     * True when chunk loading no longer matches the cached search:
+     * any pipe on the visited route is now in an unloaded chunk, or
+     * any frontier position that was unloaded has since loaded.
+     * Checking {@code isLoaded} never loads a chunk. The route is
+     * bounded by the pipe limit, so this stays cheap per move.
+     */
+    static boolean chunkStateChanged(Level level, Search search) {
+        for (long packed : search.route())
+            if (!level.isLoaded(BlockPos.of(packed))) return true;
+        for (long packed : search.unloaded())
+            if (level.isLoaded(BlockPos.of(packed))) return true;
+        return false;
+    }
+
     static Search find(Level level, BlockPos start, Resource resource) {
         Map<String, Target> targets = new HashMap<>();
         Set<Long> footprint = new HashSet<>();
+        Set<Long> route = new HashSet<>();
+        Set<Long> unloaded = new HashSet<>();
         Map<BlockPos, Integer> seen = new HashMap<>();
         ArrayDeque<BlockPos> queue = new ArrayDeque<>();
         seen.put(start, 0);
         queue.add(start);
         footprint.add(start.asLong());
+        route.add(start.asLong());
         int limit = PipeConfig.MAX_PIPES.get();
         while (!queue.isEmpty()) {
             BlockPos pos = queue.poll();
@@ -63,7 +91,10 @@ final class PipeNetwork {
                 if (state.getValue(PipeBlock.SIDES.get(d)) != PipeSide.LINK) continue;
                 BlockPos next = pos.relative(d);
                 footprint.add(next.asLong());
-                if (!level.isLoaded(next)) continue;
+                if (!level.isLoaded(next)) {
+                    unloaded.add(next.asLong());
+                    continue;
+                }
                 BlockState other = level.getBlockState(next);
                 if (other.getBlock() instanceof PipeBlock pipe) {
                     // Transit needs LINK on both ends of the joint. A
@@ -75,6 +106,7 @@ final class PipeNetwork {
                     if (through && pipe.kind.carries(resource)
                             && seen.size() < limit && !seen.containsKey(next)) {
                         seen.put(next, distance + 1);
+                        route.add(next.asLong());
                         queue.add(next);
                     }
                 } else if (!other.isAir()) {
@@ -86,7 +118,8 @@ final class PipeNetwork {
                 }
             }
         }
-        return new Search(new ArrayList<>(targets.values()), footprint);
+        return new Search(new ArrayList<>(targets.values()), footprint,
+            route, unloaded);
     }
 
     private PipeNetwork() {}

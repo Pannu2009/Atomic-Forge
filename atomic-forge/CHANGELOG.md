@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.1
+- Bug-fix patch: complete shell required (no holes/open walls), strict clear interior, lazy bounded validation candidates, unloaded distant chunks no longer block smaller builds, non-player interior changes revalidate.
+- Distinct pipe textures (item cube/green, fluid droplet/blue, energy bolt/yellow, universal combined/violet); machine model see-through gaps fixed.
+- Jade duplicate tanks fixed (4 unique controller tanks); fluid validity matches routing; input remainder removable during processing; datapack-reload fluid refund; recipe temperature minimum enforced.
+- Lava Heat Generator passive: adjacent lava source sides generate FE without consumption, stacks with tank mode; rates documented consistently.
+- Chiller/Cooling Tank progress survives reload; pipe cache invalidates on chunk unload; boiler scalding ratio consistent.
+- Coolant is a static cold-water fill inside the chamber only; steam fog clamped inside; hologram cache eviction; GUI labels cleaned (In/Out/Coolant/Steam, Speed x).
+
 ## 1.1.0
 - Free-size accelerator: width 7-64 (config cap, 128 future max after performance testing), height 5-32, frame on all 12 edges, coils in shell, interior clear, glass optional, ports/controller any wall.
 - Speed sqrt(coils/19) min 1x; FE/t base x speed^1.5; coolant 50 mB/s x speed; steam total fixed; pressure fixed per recipe.

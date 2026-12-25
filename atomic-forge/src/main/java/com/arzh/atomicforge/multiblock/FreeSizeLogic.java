@@ -1,13 +1,19 @@
 package com.arzh.atomicforge.multiblock;
 import java.util.ArrayList;
-import java.util.Comparator;
+import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.Set;
+import java.util.TreeSet;
 /** Pure free-size accelerator math (no Minecraft classes, unit-tested).
  *  Square footprint, independent height. Local frame: x,z in [0,width),
  *  y in [0,height), controller on the south wall (z=width-1) at
- *  (left, down). Frame is required on all 12 box edges; coils may sit
- *  anywhere in the shell (walls/floor/roof); glass is optional and shell
- *  cells may be open; the interior volume must stay clear. */
+ *  (left, down). Frame is required on all 12 box edges. The shell must
+ *  be complete with no air holes: every shell cell is frame, coil,
+ *  port (walls), glass or the controller. Glass is optional only in
+ *  that another valid shell block may fill the cell instead of glass;
+ *  an open/air shell cell is invalid. The interior must be strict air. */
 public final class FreeSizeLogic {
     public static final int MIN_WIDTH = 7;
     public static final int DEFAULT_MAX_WIDTH = 64;
@@ -65,30 +71,162 @@ public final class FreeSizeLogic {
         return (y == 0 || y == h - 1) ? CellKind.SHELL_FLOOR_ROOF : CellKind.SHELL_WALL;
     }
 
-    /** All dimension combinations from frame distances found around the
+    /** Hard cap for the materialising {@link #candidates} helper.
+     *  Validation itself must use {@link #candidateIterator}: with
+     *  frame blocks at every scanned distance the full combination
+     *  count reaches millions (audit item 1), so it is generated
+     *  lazily, one candidate at a time, in priority order. */
+    public static final int MAX_MATERIALIZED_CANDIDATES = 4096;
+
+    /** Lazy candidate boxes from frame distances found around the
      *  controller, largest first (a smaller box nested in a larger one
-     *  must never qualify instead), preferring the previously formed
-     *  dimensions on ties so live edits do not flip the box. */
+     *  must never qualify instead), then tallest, then left/down
+     *  ascending -- exactly the old materialised sort order (its
+     *  prev-size tiebreak could never distinguish boxes of equal
+     *  width and height, so prevWidth/prevHeight are retained only
+     *  for call-site compatibility). Memory is bounded by the
+     *  distance lists themselves (at most one entry per scanned
+     *  block) plus one width's left/right pairs and the height
+     *  pairs (height range is at most 5..32); the Cartesian product
+     *  is never built. */
+    public static CandidateIterator candidateIterator(
+            List<Integer> lefts, List<Integer> rights,
+            List<Integer> downs, List<Integer> ups,
+            int minWidth, int maxWidth, int minHeight, int maxHeight,
+            int prevWidth, int prevHeight) {
+        return new CandidateIterator(lefts, rights, downs, ups,
+            minWidth, maxWidth, minHeight, maxHeight);
+    }
+
+    /** Materialised candidates, truncated at
+     *  {@link #MAX_MATERIALIZED_CANDIDATES}. Kept for tests/tools;
+     *  structure validation uses the lazy iterator so a frame-dense
+     *  scan can never allocate the full combination list. */
     public static List<Dims> candidates(List<Integer> lefts, List<Integer> rights,
             List<Integer> downs, List<Integer> ups,
             int minWidth, int maxWidth, int minHeight, int maxHeight,
             int prevWidth, int prevHeight) {
         List<Dims> out = new ArrayList<>();
-        for (int l : lefts) for (int r : rights) {
-            int w = l + r + 1;
-            if (w < minWidth || w > maxWidth) continue;
-            for (int dn : downs) for (int up : ups) {
-                int h = dn + up + 1;
-                if (h < minHeight || h > maxHeight) continue;
-                out.add(new Dims(l, r, dn, up));
+        CandidateIterator it = candidateIterator(lefts, rights, downs, ups,
+            minWidth, maxWidth, minHeight, maxHeight, prevWidth, prevHeight);
+        while (it.hasNext() && out.size() < MAX_MATERIALIZED_CANDIDATES)
+            out.add(it.next());
+        return out;
+    }
+
+    /** One-at-a-time candidate generator; see
+     *  {@link #candidateIterator} for ordering and bounds. */
+    public static final class CandidateIterator implements Iterator<Dims> {
+        private final int[] lefts;
+        private final Set<Integer> rights;
+        private final int minWidth;
+        // Height groups, tallest first: each entry is
+        // {height, down0, up0, down1, up1, ...}, downs ascending.
+        private final List<int[]> heightGroups = new ArrayList<>();
+        private int width;
+        private List<int[]> widthPairs = List.of(); // {left, right}, left asc
+        private int widthPairIndex;
+        private int heightGroupIndex;
+        private int heightPairIndex;
+        private Dims lookahead;
+
+        private CandidateIterator(List<Integer> leftsIn, List<Integer> rightsIn,
+                List<Integer> downsIn, List<Integer> upsIn,
+                int minWidth, int maxWidth, int minHeight, int maxHeight) {
+            this.minWidth = minWidth;
+            this.lefts = normalized(leftsIn, maxWidth);
+            this.rights = new HashSet<>();
+            for (int r : normalized(rightsIn, maxWidth)) rights.add(r);
+            int[] downs = normalized(downsIn, maxHeight);
+            Set<Integer> ups = new HashSet<>();
+            for (int u : normalized(upsIn, maxHeight)) ups.add(u);
+            for (int h = maxHeight; h >= minHeight; h--) {
+                List<Integer> group = new ArrayList<>();
+                group.add(h);
+                for (int dn : downs) {
+                    int up = h - 1 - dn;
+                    if (up >= 1 && ups.contains(up)) {
+                        group.add(dn);
+                        group.add(up);
+                    }
+                }
+                if (group.size() > 1)
+                    heightGroups.add(group.stream()
+                        .mapToInt(Integer::intValue).toArray());
+            }
+            width = maxWidth + 1;
+            advanceWidth();
+            lookahead = computeNext();
+        }
+
+        /** Sorted unique distances in [1, max], so duplicate or
+         *  out-of-range scan entries cannot grow the state. */
+        private static int[] normalized(List<Integer> in, int max) {
+            TreeSet<Integer> set = new TreeSet<>();
+            if (in != null)
+                for (Integer v : in)
+                    if (v != null && v >= 1 && v <= max) set.add(v);
+            return set.stream().mapToInt(Integer::intValue).toArray();
+        }
+
+        /** Move to the next smaller width that has at least one
+         *  left/right pair; pairs for one width only are held. */
+        private void advanceWidth() {
+            widthPairs = List.of();
+            widthPairIndex = 0;
+            heightGroupIndex = 0;
+            heightPairIndex = 0;
+            while (--width >= minWidth) {
+                List<int[]> pairs = new ArrayList<>();
+                for (int l : lefts) {
+                    int r = width - 1 - l;
+                    if (r >= 1 && rights.contains(r))
+                        pairs.add(new int[]{l, r});
+                }
+                if (!pairs.isEmpty() && !heightGroups.isEmpty()) {
+                    widthPairs = pairs;
+                    return;
+                }
             }
         }
-        out.sort(Comparator
-            .comparingInt(Dims::width).reversed()
-            .thenComparing(Comparator.comparingInt(Dims::height).reversed())
-            .thenComparingInt(d -> Math.abs(d.width() - prevWidth)
-                + Math.abs(d.height() - prevHeight)));
-        return out;
+
+        private Dims computeNext() {
+            // Order: width desc, height desc, left asc, down asc.
+            while (width >= minWidth) {
+                if (heightGroupIndex >= heightGroups.size()) {
+                    advanceWidth();
+                    continue;
+                }
+                if (widthPairIndex >= widthPairs.size()) {
+                    heightGroupIndex++;
+                    widthPairIndex = 0;
+                    heightPairIndex = 0;
+                    continue;
+                }
+                int[] group = heightGroups.get(heightGroupIndex);
+                int pairCount = (group.length - 1) / 2;
+                if (heightPairIndex >= pairCount) {
+                    widthPairIndex++;
+                    heightPairIndex = 0;
+                    continue;
+                }
+                int[] wp = widthPairs.get(widthPairIndex);
+                int dn = group[1 + heightPairIndex * 2];
+                int up = group[2 + heightPairIndex * 2];
+                heightPairIndex++;
+                return new Dims(wp[0], wp[1], dn, up);
+            }
+            return null;
+        }
+
+        @Override public boolean hasNext() { return lookahead != null; }
+
+        @Override public Dims next() {
+            if (lookahead == null) throw new NoSuchElementException();
+            Dims out = lookahead;
+            lookahead = computeNext();
+            return out;
+        }
     }
 
     /** Progress multiplier: sqrt(coils/base), minimum 1x. */

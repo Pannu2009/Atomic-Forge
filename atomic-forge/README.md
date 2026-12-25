@@ -8,7 +8,7 @@ Standalone NeoForge 1.21.1 technology mod. Particle accelerator transmutation, t
 - Optional: JEI, Patchouli (guide book + Visualize hologram), Jade (tooltips), Almost Unified (see below; not a dependency)
 
 ## Accelerator
-- Free-size accelerator: square width 7-64 (config cap; 128 future config max after performance testing), height 5-32, frame on all 12 box edges, coils anywhere in shell (walls/floor/roof), interior clear, Atomic Glass optional/open shell allowed, ports/controller in any wall not on a frame edge. Classic 7x7x5 / 11x11x7 / 16x16x9 builds still form.
+- Free-size accelerator: square width 7-64 (config cap; 128 future config max after performance testing), height 5-32, frame on all 12 box edges, coils anywhere in shell (walls/floor/roof), interior clear, Atomic Glass optional but shell must be complete, no holes, ports/controller in any wall not on a frame edge. Classic 7x7x5 / 11x11x7 / 16x16x9 builds still form.
 - Minimum 12 coils to form by default (config freeSize.minCoils); ports do not count as coils. GUI shows measured width/height/coils/speed, validation stage and operating preview.
 - Ports: energy, item in/out, fluid in/out (any non-corner coil cell)
 - Build preview: Patchouli Visualize hologram from the guide book ring pages.

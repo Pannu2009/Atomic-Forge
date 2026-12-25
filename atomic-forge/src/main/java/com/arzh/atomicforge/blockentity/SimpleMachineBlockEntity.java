@@ -55,6 +55,11 @@ public abstract class SimpleMachineBlockEntity extends BlockEntity
     public final TemperatureState temperature;
     protected int progress = 0, progressMax = 0;
     protected int rateDisplay = 0; // FE/t or mB/t, for the GUI line
+    // Identity of the fluid the current progress belongs to
+    // (chiller / cooling tank). Persisted with progress: if it
+    // were transient, the first tick after a reload would see
+    // the loaded input fluid as a "change" and wipe progress.
+    protected String lastInputFluid = "";
     protected Phase7Logic.Status status = Phase7Logic.Status.IDLE;
     private final int[] guiCache = new int[13];
     private int lastSyncHash = Integer.MIN_VALUE;
@@ -115,6 +120,26 @@ public abstract class SimpleMachineBlockEntity extends BlockEntity
     /** One server tick of machine logic. Set status + rateDisplay. */
     protected abstract void machineTick(Level level, BlockPos pos,
             BlockState state);
+    /**
+     * Call at the top of machineTick in batch machines whose
+     * recipe depends on the input fluid: a real fluid change
+     * (water -> cold_water, tank emptied, ...) restarts the
+     * batch, while the same fluid across a reload keeps the
+     * saved progress (lastInputFluid is persisted, and legacy
+     * saves without it initialise from the loaded tank).
+     */
+    protected final void trackInputFluid() {
+        String fid = loadedInputFluidId();
+        if (!fid.equals(lastInputFluid)) {
+            lastInputFluid = fid;
+            progress = 0;
+        }
+    }
+    private String loadedInputFluidId() {
+        return tankIn.getFluid().isEmpty() ? ""
+            : net.minecraft.core.registries.BuiltInRegistries.FLUID
+                .getKey(tankIn.getFluid().getFluid()).toString();
+    }
     /** Ticker target wired in each block class. */
     public final void serverTick(Level level, BlockPos pos,
             BlockState state) {
@@ -241,6 +266,7 @@ public abstract class SimpleMachineBlockEntity extends BlockEntity
     // ---- sync + NBT ----
     private void syncIfChanged(Level level, BlockPos pos, BlockState state) {
         int h = status.ordinal() * 31 + progressPercent() * 17
+            + rateDisplay * 13
             + energy.getEnergyStored() / 100
             + tankIn.getFluidAmount() / 100 + tankAux.getFluidAmount() / 100
             + tankOut.getFluidAmount() / 100
@@ -265,6 +291,7 @@ public abstract class SimpleMachineBlockEntity extends BlockEntity
         t.put("inv", inventory.serializeNBT(p));
         t.putInt("progress", progress);
         t.putInt("progressMax", progressMax);
+        t.putString("lastInputFluid", lastInputFluid);
         t.putDouble("temperature", temperature.current());
         t.putString("status", status.name());
         saveExtra(t, p);
@@ -284,6 +311,14 @@ public abstract class SimpleMachineBlockEntity extends BlockEntity
         if(t.contains("progress")) progress=Math.max(0,t.getInt("progress"));
         if(t.contains("progressMax")) progressMax=Math.max(0,t.getInt("progressMax"));
         if(progressMax>0)progress=Math.min(progress,progressMax);
+        // Persisted alongside progress (see trackInputFluid).
+        // Legacy saves and the partial update tag lack the key:
+        // adopt the loaded tank's fluid as the identity WITHOUT
+        // resetting the saved progress.
+        if (t.contains("lastInputFluid"))
+            lastInputFluid = t.getString("lastInputFluid");
+        else if (t.contains("tankIn"))
+            lastInputFluid = loadedInputFluidId();
         if (t.contains("temperature"))
             temperature.set(t.getDouble("temperature"));
         try {

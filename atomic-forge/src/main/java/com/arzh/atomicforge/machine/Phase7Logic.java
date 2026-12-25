@@ -34,9 +34,19 @@ public final class Phase7Logic {
     public static final int COOLANT_11_MB_PER_SEC = 100;
     public static final int COOLANT_16_MB_PER_SEC = 200;
     public static int coolantPerSec(int ring){return ring>=16?200:ring>=11?100:50;}
-    public static double boilerHeatFraction(boolean scalding){return scalding?15.0/80.0:1.0;}
-    // Cooling tank: cold_water + 1 crushed_ice -> ice_water.
-    public static final int COOLING_TICKS = 24;      // per 1000 mB
+    /**
+     * Heat removed per mB boiled, relative to water (= 1.0).
+     * Scalding water removes 0.25x as much heat per mB; it boils
+     * at twice the mB/t, so its per-tick cooling is 0.5x water's
+     * (see boilerCoolPerTick). This is the single source for that
+     * ratio: BoilerBlockEntity derives its cooling from here.
+     */
+    public static final double BOILER_SCALDING_HEAT_FRACTION = 0.25;
+    public static double boilerHeatFraction(boolean scalding) {
+        return scalding ? BOILER_SCALDING_HEAT_FRACTION : 1.0;
+    }
+    // Cooling tank: 250 mB water->cold or cold->ice per crushed ice.
+    public static final int COOLING_TICKS = 24;      // per 250 mB
     public static final int COOLING_MB = 250;
     // Ice crusher: FE + ice block -> crushed_ice items.
     public static final int CRUSHER_FE_PER_TICK = 50;
@@ -48,16 +58,50 @@ public final class Phase7Logic {
     public static final double BOILER_MIN_TEMP_WATER = 100.0;
     public static final double BOILER_MIN_TEMP_SCALDING = 80.0;
     public static final double BOILER_MAX_TEMP = 300.0;
+    /** Temperature removed per tick while boiling water. */
+    public static final double BOILER_WATER_COOL_PER_TICK = 0.5;
+    /**
+     * Temperature removed per tick while boiling: water 0.5 C/t
+     * (10 mB/t), scalding 0.25 C/t (20 mB/t at 0.25x heat per mB).
+     * Derived from the mB rates and boilerHeatFraction so the
+     * helper, the constants and the boiler can never disagree.
+     */
+    public static double boilerCoolPerTick(boolean scalding) {
+        int mbPerTick = scalding ? BOILER_SCALDING_MB_PER_TICK
+            : BOILER_WATER_MB_PER_TICK;
+        return BOILER_WATER_COOL_PER_TICK * boilerHeatFraction(scalding)
+            * mbPerTick / BOILER_WATER_MB_PER_TICK;
+    }
     // Steam pipe: buffer transfer to neighbours.
     // Water pump: FE + adjacent water source -> tank, then push out.
     public static final int PUMP_FE_PER_TICK = 50;
     public static final int PUMP_MB_PER_TICK = 100;
     public static final int PUMP_PUSH_MB_PER_TICK = 200;
-    // Lava heat generator: lava -> FE, waste heat scalds water.
+    // Lava heat generator, two stacking modes (waste heat scalds
+    // water in either):
+    //  - Tank mode: burns tank lava at 100 FE/t, 1 mB per 2 ticks
+    //    = 200 FE/mB, so one bucket is 200,000 FE over 100 s.
+    //  - Passive mode: each adjacent lava SOURCE block (any of the
+    //    6 sides, flowing lava does not count) adds 10 FE/t and is
+    //    never consumed, so 1-6 sides give 10-60 FE/t for free.
+    // Both together: 110-160 FE/t. The GUI rate line shows the
+    // current total (passive + tank when tank lava is present).
     public static final int LAVA_FE_PER_TICK = 100;
     public static final int LAVA_MB_PER_CYCLE = 1;    // every N ticks
-    public static final int LAVA_TICKS_PER_MB = 2;    // = 120 FE/mB
+    public static final int LAVA_TICKS_PER_MB = 2;    // = 200 FE/mB
+    public static final int LAVA_PASSIVE_FE_PER_TICK_PER_SIDE = 10;
     public static final int LAVA_PUSH_FE_PER_TICK = 500;
+    /** Passive FE/t for a count of adjacent lava source sides. */
+    public static int lavaPassiveFePerTick(int lavaSourceSides) {
+        return Math.max(0, Math.min(6, lavaSourceSides))
+            * LAVA_PASSIVE_FE_PER_TICK_PER_SIDE;
+    }
+    /** Total FE/t: passive sides plus tank mode when it has lava. */
+    public static int lavaFePerTick(int lavaSourceSides,
+            boolean tankMode) {
+        return lavaPassiveFePerTick(lavaSourceSides)
+            + (tankMode ? LAVA_FE_PER_TICK : 0);
+    }
     public static final int SCALD_MB_PER_TICK = 10;
     /** Crushed ice yield, or 0 if the stack is not crushable. */
     public static int crushYield(ItemStack stack) {

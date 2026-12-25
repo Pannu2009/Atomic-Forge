@@ -110,6 +110,12 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
     private String activeConsumed = ""; // "itemId=count;..." snapshot
     private String activeFluidId = "";
     private int activeFluidAmount = 0;
+    // Consumed fluid owed back after a datapack reload removed the
+    // active recipe but the destination tank could not take it all
+    // (full, or holding another fluid). "fluidId=amount;..." like
+    // activeConsumed; persisted in NBT and retried every server tick
+    // until each entry fits, so the refund is never silently deleted.
+    private String pendingFluidRefunds = "";
     private int progressTicks = 0;
     private ProcessingLogic.Detail detail = ProcessingLogic.Detail.INVALID;
     private final int[] guiCache = new int[GuiEncoding.COUNT];
@@ -174,33 +180,52 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
     private boolean coolantAppliedThisTick = false;
     private boolean idleCoolingActive = false;
     private void playSound(net.minecraft.sounds.SoundEvent s,float vol,float pitch){if(level!=null&&!level.isClientSide&&AtomicForgeConfig.ENABLE_SOUNDS.get())level.playSound(null,worldPosition,s,SoundSource.BLOCKS,vol,pitch);}
-    /** Fluid input routing: cold/ice -> coolant tank, else recipe tank. */
+    /**
+     * Fluid input view, tanks [recipe input, coolant, steam]. Fill is
+     * routed by fluid type: steam -> steam tank (pressure = steam,
+     * 100 mB = 1 bar), cold/ice -> coolant tank, water -> recipe input
+     * tank, anything else rejected (no permanent jam).
+     * {@code isFluidValid} mirrors that routing exactly, so a fluid the
+     * predicate accepts is one fill will actually route to that tank.
+     */
     public IFluidHandler fluidInputHandler() {
         return new IFluidHandler() {
             public int getTanks(){return 3;}
-            public FluidStack getFluidInTank(int t){return t==0?state.inputTank.getFluid():t==1?coolantTank.getFluid():steamTank.getFluid();}
-            public int getTankCapacity(int t){return t==0?state.inputTank.getCapacity():t==1?coolantTank.getCapacity():steamTank.getCapacity();}
-            public boolean isFluidValid(int t,FluidStack f){return t==0?!coolantTank.isFluidValid(f)&&!steamTank.isFluidValid(f):t==1?coolantTank.isFluidValid(f):steamTank.isFluidValid(f);}
+            public FluidStack getFluidInTank(int t){return t==0?state.inputTank.getFluid():t==1?coolantTank.getFluid():t==2?steamTank.getFluid():FluidStack.EMPTY;}
+            public int getTankCapacity(int t){return t==0?state.inputTank.getCapacity():t==1?coolantTank.getCapacity():t==2?steamTank.getCapacity():0;}
+            public boolean isFluidValid(int t,FluidStack f){
+                if(f==null||f.isEmpty()) return false;
+                return t==0?f.getFluid()==net.minecraft.world.level.material.Fluids.WATER&&state.inputTank.isFluidValid(f)
+                    :t==1?coolantTank.isFluidValid(f)
+                    :t==2?steamTank.isFluidValid(f):false;}
             public int fill(FluidStack f,FluidAction a){
-                if(!isTransferActive()) return 0;
-                boolean gradeOk = true; // cold or ice at any size; ice cools harder
-                if(coolantTank.isFluidValid(f)&&!gradeOk) return 0;
-                if(!steamTank.isFluidValid(f)&&!coolantTank.isFluidValid(f)&&f.getFluid()!=net.minecraft.world.level.material.Fluids.WATER) return 0; // recipe tank: water only, no permanent jam
-                int n = steamTank.isFluidValid(f)?steamTank.fill(f,a):coolantTank.isFluidValid(f)?coolantTank.fill(f,a):state.inputTank.fill(f,a); if(a.execute()&&n>0) syncSteamPressure();
-                if(a.execute()&&n>0) markTransferChanged(); return n;}
+                if(!isTransferActive()||f==null||f.isEmpty()) return 0;
+                int n = steamTank.isFluidValid(f)?steamTank.fill(f,a)
+                    :coolantTank.isFluidValid(f)?coolantTank.fill(f,a)
+                    :f.getFluid()==net.minecraft.world.level.material.Fluids.WATER?state.inputTank.fill(f,a):0;
+                if(a.execute()&&n>0){syncSteamPressure();markTransferChanged();}
+                return n;}
             public FluidStack drain(FluidStack f,FluidAction a){return FluidStack.EMPTY;}
             public FluidStack drain(int m,FluidAction a){return FluidStack.EMPTY;}
         };
     }
 
+    /**
+     * Fluid output view, tanks [recipe output, coolant, steam] — the
+     * coolant/steam tanks are the same physical tanks as in the input
+     * view, which is why the combined controller capability
+     * (PortHandlers.controllerFluids) de-duplicates to four tanks
+     * instead of concatenating these two views. Drain-only: fill is
+     * always rejected and {@code isFluidValid} says so.
+     */
     public IFluidHandler fluidOutputHandler(){return new IFluidHandler(){
       public int getTanks(){return 3;}
-      public FluidStack getFluidInTank(int t){return t==0?state.outputTank.getFluid():t==1?coolantTank.getFluid():steamTank.getFluid();}
-      public int getTankCapacity(int t){return t==0?state.outputTank.getCapacity():t==1?coolantTank.getCapacity():steamTank.getCapacity();}
+      public FluidStack getFluidInTank(int t){return t==0?state.outputTank.getFluid():t==1?coolantTank.getFluid():t==2?steamTank.getFluid():FluidStack.EMPTY;}
+      public int getTankCapacity(int t){return t==0?state.outputTank.getCapacity():t==1?coolantTank.getCapacity():t==2?steamTank.getCapacity():0;}
       public boolean isFluidValid(int t,FluidStack f){return false;}
       public int fill(FluidStack f,FluidAction a){return 0;}
-      public FluidStack drain(FluidStack f,FluidAction a){if(!isTransferActive())return FluidStack.EMPTY;FluidStack o=state.outputTank.drain(f,a);if(o.isEmpty())o=coolantTank.drain(f,a);if(o.isEmpty())o=steamTank.drain(f,a);syncSteamPressure();if(a.execute()&&!o.isEmpty())markTransferChanged();return o;}
-      public FluidStack drain(int m,FluidAction a){if(!isTransferActive()||m<=0)return FluidStack.EMPTY;FluidStack o=state.outputTank.drain(m,a);if(o.isEmpty())o=coolantTank.drain(m,a);if(o.isEmpty())o=steamTank.drain(m,a);syncSteamPressure();if(a.execute()&&!o.isEmpty())markTransferChanged();return o;}
+      public FluidStack drain(FluidStack f,FluidAction a){if(!isTransferActive()||f==null||f.isEmpty())return FluidStack.EMPTY;FluidStack o=state.outputTank.drain(f,a);if(o.isEmpty())o=coolantTank.drain(f,a);if(o.isEmpty())o=steamTank.drain(f,a);if(a.execute()&&!o.isEmpty()){syncSteamPressure();markTransferChanged();}return o;}
+      public FluidStack drain(int m,FluidAction a){if(!isTransferActive()||m<=0)return FluidStack.EMPTY;FluidStack o=state.outputTank.drain(m,a);if(o.isEmpty())o=coolantTank.drain(m,a);if(o.isEmpty())o=steamTank.drain(m,a);if(a.execute()&&!o.isEmpty()){syncSteamPressure();markTransferChanged();}return o;}
     };}
     public AcceleratorControllerBlockEntity(BlockPos pos, BlockState state) {
         super(ModRegistries.CONTROLLER_BE.get(), pos, state,
@@ -232,11 +257,14 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         markDirtyNow();
     }
     public ProcessingLogic.Detail detail() { return detail; }
-    /** Input stacks matching the active recipe cannot be pulled out
-     *  mid-process (consumed inputs are already held by the recipe). */
+    /** Input stacks are never locked. The running recipe's inputs were
+     *  consumed out of the slots into its snapshot at start, so anything
+     *  still in an input slot is extra the player put there and must be
+     *  removable mid-process — via the GUI (menu mayPickup), the item
+     *  input port, and the direct controller capability alike. The
+     *  consumed snapshot is unaffected by taking the remainder. */
     public boolean isInputLocked(ItemStack stack) {
-        TransmutationRecipe r = activeRecipe();
-        return r != null && r.input().matches(stack);
+        return false;
     }
     public int progressPercent() {
         TransmutationRecipe r = activeRecipe();
@@ -395,9 +423,93 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
                 worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5, stack);
     }
     private void dropFluidBuckets(FluidStack fluid) { /* fluids lost on break: no free buckets */ }
+    /**
+     * Return {@code amount} mB of a consumed fluid to its tank: steam
+     * to the steam tank, cold/ice to the coolant tank, anything else
+     * back to the recipe input tank it was consumed from. Returns the
+     * remainder that did not fit (full tank, another fluid in the way,
+     * or the fluid id no longer resolves) so the caller can keep it as
+     * a pending refund instead of deleting it.
+     */
+    private int tryReturnFluid(String fluidId, int amount) {
+        if (amount <= 0) return 0;
+        ResourceLocation rl = ResourceLocation.tryParse(fluidId);
+        if (rl == null) return amount;
+        var fluid = BuiltInRegistries.FLUID.getOptional(rl).orElse(null);
+        if (fluid == null
+                || fluid == net.minecraft.world.level.material.Fluids.EMPTY)
+            return amount;
+        FluidStack stack = new FluidStack(fluid, amount);
+        FluidTank tank = steamTank.isFluidValid(stack) ? steamTank
+            : coolantTank.isFluidValid(stack) ? coolantTank
+            : state.inputTank;
+        int filled = tank.fill(stack, IFluidHandler.FluidAction.EXECUTE);
+        if (filled > 0 && tank == steamTank) syncSteamPressure();
+        return amount - Math.max(0, Math.min(amount, filled));
+    }
+    /** Record (merging by fluid id) a fluid refund still owed. */
+    private void addPendingFluidRefund(String fluidId, int amount) {
+        if (amount <= 0 || fluidId == null || fluidId.isEmpty()) return;
+        StringBuilder out = new StringBuilder();
+        boolean merged = false;
+        for (String part : pendingFluidRefunds.split(";")) {
+            if (part.isBlank()) continue;
+            int eq = part.lastIndexOf('=');
+            if (eq <= 0) continue;
+            String id = part.substring(0, eq);
+            int n; try { n = Integer.parseInt(part.substring(eq + 1)); }
+            catch (Exception e) { continue; }
+            if (n <= 0) continue;
+            if (id.equals(fluidId)) {
+                n = (int) Math.min(Integer.MAX_VALUE, (long) n + amount);
+                merged = true;
+            }
+            if (out.length() > 0) out.append(';');
+            out.append(id).append('=').append(n);
+        }
+        if (!merged) {
+            if (out.length() > 0) out.append(';');
+            out.append(fluidId).append('=').append(amount);
+        }
+        pendingFluidRefunds = out.toString();
+    }
+    /**
+     * Pay out pending fluid refunds as tank space allows. Called every
+     * server tick; entries that still do not fit stay pending (and
+     * persisted), so a datapack reload can never delete consumed
+     * fluid. Controller break keeps the separate documented policy:
+     * stored fluids are lost, no free buckets.
+     */
+    private void retryPendingFluidRefunds() {
+        if (pendingFluidRefunds.isEmpty()) return;
+        StringBuilder out = new StringBuilder();
+        for (String part : pendingFluidRefunds.split(";")) {
+            if (part.isBlank()) continue;
+            int eq = part.lastIndexOf('=');
+            if (eq <= 0) continue;
+            String id = part.substring(0, eq);
+            int n; try { n = Integer.parseInt(part.substring(eq + 1)); }
+            catch (Exception e) { continue; }
+            if (n <= 0) continue;
+            int remainder = tryReturnFluid(id, n);
+            if (remainder > 0) {
+                if (out.length() > 0) out.append(';');
+                out.append(id).append('=').append(remainder);
+            }
+        }
+        String updated = out.toString();
+        if (!updated.equals(pendingFluidRefunds)) {
+            pendingFluidRefunds = updated;
+            markDirtyNow();
+        }
+    }
     /** Refund the active recipe's consumed snapshot exactly once.
      *  Used on controller break and when a datapack reload removes the
-     *  active recipe, so consumed inputs are never silently lost. */
+     *  active recipe, so consumed inputs are never silently lost.
+     *  On reload ({@code dropDirectly == false}) the consumed fluid —
+     *  any amount, not just whole buckets — goes back to its tank, or
+     *  into the persistent pending refund if it does not fit yet. On
+     *  break the fluid follows the stored-fluid policy (lost). */
     private void refundActive(boolean dropDirectly) {
         for (String part : activeConsumed.split(";")) {
             if (part.isBlank()) continue;
@@ -413,10 +525,20 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
             }
             if (!stack.isEmpty()) drop(stack);
         }
-        if (activeFluidAmount >= 1000 && !activeFluidId.isEmpty()) {
-            var fluid = BuiltInRegistries.FLUID.get(
-                ResourceLocation.parse(activeFluidId));
-            dropFluidBuckets(new FluidStack(fluid, activeFluidAmount));
+        if (activeFluidAmount > 0 && !activeFluidId.isEmpty()) {
+            if (dropDirectly) {
+                // Controller break: same policy as stored tank fluids.
+                ResourceLocation rl =
+                    ResourceLocation.tryParse(activeFluidId);
+                if (rl != null) BuiltInRegistries.FLUID.getOptional(rl)
+                    .ifPresent(fluid -> dropFluidBuckets(
+                        new FluidStack(fluid, activeFluidAmount)));
+            } else {
+                int remainder = tryReturnFluid(activeFluidId,
+                    activeFluidAmount);
+                if (remainder > 0)
+                    addPendingFluidRefund(activeFluidId, remainder);
+            }
         }
         activeRecipeId = ""; activeConsumed = "";
         activeFluidId = ""; activeFluidAmount = 0; progressTicks = 0;
@@ -525,6 +647,10 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
      *  catalogue, only the explicitly selected recipe can start, larger
      *  rings run smaller-ring recipes, and a too-small ring never runs. */
     private boolean processTick() {
+        // Pay any fluid refund still owed from an earlier datapack
+        // reload as soon as its tank has room (before anything else,
+        // so even a paused/unformed controller settles the debt).
+        retryPendingFluidRefunds();
         // Datapack reload removed/disabled the selected recipe: clear it
         // safely instead of running a stale definition.
         if (!selectedRecipeId.isEmpty() && selectedHolder() == null) {
@@ -773,6 +899,13 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         if (!r.gatesMet(formedSize, formedCoils)) return null;
         if (countInput(r) < r.input().count()) return null;
         if (state.pressure.current() < r.requiredPressure()) return null;
+        // Recipe temperature is a minimum chamber temperature (C): the
+        // recipe may not start — and no input is consumed — below it.
+        // Recipes without the field have no temperature gate. Pressure
+        // stays steam-only; this does not change the steam cost.
+        if (r.temperature().isPresent()
+                && state.temperature.current() < r.temperature().get())
+            return null;
         if (state.energy.getEnergyStored() < effectiveEnergy(r)) return null;
         if (r.fluidInput().isPresent()) {
             var f = r.fluidInput().get();
@@ -824,15 +957,25 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
             default -> 0;
         };
     }
-    // ---- Free-size incremental validation (1.1.0) ----
+    // ---- Free-size incremental validation (1.1.0, hardened 1.1.1) ----
     // Candidate boxes are inferred from frame blocks around the
     // controller: corner pillars left/right in its wall and frame
-    // edges below/above it. Each candidate is then checked cell by
-    // cell across ticks (config cap), largest first. Processing and
-    // transfers pause while validating; unloaded chunks pause the
-    // job without force-loading and preserve the prior formed state.
-    private List<FreeSizeLogic.Dims> jobCandidates = List.of();
-    private int jobIndex = 0;
+    // edges below/above it. Candidates are generated lazily, largest
+    // first (audit item 1: the combination list is never built), and
+    // each is checked cell by cell across ticks (config cap).
+    // Processing and transfers pause while validating. A candidate
+    // whose own footprint crosses an unloaded chunk is skipped, not
+    // waited on, so a smaller fully-loaded box can still form
+    // (audit item 2); the decision is deferred until a chunk-load
+    // event (or a slow safety retry) if no loaded candidate forms
+    // and the current formed box was not proven broken. Chunks are
+    // never force-loaded.
+    // Shell rule (collected 1.1.0 hole report): the shell must be
+    // complete -- frame/coil/port/glass/controller, no air holes.
+    // Glass is optional only in that another valid shell block may
+    // fill the cell. Interior must be strict air (audit item 15).
+    private FreeSizeLogic.CandidateIterator jobCandidates;
+    private FreeSizeLogic.Dims jobCurrent;
     private long jobCursor = 0;
     private int jobMatched = 0, jobCoils = 0;
     private boolean jobConflict = false;
@@ -841,6 +984,37 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
     private int bestMatched = 0, bestTotal = 0, bestCoils = 0;
     private boolean jobConflictSeen = false;
     private int validationWaitTicks = 0;
+    /** Frame scan crossed an unloaded chunk: a larger box may exist
+     *  that this scan could not see. */
+    private boolean jobScanIncomplete = false;
+    /** At least one candidate was skipped for an unloaded footprint. */
+    private boolean jobDeferredUnloaded = false;
+    /** The exact currently-formed box was checked and failed, so a
+     *  deferred larger candidate must not keep it alive. */
+    private boolean jobFormedBoxDisproven = false;
+    /** A formation decision is waiting on chunk loads; retried on
+     *  ChunkEvent.Load near the controller, with a slow safety
+     *  retry in case that event is ever missed. */
+    private boolean validationDeferredChunks = false;
+    private long deferredRetryTick = 0;
+    private static final long DEFERRED_RETRY_TICKS = 1200;
+
+    // Bounded integrity check (audit item 3): pistons, explosions,
+    // fluids, commands and other non-player changes have no reliable
+    // per-block event, so a formed box is rescanned incrementally --
+    // at most INTEGRITY_CELLS_PER_TICK cells per tick, starting at
+    // most once per INTEGRITY_INTERVAL_TICKS -- and any mismatch
+    // (shell hole, interior obstruction, coil/component change)
+    // requests a full revalidation. Event listeners for piston and
+    // explosion changes only shorten the detection latency.
+    private static final int INTEGRITY_CELLS_PER_TICK = 1024;
+    private static final int INTEGRITY_INTERVAL_TICKS = 100;
+    private long integrityCursor = -1; // -1 = idle
+    private long integrityNextTick = 0;
+    private int integrityCoils = 0, integrityComponents = 0;
+    private long integrityHash = 0;
+    private long formedComponentHash = 0;
+    private boolean formedComponentHashKnown = false;
 
     private boolean claimedByOther(BlockPos pos) {
         if (level.isLoaded(pos)
@@ -855,8 +1029,59 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         return false;
     }
 
+    /** Non-player block changes at several positions (explosion
+     *  affected blocks, piston travel): one pass over loaded
+     *  controllers, revalidating any whose possible footprint
+     *  contains a changed position. Server side only. */
+    public static void notifyStructureBlocksChanged(Level level,
+            Iterable<BlockPos> positions) {
+        if (level == null || level.isClientSide || positions == null) return;
+        synchronized (LOADED) {
+            LOADED.removeIf(c -> c.isRemoved() || c.level == null);
+            for (AcceleratorControllerBlockEntity c : LOADED) {
+                if (c.level != level
+                        || !c.getBlockState().hasProperty(
+                            HorizontalDirectionalBlock.FACING)) continue;
+                BlockPos o = c.worldPosition;
+                for (BlockPos pos : positions) {
+                    if (StructureBounds.contains(c.facingCode(),
+                            pos.getX() - o.getX(), pos.getY() - o.getY(),
+                            pos.getZ() - o.getZ())) {
+                        c.requestRevalidate();
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    /** A chunk loaded near a controller whose formation decision
+     *  was deferred on unloaded chunks: retry now instead of at the
+     *  slow safety interval. Only sets flags -- the chunk may not
+     *  be FULL yet, and validation itself defers any candidate
+     *  whose footprint is still unloaded, so this cannot deadlock
+     *  or force-load. Server side only. */
+    public static void notifyChunkLoaded(Level level, int chunkX, int chunkZ) {
+        if (level == null || level.isClientSide) return;
+        int centerX = chunkX * 16 + 8, centerZ = chunkZ * 16 + 8;
+        synchronized (LOADED) {
+            LOADED.removeIf(c -> c.isRemoved() || c.level == null);
+            for (AcceleratorControllerBlockEntity c : LOADED) {
+                if (c.level != level || !c.validationDeferredChunks) continue;
+                // Possible footprint reaches at most the 128 config
+                // cap from the controller; ignore distant chunks.
+                if (Math.abs(centerX - c.worldPosition.getX()) > 144
+                        || Math.abs(centerZ - c.worldPosition.getZ()) > 144)
+                    continue;
+                c.validationWaitTicks = 0;
+                c.requestRevalidate();
+            }
+        }
+    }
+
     /** Core calls this every 20 ticks; free-size validation is
-     *  event-driven (block changes / load / GUI open), never a
+     *  event-driven (block changes / load / GUI open) plus the
+     *  bounded integrity scan in tickValidation, never an unbounded
      *  periodic full rescan of a large shell. */
     @Override public void revalidate() {
         if (level == null || level.isClientSide) return;
@@ -871,14 +1096,30 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         if (level == null || level.isClientSide) return;
         if (validationWaitTicks > 0) { validationWaitTicks--; return; }
         if (!validating) {
-            if (!revalidateRequested) return;
+            if (!revalidateRequested) {
+                if (validationDeferredChunks
+                        && level.getGameTime() >= deferredRetryTick) {
+                    revalidateRequested = true;
+                } else {
+                    tickIntegrity();
+                    return;
+                }
+            }
             revalidateRequested = false;
             if (!startValidation()) return; // waiting for chunks / finished invalid
         }
         int budget = Math.max(256, AtomicForgeConfig.VALIDATION_CELLS_PER_TICK.get());
+        // Every candidate consumes at least one budget cell before it
+        // can fail, defer or complete, so candidate transitions per
+        // tick are bounded by the same budget.
         while (budget > 0 && validating) {
-            if (jobIndex >= jobCandidates.size()) { finishInvalid(); return; }
-            FreeSizeLogic.Dims d = jobCandidates.get(jobIndex);
+            if (jobCurrent == null) {
+                if ((jobDeferredUnloaded || jobScanIncomplete)
+                        && !jobFormedBoxDisproven) finishDeferredWaiting();
+                else finishInvalid();
+                return;
+            }
+            FreeSizeLogic.Dims d = jobCurrent;
             long volume = d.volume();
             if (jobCursor >= volume) {
                 if (jobCoils >= AtomicForgeConfig.FREE_MIN_COILS.get() && !jobConflict) {
@@ -905,29 +1146,16 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
             int[] o = AcceleratorLayout.rotate(facingCode(), x - d.left(), z - (w - 1));
             BlockPos pos = worldPosition.offset(o[0], y - d.down(), o[1]);
             if (!level.hasChunkAt(pos)) {
-                // Pause, preserve prior state, retry; never force-load.
-                validationStage = FreeSizeLogic.Stage.WAITING_CHUNKS;
-                validationWaitTicks = 20;
-                jobCursor--; // recheck this cell when chunks return
-                return;
+                // This candidate crosses an unloaded chunk: skip it
+                // and try smaller candidates whose footprints are
+                // loaded. Never force-load, never block on it.
+                jobDeferredUnloaded = true;
+                nextCandidate();
+                continue;
             }
             BlockState st = level.getBlockState(pos);
             FreeSizeLogic.CellKind kind = FreeSizeLogic.kindAt(d, x, y, z);
-            boolean ok = switch (kind) {
-                case CONTROLLER -> pos.equals(worldPosition);
-                case EDGE -> st.is(ModRegistries.STRUCTURAL_FRAME.get());
-                case INTERIOR -> st.isAir() || st.canBeReplaced();
-                case SHELL_WALL -> st.isAir() || st.canBeReplaced()
-                    || st.is(ModRegistries.ATOMIC_GLASS.get())
-                    || ModRegistries.isCoilOrPort(st)
-                    || st.is(ModRegistries.STRUCTURAL_FRAME.get());
-                case SHELL_FLOOR_ROOF -> st.isAir() || st.canBeReplaced()
-                    || st.is(ModRegistries.ATOMIC_GLASS.get())
-                    || st.is(ModRegistries.STRUCTURAL_FRAME.get())
-                    || (st.getBlock() instanceof AcceleratorComponentBlock b
-                        && b.kind() == ComponentKind.COIL);
-            };
-            if (!ok) {
+            if (!cellOk(d, x, y, z, pos, st)) {
                 recordBest(d);
                 nextCandidate();
                 continue;
@@ -944,6 +1172,109 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         }
     }
 
+    /** One cell of a candidate/formed box. Edges are frame only;
+     *  shell walls are glass/coil/port/frame; shell floor/roof are
+     *  glass/coil/frame (ports stay on walls, as before); the
+     *  interior is strict air. No air or replaceable holes anywhere
+     *  in the shell, and no replaceable blocks in the chamber. */
+    private boolean cellOk(FreeSizeLogic.Dims d, int x, int y, int z,
+            BlockPos pos, BlockState st) {
+        return switch (FreeSizeLogic.kindAt(d, x, y, z)) {
+            case CONTROLLER -> pos.equals(worldPosition);
+            case EDGE -> st.is(ModRegistries.STRUCTURAL_FRAME.get());
+            case INTERIOR -> st.isAir();
+            case SHELL_WALL -> st.is(ModRegistries.ATOMIC_GLASS.get())
+                || ModRegistries.isCoilOrPort(st)
+                || st.is(ModRegistries.STRUCTURAL_FRAME.get());
+            case SHELL_FLOOR_ROOF -> st.is(ModRegistries.ATOMIC_GLASS.get())
+                || st.is(ModRegistries.STRUCTURAL_FRAME.get())
+                || (st.getBlock() instanceof AcceleratorComponentBlock b
+                    && b.kind() == ComponentKind.COIL);
+        };
+    }
+
+    /** Incremental rescan of the formed box; see the integrity
+     *  fields above. Runs only while formed and idle, at most
+     *  INTEGRITY_CELLS_PER_TICK cells per tick. An unloaded cell
+     *  aborts the scan and preserves the formed state (the chunk
+     *  load event retries the decision); a loaded mismatch
+     *  requests full revalidation, which unforms or reforms. */
+    private void tickIntegrity() {
+        if (!state.formed || formedSize == 0 || formedHeight == 0
+                || validationStage == FreeSizeLogic.Stage.WAITING_CHUNKS)
+            return;
+        long now = level.getGameTime();
+        if (integrityCursor < 0) {
+            if (now < integrityNextTick) return;
+            integrityCursor = 0;
+            integrityCoils = 0;
+            integrityComponents = 0;
+            integrityHash = 0;
+        }
+        FreeSizeLogic.Dims d = new FreeSizeLogic.Dims(controllerLeft,
+            formedSize - 1 - controllerLeft, controllerDown,
+            formedHeight - 1 - controllerDown);
+        if (d.right() < 1 || d.up() < 1) {
+            integrityCursor = -1;
+            requestRevalidate();
+            return;
+        }
+        int w = d.width();
+        long volume = d.volume();
+        int budget = INTEGRITY_CELLS_PER_TICK;
+        while (budget-- > 0 && integrityCursor < volume) {
+            long idx = integrityCursor;
+            int x = (int) (idx % w);
+            int z = (int) ((idx / w) % w);
+            int y = (int) (idx / ((long) w * w));
+            int[] o = AcceleratorLayout.rotate(facingCode(), x - d.left(), z - (w - 1));
+            BlockPos pos = worldPosition.offset(o[0], y - d.down(), o[1]);
+            if (!level.hasChunkAt(pos)) {
+                integrityCursor = -1;
+                integrityNextTick = now + INTEGRITY_INTERVAL_TICKS;
+                validationDeferredChunks = true;
+                deferredRetryTick = now + DEFERRED_RETRY_TICKS;
+                return;
+            }
+            BlockState st = level.getBlockState(pos);
+            if (!cellOk(d, x, y, z, pos, st)) {
+                integrityCursor = -1;
+                integrityNextTick = now + INTEGRITY_INTERVAL_TICKS;
+                requestRevalidate();
+                return;
+            }
+            FreeSizeLogic.CellKind kind = FreeSizeLogic.kindAt(d, x, y, z);
+            if (st.getBlock() instanceof AcceleratorComponentBlock b
+                    && kind != FreeSizeLogic.CellKind.INTERIOR
+                    && kind != FreeSizeLogic.CellKind.CONTROLLER) {
+                integrityComponents++;
+                if (b.kind() == ComponentKind.COIL) integrityCoils++;
+                integrityHash = componentHash(integrityHash, pos, b.kind());
+            }
+            integrityCursor++;
+        }
+        if (integrityCursor >= volume) {
+            integrityCursor = -1;
+            integrityNextTick = now + INTEGRITY_INTERVAL_TICKS;
+            if (integrityCoils != formedCoils
+                    || integrityComponents != linkedCells.size()
+                    || (formedComponentHashKnown
+                        && integrityHash != formedComponentHash)) {
+                requestRevalidate();
+            } else if (!formedComponentHashKnown) {
+                // Formed state restored without a hash: adopt the
+                // first clean scan as the baseline.
+                formedComponentHash = integrityHash;
+                formedComponentHashKnown = true;
+            }
+        }
+    }
+
+    private static long componentHash(long hash, BlockPos pos, ComponentKind kind) {
+        hash = hash * 31 + pos.asLong();
+        return hash * 31 + kind.ordinal();
+    }
+
     private void recordBest(FreeSizeLogic.Dims d) {
         int totalCells = (int) Math.min(Integer.MAX_VALUE, d.volume());
         if (bestTotal == 0 || (double) jobMatched / Math.max(1, totalCells)
@@ -953,10 +1284,15 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         }
         bestCoils = Math.max(bestCoils, jobCoils);
         jobConflictSeen |= jobConflict;
+        if (state.formed && d.width() == formedSize
+                && d.height() == formedHeight && d.left() == controllerLeft
+                && d.down() == controllerDown)
+            jobFormedBoxDisproven = true;
     }
 
     private void nextCandidate() {
-        jobIndex++;
+        jobCurrent = jobCandidates != null && jobCandidates.hasNext()
+            ? jobCandidates.next() : null;
         jobCursor = 0;
         jobMatched = 0;
         jobCoils = 0;
@@ -972,26 +1308,34 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
             FreeSizeLogic.clampMaxWidth(AtomicForgeConfig.FREE_MAX_WIDTH.get()));
         int maxH = Math.max(AtomicForgeConfig.FREE_MIN_HEIGHT.get(),
             FreeSizeLogic.clampMaxHeight(AtomicForgeConfig.FREE_MAX_HEIGHT.get()));
-        List<Integer> lefts = frameDistances(code, -1, 0, 0, maxW - 2);
-        List<Integer> rights = frameDistances(code, 1, 0, 0, maxW - 2);
-        List<Integer> downs = frameDistances(code, 0, 0, -1, maxH - 2);
-        List<Integer> ups = frameDistances(code, 0, 0, 1, maxH - 2);
-        if (lefts == null || rights == null || downs == null || ups == null) {
-            validationStage = FreeSizeLogic.Stage.WAITING_CHUNKS;
-            validationWaitTicks = 20;
-            revalidateRequested = true; // retry, preserve formed state
-            return false;
-        }
-        jobCandidates = FreeSizeLogic.candidates(lefts, rights, downs, ups,
+        FrameScan lefts = frameDistances(code, -1, 0, 0, maxW - 2);
+        FrameScan rights = frameDistances(code, 1, 0, 0, maxW - 2);
+        FrameScan downs = frameDistances(code, 0, 0, -1, maxH - 2);
+        FrameScan ups = frameDistances(code, 0, 0, 1, maxH - 2);
+        jobScanIncomplete = lefts.incomplete() || rights.incomplete()
+            || downs.incomplete() || ups.incomplete();
+        jobDeferredUnloaded = false;
+        jobFormedBoxDisproven = false;
+        jobCandidates = FreeSizeLogic.candidateIterator(
+            lefts.distances(), rights.distances(),
+            downs.distances(), ups.distances(),
             AtomicForgeConfig.FREE_MIN_WIDTH.get(), maxW,
             AtomicForgeConfig.FREE_MIN_HEIGHT.get(), maxH,
             formedSize, formedHeight);
         bestMatched = 0; bestTotal = 0; bestCoils = 0; jobConflictSeen = false;
-        jobIndex = 0;
         nextCandidate();
-        jobIndex = 0;
-        if (jobCandidates.isEmpty()) {
-            finishInvalid();
+        if (jobCurrent == null) {
+            if (jobScanIncomplete) {
+                // No candidate in the loaded area, but the scan
+                // crossed unloaded chunks: a box may exist there.
+                // Preserve the prior formed state and retry on
+                // chunk load (slow ray rescan as a safety net).
+                finishDeferredWaiting();
+                validationWaitTicks = 100;
+                revalidateRequested = true;
+            } else {
+                finishInvalid();
+            }
             return false;
         }
         validating = true;
@@ -1001,20 +1345,48 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         return true;
     }
 
-    /** Frame distances in one direction from the controller, or null
-     *  if the scan crosses an unloaded chunk (caller waits). Local
-     *  dx is lateral in the controller wall; dy vertical. */
-    private List<Integer> frameDistances(int code, int localDx, int localDz,
+    private record FrameScan(List<Integer> distances, boolean incomplete) {}
+
+    /** Frame distances in one direction from the controller. Local
+     *  dx is lateral in the controller wall; dy vertical. Positions
+     *  in unloaded chunks are skipped (never force-loaded) and
+     *  reported via {@code incomplete}; frame blocks found in
+     *  loaded chunks on either side of the gap are still returned,
+     *  so a smaller loaded box is not blocked by a distant
+     *  unloaded part of the scan radius. */
+    private FrameScan frameDistances(int code, int localDx, int localDz,
             int dy, int maxDist) {
         List<Integer> out = new ArrayList<>();
+        boolean incomplete = false;
         for (int dist = 1; dist <= maxDist; dist++) {
             int[] o = AcceleratorLayout.rotate(code, localDx * dist, localDz * dist);
             BlockPos pos = worldPosition.offset(o[0], dy * dist, o[1]);
-            if (!level.hasChunkAt(pos)) return null;
+            if (!level.hasChunkAt(pos)) {
+                incomplete = true;
+                continue;
+            }
             if (level.getBlockState(pos).is(ModRegistries.STRUCTURAL_FRAME.get()))
                 out.add(dist);
         }
-        return out;
+        return new FrameScan(out, incomplete);
+    }
+
+    /** No loaded candidate formed, but unloaded chunks may hide a
+     *  valid (larger) box and the current formed box was not proven
+     *  broken: preserve formed state/links and retry when a nearby
+     *  chunk loads. */
+    private void finishDeferredWaiting() {
+        validating = false;
+        jobCandidates = null;
+        jobCurrent = null;
+        integrityCursor = -1;
+        validationDeferredChunks = true;
+        deferredRetryTick = level.getGameTime() + DEFERRED_RETRY_TICKS;
+        if (validationStage != FreeSizeLogic.Stage.WAITING_CHUNKS) {
+            validationStage = FreeSizeLogic.Stage.WAITING_CHUNKS;
+            validationPercent = 0;
+            markDirtyNow();
+        }
     }
 
     private void finishFormed(FreeSizeLogic.Dims d) {
@@ -1033,6 +1405,21 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         controllerDown = d.down();
         missingCoils = 0;
         validating = false;
+        jobCandidates = null;
+        jobCurrent = null;
+        // A smaller loaded box formed while a larger candidate or
+        // part of the scan was unloaded: keep working, but retry
+        // when chunks load so the larger box can take over.
+        validationDeferredChunks = jobDeferredUnloaded || jobScanIncomplete;
+        deferredRetryTick = level.getGameTime() + DEFERRED_RETRY_TICKS;
+        integrityCursor = -1;
+        integrityNextTick = level.getGameTime() + INTEGRITY_INTERVAL_TICKS
+            + (worldPosition.hashCode() & 63);
+        long hash = 0;
+        for (int i = 0; i < jobComponents.size(); i++)
+            hash = componentHash(hash, jobComponents.get(i), jobKinds.get(i));
+        formedComponentHash = hash;
+        formedComponentHashKnown = true;
         validationStage = FreeSizeLogic.Stage.FORMED;
         validationPercent = 100;
         state.formed = true;
@@ -1067,6 +1454,11 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         missingCoils = Math.max(0,
             AtomicForgeConfig.FREE_MIN_COILS.get() - bestCoils);
         validating = false;
+        jobCandidates = null;
+        jobCurrent = null;
+        validationDeferredChunks = false;
+        integrityCursor = -1;
+        formedComponentHashKnown = false;
         validationStage = FreeSizeLogic.Stage.INVALID;
         validationPercent = 0;
         portCounts.clear();
@@ -1308,6 +1700,8 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         t.putString("activeConsumed", activeConsumed);
         t.putString("activeFluidId", activeFluidId);
         t.putInt("activeFluidAmount", activeFluidAmount);
+        if (!pendingFluidRefunds.isEmpty())
+            t.putString("pendingFluidRefunds", pendingFluidRefunds);
         t.putInt("progressTicks", progressTicks);
         t.putInt("detail", detail.ordinal());
         t.putDouble("progressRemainder", progressRemainder);
@@ -1350,6 +1744,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         activeConsumed = t.getString("activeConsumed");
         activeFluidId = t.getString("activeFluidId");
         activeFluidAmount = t.getInt("activeFluidAmount");
+        pendingFluidRefunds = t.getString("pendingFluidRefunds");
         progressTicks = t.getInt("progressTicks");
         detail = ProcessingLogic.Detail.byCode(t.getInt("detail"));
         progressRemainder = t.getDouble("progressRemainder");

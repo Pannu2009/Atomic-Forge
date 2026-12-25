@@ -19,6 +19,9 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.level.ChunkEvent;
+import net.neoforged.neoforge.event.level.ExplosionEvent;
+import net.neoforged.neoforge.event.level.PistonEvent;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import java.util.function.BooleanSupplier;
 /**
@@ -50,6 +53,15 @@ public class AtomicForge {
         // placing the final piece forms.
         NeoForge.EVENT_BUS.addListener(AtomicForge::onBlockBreak);
         NeoForge.EVENT_BUS.addListener(AtomicForge::onBlockPlace);
+        // Non-player structure changes (audit item 3): pistons and
+        // explosions request revalidation immediately; anything
+        // without an event (fluids, commands, other mods) is caught
+        // by the controller's bounded integrity scan.
+        NeoForge.EVENT_BUS.addListener(AtomicForge::onPistonPost);
+        NeoForge.EVENT_BUS.addListener(AtomicForge::onExplosionDetonate);
+        // Formation decisions deferred on unloaded chunks retry as
+        // soon as a nearby chunk loads (audit item 2).
+        NeoForge.EVENT_BUS.addListener(AtomicForge::onChunkLoad);
     }
     private static void addReloadListeners(AddReloadListenerEvent e) {
         e.addListener((ResourceManagerReloadListener)
@@ -70,6 +82,31 @@ public class AtomicForge {
                     && e.getEntity() instanceof net.minecraft.world.entity.player.Player player)
                 AcceleratorControllerBlockEntity.notifyCoilPlaced(level, e.getPos(), player);
         }
+    }
+    private static void onPistonPost(PistonEvent.Post e) {
+        if (e.getLevel() instanceof net.minecraft.world.level.Level level) {
+            // Moved blocks travel up to 12 positions from the piston
+            // face (extension) or are pulled back toward it
+            // (retraction); check the whole travel line.
+            var positions = new java.util.ArrayList<net.minecraft.core.BlockPos>();
+            for (int i = -1; i <= 13; i++)
+                positions.add(e.getPos().relative(e.getDirection(), i));
+            AcceleratorControllerBlockEntity
+                .notifyStructureBlocksChanged(level, positions);
+        }
+    }
+    private static void onExplosionDetonate(ExplosionEvent.Detonate e) {
+        if (e.getLevel() instanceof net.minecraft.world.level.Level level)
+            AcceleratorControllerBlockEntity
+                .notifyStructureBlocksChanged(level, e.getAffectedBlocks());
+    }
+    private static void onChunkLoad(ChunkEvent.Load e) {
+        // Fires before the chunk is FULL: the handler only sets
+        // revalidation flags, validation itself defers candidates
+        // whose footprints are still unloaded.
+        if (e.getLevel() instanceof net.minecraft.world.level.Level level)
+            AcceleratorControllerBlockEntity.notifyChunkLoaded(level,
+                e.getChunk().getPos().x, e.getChunk().getPos().z);
     }
     /** Shared port gate: formed, loaded, revalidation not pending,
      *  still linked to this controller, port itself not broken. A
