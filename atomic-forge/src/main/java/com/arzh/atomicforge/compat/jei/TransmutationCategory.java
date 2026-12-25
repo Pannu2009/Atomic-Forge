@@ -22,7 +22,7 @@ import net.minecraft.world.item.crafting.RecipeHolder;
 /** JEI category: Atomic Transmutation (datapack recipes).
  *  Shows the exact steam total for one run (pressure bar x 100 mB,
  *  drained over the recipe) and the coolant for one run at the
- *  minimum ring / base rate / no coolant upgrades / full speed. */
+ *  minimum ring / base rate / full speed. */
 public class TransmutationCategory
         implements IRecipeCategory<RecipeHolder<TransmutationRecipe>> {
     public static final RecipeType<RecipeHolder<TransmutationRecipe>> TYPE =

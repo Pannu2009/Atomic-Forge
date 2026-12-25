@@ -237,11 +237,11 @@ public record TransmutationRecipe(Category category, InputSpec input,
      *  so the tank must hold this much to start and it is drained
      *  spread over the recipe duration. */
     public long steamTotalMb() { return Math.round(requiredPressure() * 100.0); }
-    /** Coolant for one full run at the minimum ring, base rate, no
-     *  coolant upgrades and full speed, in milli-mB (rates are mB/s,
-     *  so 50 mB/s can give half-mB totals). A bigger ring drains
-     *  faster, coolant upgrades drain less, heat slowdown and speed
-     *  upgrades change the running time - JEI labels this "min ring". */
+    /** Coolant for one full run at the minimum ring, base rate and
+     *  full speed, in milli-mB (rates are mB/s, so 50 mB/s can give
+     *  half-mB totals). A bigger ring drains faster and heat
+     *  slowdown changes the running time - JEI labels this
+     *  "min ring". */
     public long coolantMilliMbAtMinRing() {
         return (long) CoolingLogic.defaultRateMbPerSec(minRing) * durationTicks * 50L;
     }

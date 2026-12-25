@@ -13,10 +13,13 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.core.Direction;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.config.ModConfig;
+import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -29,6 +32,8 @@ public final class PipeRegistry {
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(AtomicForge.ID);
     private static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
         DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, AtomicForge.ID);
+    private static final DeferredRegister<MenuType<?>> MENUS =
+        DeferredRegister.create(Registries.MENU, AtomicForge.ID);
 
     private static final List<DeferredItem<? extends Item>> ALL = new ArrayList<>();
     private static final Map<PipeTier, DeferredItem<PipeUpgradeItem>> UPGRADES =
@@ -58,6 +63,12 @@ public final class PipeRegistry {
             PipeExtractorBlockEntity::new, ITEM_PIPE.get(), FLUID_PIPE.get(),
             ENERGY_PIPE.get(), UNIVERSAL_PIPE.get()).build(null));
 
+    public static final DeferredHolder<MenuType<?>, MenuType<PipeMenu>>
+        PIPE_MENU = MENUS.register("pipe", () -> IMenuTypeExtension.create(
+            (id, inv, buf) -> new PipeMenu(id, inv, buf.readBlockPos(),
+                Direction.values()[Math.max(0, Math.min(
+                    Direction.values().length - 1, buf.readVarInt()))])));
+
     private static DeferredBlock<PipeBlock> pipe(String name, PipeLogic.Kind kind) {
         DeferredBlock<PipeBlock> block = BLOCKS.register(name, () -> new PipeBlock(kind,
             BlockBehaviour.Properties.of().strength(1.5f, 6f).sound(SoundType.METAL).noOcclusion()));
@@ -75,6 +86,7 @@ public final class PipeRegistry {
         BLOCKS.register(bus);
         ITEMS.register(bus);
         BLOCK_ENTITIES.register(bus);
+        MENUS.register(bus);
         container.registerConfig(ModConfig.Type.SERVER, PipeConfig.SPEC,
             "atomicforge-pipes-server.toml");
         bus.addListener((BuildCreativeModeTabContentsEvent e) -> {

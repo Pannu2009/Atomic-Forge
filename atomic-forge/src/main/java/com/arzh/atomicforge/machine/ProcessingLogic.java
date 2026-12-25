@@ -59,12 +59,11 @@ public final class ProcessingLogic {
         return stored < perTick ? stored : stored - perTick;
     }
 
-    // ---- Speed / cost scaling (1.0.4) ----
-    // Bigger rings and speed upgrades advance progress faster, so every
-    // per-tick cost rate scales with the same speed: running faster
-    // must never make the recipe total cheaper. Steam and coolant
-    // totals stay fixed; FE total is fixed for tier speed and slightly
-    // higher with speed upgrades (5% per level on top of the speed).
+    // ---- Speed / cost scaling ----
+    // Bigger rings advance progress faster, so every per-tick cost
+    // rate scales with the same tier speed: running faster must never
+    // make the recipe total cheaper. Steam, coolant and FE totals
+    // stay fixed; only the running time shrinks.
 
     /** Progress multiplier from the formed ring tier alone. */
     public static double tierSpeed(int formedSize) {
@@ -75,44 +74,32 @@ public final class ProcessingLogic {
         };
     }
 
-    /** Progress multiplier from speed upgrades alone (max level 3). */
-    public static double upgradeSpeed(int speedUpgrades) {
-        return 1.0 + 0.25 * Math.max(0, Math.min(3, speedUpgrades));
-    }
-
     /** Nominal progress per tick before the temperature slowdown. */
-    public static double speedMultiplier(int formedSize, int speedUpgrades) {
-        return tierSpeed(formedSize) * upgradeSpeed(speedUpgrades);
+    public static double speedMultiplier(int formedSize) {
+        return tierSpeed(formedSize);
     }
 
     /**
-     * FE/t for a recipe at this tier/upgrade state. Scales with the
-     * full speed multiplier (so the FE total over the shortened run
-     * is unchanged by tier, and slightly higher with speed upgrades),
-     * then the efficiency discount applies. Temperature slowdown is
-     * deliberately not in here: a hot, dry machine still pays full
-     * FE/t while progressing slower, as before.
+     * FE/t for a recipe at this tier. Scales with the tier speed, so
+     * the FE total over the shortened run is unchanged by tier.
+     * Temperature slowdown is deliberately not in here: a hot, dry
+     * machine still pays full FE/t while progressing slower, as before.
      */
-    public static int energyPerTick(int baseEnergyPerTick, int formedSize,
-            int speedUpgrades, int efficiencyUpgrades) {
-        double surcharge = 1.0 + 0.05 * Math.max(0, Math.min(3, speedUpgrades));
-        double efficiency = 1.0 - 0.15 * Math.max(0, Math.min(3, efficiencyUpgrades));
+    public static int energyPerTick(int baseEnergyPerTick, int formedSize) {
         return Math.max(1, (int) Math.round(baseEnergyPerTick
-            * speedMultiplier(formedSize, speedUpgrades) * surcharge * efficiency));
+            * speedMultiplier(formedSize)));
     }
 
     /**
-     * Coolant drain rate (mB/s) at this tier/upgrade state: the ring's
-     * base rate scaled by the full speed multiplier, then the coolant
-     * upgrade discount. Over the shortened run the coolant (and 1:1
-     * scalding) total stays fixed instead of dropping with speed.
+     * Coolant drain rate (mB/s) at this tier: the ring's base rate
+     * scaled by the tier speed. Over the shortened run the coolant
+     * (and 1:1 scalding) total stays fixed instead of dropping with
+     * speed.
      */
-    public static int coolantRateMbPerSec(int baseRateMbPerSec, int formedSize,
-            int speedUpgrades, int coolantUpgrades) {
+    public static int coolantRateMbPerSec(int baseRateMbPerSec, int formedSize) {
         if (baseRateMbPerSec <= 0) return 0;
-        double discount = 1.0 - 0.2 * Math.max(0, Math.min(3, coolantUpgrades));
         return Math.max(1, (int) Math.round(baseRateMbPerSec
-            * speedMultiplier(formedSize, speedUpgrades) * discount));
+            * speedMultiplier(formedSize)));
     }
 
     // ---- Steam ledger (1.0.4 trickle fix) ----

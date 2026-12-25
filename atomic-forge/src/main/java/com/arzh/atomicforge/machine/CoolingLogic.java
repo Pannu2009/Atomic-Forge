@@ -4,6 +4,51 @@ package com.arzh.atomicforge.machine;
  * them to tanks/temperature. Phase 7: coolant 50/100/200 mB/s by ring,
  * cold/ice grades, heat climb when dry, overheat latch with hysteresis,
  * 1:1 scalding output. No Minecraft types here on purpose.
+ *
+ * <p>Temperature model (1.0.6 lane C audit + fix). Before this, a cooled
+ * running tick stepped toward a fixed 90C (cold) / 40C (ice) "floor" --
+ * including stepping UP from ambient, so a fed machine warmed to 90C and
+ * coolant never visibly lowered anything -- and an idle/paused machine
+ * consumed no coolant at all, so a hot machine with a full coolant tank
+ * only drifted to ambient. Now coolant consumption measurably cools
+ * toward the coolant's own temperature (cold 4C, ice -15C, matching
+ * ThermalFluids), running or idle:
+ * <ul>
+ *   <li>Heat generation while running (dry climb): 2.5 / 5 / 10 C/tick
+ *       for 7 / 11 / 16 rings (50 / 100 / 200 C/s).</li>
+ *   <li>Gross heat removal at the ring's nominal drain (see
+ *       drainFraction): cold 2.0x heatGen, ice 2.6x heatGen per tick,
+ *       plus a proportional term of 0.15% of the excess over coolant
+ *       temperature per tick (3%/s of the excess), total capped at
+ *       12x heatGen per tick. Net while running at nominal drain, near
+ *       coolant temperature: cold -2.5 / -5 / -10 C/tick
+ *       (-50 / -100 / -200 C/s), ice -4 / -8 / -16 C/tick
+ *       (-80 / -160 / -320 C/s). Idle (no heat generation) the gross
+ *       removal is the net drop, so e.g. a 7-ring on cold water falls
+ *       5 C/tick (100 C/s) plus the proportional term.</li>
+ *   <li>Removal scales with the actual mB drained that tick relative
+ *       to the ring's nominal per-tick drain, clamped to [0.75, 2.5]:
+ *       speed/tier scaling drains more and cools faster per tick (the
+ *       per-recipe coolant total is unchanged; at base drain the
+ *       fraction is already 1.5 on 11-ring and 2.5 on 16-ring from
+ *       tier speed, so e.g. a 16-ring on ice removes 65 C/tick gross
+ *       near target), and the 0.75 floor
+ *       means even max coolant upgrades (40% drain) still remove
+ *       1.5x (cold) / 1.95x (ice) heatGen -- a fed machine always
+ *       cools, never heats. The upgrade discount is the paid-for
+ *       benefit; coolant is still consumed and scalding output is
+ *       still 1:1, so there is no free loop (cold water costs chiller
+ *       FE, ice water costs more FE / crushed ice, scalding only
+ *       feeds the boiler at a fuel discount).</li>
+ *   <li>Temperature never overshoots past coolant temperature and
+ *       coolant never warms a machine that is already at/below it
+ *       (running heat may warm it back up toward, never past, the
+ *       coolant temperature). Idle cooling is latched: it starts
+ *       only above 30C, runs down to within 0.25C of coolant
+ *       temperature, then stops -- ambient drift re-warming toward
+ *       20C cannot restart it, so a cold idle machine never burns
+ *       coolant forever.</li>
+ * </ul>
  */
 public final class CoolingLogic {
     public static final String COLD_ID = "atomicforge:cold_water";
@@ -14,10 +59,28 @@ public final class CoolingLogic {
     public static final double MAX_TEMP_C = 100000.0;
     public static final double SLOW_ABOVE_C = 100.0;
     public static final double RESUME_C = 90000.0;
-    public static final double COLD_FLOOR_C = 90.0;
-    public static final double ICE_FLOOR_C = 40.0;
-    /** Emergency cool-down while overheat-latched, degC per tick. */
-    public static final double EMERGENCY_COOL_PER_TICK = 2.0;
+    /** Coolant temperatures, matching ThermalFluids fluid types. */
+    public static final double COLD_TEMP_C = 4.0;
+    public static final double ICE_TEMP_C = -15.0;
+    /** Gross removal at nominal drain, as a multiple of heatGen. */
+    public static final double COLD_REMOVAL_X = 2.0;
+    public static final double ICE_REMOVAL_X = 2.6;
+    /** Proportional removal: fraction of excess over coolant temp
+     *  removed per tick, on top of the base removal. */
+    public static final double PROPORTIONAL_PER_TICK = 0.0015;
+    /** Hard cap on removal per tick, as a multiple of heatGen, so a
+     *  100,000C machine recovers fast but not in one jump. */
+    public static final double MAX_REMOVAL_X = 12.0;
+    /** Drain-fraction clamp (see class doc). */
+    public static final double MIN_DRAIN_FRACTION = 0.75;
+    public static final double MAX_DRAIN_FRACTION = 2.5;
+    /** Idle cooling drains only while hotter than coolant temp + this. */
+    public static final double IDLE_COOL_EPSILON_C = 0.25;
+    /** Idle cooling only STARTS above this temperature (latch): once
+     *  started it runs down to coolant temperature, but ambient drift
+     *  re-warming a cooled machine toward 20C must not restart the
+     *  drain, or an idle machine would burn coolant forever. */
+    public static final double IDLE_COOL_START_C = 30.0;
 
     public enum Kind {
         NONE(0), COLD(1), ICE(2);
@@ -75,29 +138,96 @@ public final class CoolingLogic {
         return new TickPlan(totalMilli / 1000, totalMilli % 1000);
     }
 
+    /** The temperature coolant of this grade cools toward. */
+    public static double coolantTempC(Kind kind) {
+        return kind == Kind.ICE ? ICE_TEMP_C : COLD_TEMP_C;
+    }
+
     /**
-     * Temperature after one running tick.
-     * Dry (kind NONE): full heat climb.
-     * Cooled: move toward the grade's operating floor (cold 400, ice 100)
-     *   - cold steps 0.15 degC/tick, ice steps heatGen*1.2 - so a fed
-     *   machine settles at its floor and an ice-fed machine carries a
-     *   much larger dry-run buffer. Warm-up from ambient toward the
-     *   floor uses the same step; no instant jumps either way.
+     * Actual drain this tick relative to the ring's nominal per-tick
+     * drain (defaultRate / 20), clamped to [0.75, 2.5] when anything
+     * was drained, 0 when nothing was. Tier/speed scaling raises the
+     * real drain rate above nominal; coolant upgrades lower it.
+     */
+    public static double drainFraction(int drainMb, int formedSize) {
+        if (drainMb <= 0) return 0.0;
+        double nominal = defaultRateMbPerSec(formedSize) / 20.0;
+        if (nominal <= 0) return 0.0;
+        return Math.max(MIN_DRAIN_FRACTION,
+            Math.min(MAX_DRAIN_FRACTION, drainMb / nominal));
+    }
+
+    /**
+     * Gross heat removed in one cooled tick, degC (see class doc for
+     * the rates). Zero for kind NONE or no drain; never negative.
+     */
+    public static double coolingRemovalPerTick(double tempC, int formedSize,
+            Kind kind, double drainFraction) {
+        if (kind == Kind.NONE || drainFraction <= 0) return 0.0;
+        double gen = heatGenPerTick(formedSize);
+        if (gen <= 0) return 0.0;
+        double base = gen * (kind == Kind.ICE ? ICE_REMOVAL_X : COLD_REMOVAL_X)
+            * Math.max(MIN_DRAIN_FRACTION,
+                Math.min(MAX_DRAIN_FRACTION, drainFraction));
+        double excess = Math.max(0.0, tempC - coolantTempC(kind));
+        return Math.min(gen * MAX_REMOVAL_X,
+            base + PROPORTIONAL_PER_TICK * excess);
+    }
+
+    /**
+     * Temperature after one running tick at nominal drain.
+     * Dry (kind NONE): full heat climb. Cooled: heat generation minus
+     * coolant removal, settling at coolant temperature, never above
+     * it once reached and never warmed by the coolant itself.
      */
     public static double tempAfterRunningTick(double tempC, int formedSize,
             Kind kind, double heatMultiplier) {
-        double gen = heatGenPerTick(formedSize) * heatMultiplier;
-        if (kind == Kind.NONE) return tempC + gen;
-        double floor = kind == Kind.ICE ? ICE_FLOOR_C : COLD_FLOOR_C;
-        double step = kind == Kind.ICE ? gen * 1.5 : gen * 1.15;
-        if (tempC > floor) return Math.max(floor, tempC - step);
-        if (tempC < floor) return Math.min(floor, tempC + step);
-        return tempC;
+        return tempAfterRunningTick(tempC, formedSize, kind,
+            heatMultiplier, 1.0);
     }
 
-    /** Temperature after one emergency-cooling tick (latched pause). */
-    public static double tempAfterEmergencyTick(double tempC) {
-        return tempC - EMERGENCY_COOL_PER_TICK;
+    /** As above, with the tick's actual drain fraction. */
+    public static double tempAfterRunningTick(double tempC, int formedSize,
+            Kind kind, double heatMultiplier, double drainFraction) {
+        double gen = heatGenPerTick(formedSize) * heatMultiplier;
+        if (kind == Kind.NONE || drainFraction <= 0) return tempC + gen;
+        double target = coolantTempC(kind);
+        if (tempC <= target) {
+            // Already at/below coolant temperature: running heat may
+            // warm it back toward the target, never past it, and the
+            // coolant itself never warms it.
+            return Math.min(target, tempC + gen);
+        }
+        double removal = coolingRemovalPerTick(tempC, formedSize, kind,
+            drainFraction);
+        return Math.max(target, tempC + gen - removal);
+    }
+
+    /**
+     * Temperature after one non-running cooled tick (idle, paused or
+     * overheat-latched): no heat generation, so the full removal is
+     * the drop, settling at coolant temperature. Caller only drains
+     * coolant for this while tempC is above target + epsilon.
+     */
+    public static double tempAfterCoolingTick(double tempC, int formedSize,
+            Kind kind, double drainFraction) {
+        if (kind == Kind.NONE || drainFraction <= 0) return tempC;
+        double target = coolantTempC(kind);
+        if (tempC <= target) return tempC;
+        return Math.max(target, tempC - coolingRemovalPerTick(
+            tempC, formedSize, kind, drainFraction));
+    }
+
+    /**
+     * True while idle cooling should drain coolant this tick.
+     * {@code active} is the caller's latch: cooling starts only above
+     * IDLE_COOL_START_C, then continues until coolant temperature.
+     */
+    public static boolean wantsIdleCooling(double tempC, Kind kind,
+            boolean active) {
+        if (kind == Kind.NONE) return false;
+        if (tempC <= coolantTempC(kind) + IDLE_COOL_EPSILON_C) return false;
+        return active || tempC > IDLE_COOL_START_C;
     }
 
     /**

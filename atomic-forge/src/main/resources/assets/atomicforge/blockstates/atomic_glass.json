@@ -8,7 +8,7 @@
     {
       "when": {
         "up": "false",
-        "south": "false"
+        "north": "false"
       },
       "apply": {
         "model": "atomicforge:block/atomic_glass_edge_top"
@@ -17,7 +17,7 @@
     {
       "when": {
         "down": "false",
-        "south": "false"
+        "north": "false"
       },
       "apply": {
         "model": "atomicforge:block/atomic_glass_edge_bottom"
@@ -84,7 +84,7 @@
     {
       "when": {
         "up": "false",
-        "south": "false"
+        "east": "false"
       },
       "apply": {
         "model": "atomicforge:block/atomic_glass_edge_top",
@@ -94,7 +94,7 @@
     {
       "when": {
         "down": "false",
-        "south": "false"
+        "east": "false"
       },
       "apply": {
         "model": "atomicforge:block/atomic_glass_edge_bottom",
@@ -124,7 +124,7 @@
     {
       "when": {
         "up": "false",
-        "south": "false"
+        "west": "false"
       },
       "apply": {
         "model": "atomicforge:block/atomic_glass_edge_top",
@@ -134,7 +134,7 @@
     {
       "when": {
         "down": "false",
-        "south": "false"
+        "west": "false"
       },
       "apply": {
         "model": "atomicforge:block/atomic_glass_edge_bottom",

@@ -4,8 +4,10 @@ import com.arzh.atomicforge.pipe.PipeLogic.Resource;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
@@ -14,20 +16,43 @@ import net.minecraft.world.level.block.state.BlockState;
 /** Finds the machines a network can insert into. Never loads chunks. */
 final class PipeNetwork {
     /** A machine face reachable through the pipes. */
-    record Target(BlockPos pos, Direction face, int distance) {}
+    record Target(BlockPos pos, Direction face, int distance) {
+        /** Stable identity for round-robin, across cache rebuilds. */
+        String key() { return pos.asLong() + ":" + face.ordinal(); }
+    }
 
-    /** Bumped on any pipe or neighbour change, so cached searches are redone. */
-    private static long version;
+    /**
+     * Search result plus its footprint: every pipe visited, every
+     * target found and every frontier position (unloaded, wrong-kind
+     * or over-limit neighbours). A later change at or next to the
+     * footprint is exactly what can change this result, so cache
+     * invalidation is scoped to it instead of global.
+     */
+    record Search(List<Target> targets, Set<Long> footprint) {}
 
-    static void changed() { version++; }
-    static long version() { return version; }
+    private static final PipeLogic.ChangeLog CHANGES = new PipeLogic.ChangeLog();
 
-    static List<Target> find(Level level, BlockPos start, Resource resource) {
-        List<Target> targets = new ArrayList<>();
+    /** Record one changed pipe position (server side only). */
+    static void changed(Level level, BlockPos pos) {
+        if (!level.isClientSide)
+            CHANGES.record(level.dimension().location().toString(), pos.asLong());
+    }
+
+    static long seq() { return CHANGES.currentSeq(); }
+
+    static boolean stale(Level level, Search search, long sinceSeq) {
+        return CHANGES.affects(level.dimension().location().toString(),
+            search.footprint(), sinceSeq);
+    }
+
+    static Search find(Level level, BlockPos start, Resource resource) {
+        Map<String, Target> targets = new HashMap<>();
+        Set<Long> footprint = new HashSet<>();
         Map<BlockPos, Integer> seen = new HashMap<>();
         ArrayDeque<BlockPos> queue = new ArrayDeque<>();
         seen.put(start, 0);
         queue.add(start);
+        footprint.add(start.asLong());
         int limit = PipeConfig.MAX_PIPES.get();
         while (!queue.isEmpty()) {
             BlockPos pos = queue.poll();
@@ -37,19 +62,31 @@ final class PipeNetwork {
             for (Direction d : Direction.values()) {
                 if (state.getValue(PipeBlock.SIDES.get(d)) != PipeSide.LINK) continue;
                 BlockPos next = pos.relative(d);
+                footprint.add(next.asLong());
                 if (!level.isLoaded(next)) continue;
-                if (level.getBlockState(next).getBlock() instanceof PipeBlock pipe) {
-                    if (pipe.kind.carries(resource) && seen.size() < limit
-                            && !seen.containsKey(next)) {
+                BlockState other = level.getBlockState(next);
+                if (other.getBlock() instanceof PipeBlock pipe) {
+                    // Transit needs LINK on both ends of the joint. A
+                    // neighbour face set to EXTRACT or OFF is a player
+                    // choice for that face, not a through-route, even
+                    // when this end still says LINK.
+                    boolean through = other.getValue(
+                        PipeBlock.SIDES.get(d.getOpposite())) == PipeSide.LINK;
+                    if (through && pipe.kind.carries(resource)
+                            && seen.size() < limit && !seen.containsKey(next)) {
                         seen.put(next, distance + 1);
                         queue.add(next);
                     }
-                } else {
-                    targets.add(new Target(next, d.getOpposite(), distance));
+                } else if (!other.isAir()) {
+                    // One entry per machine face, nearest route wins,
+                    // however many pipes touch it.
+                    Target target = new Target(next, d.getOpposite(), distance);
+                    targets.merge(target.key(), target,
+                        (a, b) -> a.distance() <= b.distance() ? a : b);
                 }
             }
         }
-        return targets;
+        return new Search(new ArrayList<>(targets.values()), footprint);
     }
 
     private PipeNetwork() {}

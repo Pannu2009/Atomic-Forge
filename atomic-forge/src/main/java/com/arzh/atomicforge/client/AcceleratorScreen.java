@@ -132,9 +132,8 @@ public class AcceleratorScreen extends AbstractContainerScreen<AcceleratorMenu> 
         GuiTheme.text(g, font, "Recipe  " + pretty(selected) + req, x, topPos + 99, 166, GuiTheme.TEXT);
         GuiTheme.text(g, font, "Ports E" + d.get(7) + "  Item " + d.get(8) + "/" + d.get(9)
             + "  Fluid " + d.get(10) + "/" + d.get(11), x, topPos + 109, 166, GuiTheme.MUTED);
-        int up = d.get(29);
-        GuiTheme.text(g, font, "Upg S" + up / 100 + " E" + (up / 10 % 10) + " C" + (up % 10)
-            + (d.get(30) == 1 ? "  RS pause" : ""), x, topPos + 118, 166, GuiTheme.MUTED);
+        if (d.get(30) == 1)
+            GuiTheme.text(g, font, "RS pause", x, topPos + 118, 166, GuiTheme.MUTED);
 
         GuiTheme.bar(g, x, topPos + 128, 166, 11, d.get(16) / 100.0, 0xFF0F766E);
         GuiTheme.centred(g, font, (active.isEmpty() ? "Progress " : "Running ") + d.get(16) + "%",

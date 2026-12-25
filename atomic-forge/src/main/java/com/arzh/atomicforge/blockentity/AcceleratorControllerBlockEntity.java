@@ -16,7 +16,6 @@ import com.arzh.atomicforge.machine.StructureBounds;
 import com.arzh.atomicforge.machine.FormedParticles;
 import com.arzh.atomicforge.AtomicForgeConfig;
 import com.arzh.atomicforge.advancement.AtomicForgeAdvancements;
-import com.arzh.atomicforge.item.UpgradeItem;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import com.arzh.atomicforge.fluid.ThermalFluids;
@@ -128,11 +127,35 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
     private final FormedParticles formedParticles = new FormedParticles();
     private boolean overheatLatched = false;
     private int coolantRemainderMilli = 0;
-    private int speedUpgrades=0, efficiencyUpgrades=0, coolantUpgrades=0;
-    public int applyUpgrade(UpgradeItem.Kind k){int lvl=switch(k){case SPEED->speedUpgrades;case EFFICIENCY->efficiencyUpgrades;case COOLANT->coolantUpgrades;};if(lvl>=3)return -1;lvl++;switch(k){case SPEED->speedUpgrades=lvl;case EFFICIENCY->efficiencyUpgrades=lvl;case COOLANT->coolantUpgrades=lvl;}markDirtyNow();return lvl;}
-    public int upgradeLevel(UpgradeItem.Kind k){return switch(k){case SPEED->speedUpgrades;case EFFICIENCY->efficiencyUpgrades;case COOLANT->coolantUpgrades;};}
-    /** FE/t scaled by tier + speed-upgrade speed (totals not discounted). */
-    private int effectiveEnergy(TransmutationRecipe r){return ProcessingLogic.energyPerTick(r.energyPerTick(),formedSize,speedUpgrades,efficiencyUpgrades);}
+    // 1.0.6 migration: machine upgrades were removed. Levels installed
+    // in a pre-1.0.6 save are read once in loadAdditional into these
+    // pending counts and refunded as their crafting materials on the
+    // first server tick (or on controller break, whichever is first);
+    // the pending counts persist until paid so an unload in between
+    // cannot lose or duplicate the refund. Never read for processing.
+    private int legacyRefundSpeed=0, legacyRefundEfficiency=0, legacyRefundCoolant=0;
+    /** FE/t scaled by tier speed (recipe total not discounted). */
+    private int effectiveEnergy(TransmutationRecipe r){return ProcessingLogic.energyPerTick(r.energyPerTick(),formedSize);}
+    /** Drop the one-time material refund for upgrades installed in a
+     *  pre-1.0.6 save (per level: the upgrade recipe's ingredients -
+     *  4 redstone / gold ingots / blue ice plus 1 accelerator coil).
+     *  Server only; clears the pending counts before dropping and
+     *  marks dirty, so it pays exactly once. */
+    private void dropLegacyUpgradeRefund() {
+        if (level == null || level.isClientSide) return;
+        int speed=legacyRefundSpeed, eff=legacyRefundEfficiency, cool=legacyRefundCoolant;
+        if (speed<=0 && eff<=0 && cool<=0) return;
+        legacyRefundSpeed=legacyRefundEfficiency=legacyRefundCoolant=0;
+        if (speed>0) { drop(new ItemStack(Items.REDSTONE, 4*speed)); }
+        if (eff>0) { drop(new ItemStack(Items.GOLD_INGOT, 4*eff)); }
+        if (cool>0) { drop(new ItemStack(Items.BLUE_ICE, 4*cool)); }
+        int coils=speed+eff+cool;
+        if (coils>0) drop(new ItemStack(ModRegistries.COIL_ITEM.get(), coils));
+        markDirtyNow();
+    }
+
+    private boolean coolantAppliedThisTick = false;
+    private boolean idleCoolingActive = false;
     private void playSound(net.minecraft.sounds.SoundEvent s,float vol,float pitch){if(level!=null&&!level.isClientSide&&AtomicForgeConfig.ENABLE_SOUNDS.get())level.playSound(null,worldPosition,s,SoundSource.BLOCKS,vol,pitch);}
     /** Fluid input routing: cold/ice -> coolant tank, else recipe tank. */
     public IFluidHandler fluidInputHandler() {
@@ -322,11 +345,9 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
             inventory.setStackInSlot(slot, ItemStack.EMPTY);
         }
         if (!activeRecipeId.isEmpty()) refundActive(true);
-        // Refund installed upgrades so breaking the controller loses nothing.
-        if (speedUpgrades > 0) drop(new ItemStack(com.arzh.atomicforge.registry.ModRegistries.SPEED_UPGRADE.get(), speedUpgrades));
-        if (efficiencyUpgrades > 0) drop(new ItemStack(com.arzh.atomicforge.registry.ModRegistries.EFFICIENCY_UPGRADE.get(), efficiencyUpgrades));
-        if (coolantUpgrades > 0) drop(new ItemStack(com.arzh.atomicforge.registry.ModRegistries.COOLANT_UPGRADE.get(), coolantUpgrades));
-        speedUpgrades = efficiencyUpgrades = coolantUpgrades = 0;
+        // Pay any still-pending pre-1.0.6 upgrade refund here too, so
+        // breaking the controller before its first tick loses nothing.
+        dropLegacyUpgradeRefund();
         dropFluidBuckets(state.inputTank.getFluid());
         dropFluidBuckets(state.outputTank.getFluid()); dropFluidBuckets(coolantTank.getFluid()); dropFluidBuckets(steamTank.getFluid());
         state.inputTank.setFluid(net.neoforged.neoforge.fluids.FluidStack.EMPTY);
@@ -387,6 +408,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
             if (level.isLoaded(pos)) level.invalidateCapabilities(pos);
     }
     @Override protected void machineTick() {
+        dropLegacyUpgradeRefund();
         flushDirtyIfDue();
         if (revalidateRequested) { revalidateRequested = false; revalidate(); }
         formedParticles.tick(level);
@@ -408,10 +430,18 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
                     serverLevel, worldPosition,
                     AtomicForgeAdvancements.STEAM_AGE, operatorUuid);
         }
+        coolantAppliedThisTick = false;
         boolean running = processTick();
         if (!running) {
-            state.temperature.driftToAmbient(
-                Math.max(0.05, state.temperature.current() * 0.0005));
+            // Coolant cools a hot formed machine even while idle or
+            // paused (1.0.6 lane C): before this only a running tick
+            // consumed coolant, so a hot machine with a full tank
+            // barely cooled. Falls back to ambient drift when there
+            // is no coolant, no scalding space, or it is already at
+            // coolant temperature (no perpetual drain).
+            if (!idleCoolingTick())
+                state.temperature.driftToAmbient(
+                    Math.max(0.05, state.temperature.current() * 0.0005));
             if (state.formed) {
                 // Idle drain: formed chamber systems always draw a little.
                 state.energy.consume(Math.min(
@@ -420,6 +450,51 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
                 syncSteamPressure();
             } else syncSteamPressure();
         }
+    }
+    /**
+     * One idle/paused cooling tick: drain the usual per-tick coolant
+     * amount (same rate formula and remainder as running, scalding
+     * 1:1) and drop temperature by the full removal toward coolant
+     * temperature. Returns false -- consuming nothing -- when cooling
+     * is disabled, unformed, already cooled this tick, at/below
+     * coolant temperature, short on coolant, or scalding-blocked.
+     */
+    private boolean idleCoolingTick() {
+        if (coolantAppliedThisTick || !state.formed || formedSize == 0
+                || !AtomicForgeConfig.ENABLE_COOLING.get()) {
+            idleCoolingActive = false;
+            return false;
+        }
+        String cid = coolantTank.getFluid().isEmpty() ? "" :
+            BuiltInRegistries.FLUID.getKey(
+                coolantTank.getFluid().getFluid()).toString();
+        CoolingLogic.Kind kind = CoolingLogic.kindOf(cid);
+        if (!CoolingLogic.wantsIdleCooling(state.temperature.current(),
+                kind, idleCoolingActive)) {
+            idleCoolingActive = false;
+            return false;
+        }
+        idleCoolingActive = true;
+        CoolingLogic.TickPlan plan = CoolingLogic.planTick(
+            ProcessingLogic.coolantRateMbPerSec(
+                CoolingLogic.defaultRateMbPerSec(formedSize), formedSize), coolantRemainderMilli);
+        if (!CoolingLogic.canCool(coolantTank.getFluidAmount(), plan))
+            return false;
+        if (state.outputTank.fill(new FluidStack(
+                    ThermalFluids.SCALDING.get(), plan.drainMb()),
+                IFluidHandler.FluidAction.SIMULATE) < plan.drainMb())
+            return false;
+        coolantTank.drain(plan.drainMb(), IFluidHandler.FluidAction.EXECUTE);
+        state.outputTank.fill(new FluidStack(
+            ThermalFluids.SCALDING.get(), plan.drainMb()),
+            IFluidHandler.FluidAction.EXECUTE);
+        coolantRemainderMilli = plan.newRemainderMilli();
+        coolantAppliedThisTick = true;
+        state.temperature.set(CoolingLogic.tempAfterCoolingTick(
+            state.temperature.current(), formedSize, kind,
+            CoolingLogic.drainFraction(plan.drainMb(), formedSize)));
+        markDirty();
+        return true;
     }
     private double progressRemainder = 0;
     /** Transactional processing. Returns true while actively running.
@@ -525,8 +600,8 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         }
         syncSteamPressure();
         // Plan the whole tick before consuming anything: cooling
-        // outcome, progress advance (tier speed x upgrade speed x
-        // temperature factor, capped at the remaining progress so the
+        // outcome, progress advance (tier speed x temperature
+        // factor, capped at the remaining progress so the
         // final tick never overpays steam), then the steam share for
         // exactly that advance. If the tank cannot cover debt + share
         // the machine pauses having consumed nothing (trickle fix).
@@ -538,34 +613,43 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
                 state.temperature.current(), CoolingLogic.OVERHEAT_C, CoolingLogic.RESUME_C);
             // Coolant rate scales with speed: total coolant fixed.
             coolantPlan = CoolingLogic.planTick(ProcessingLogic.coolantRateMbPerSec(
-                CoolingLogic.defaultRateMbPerSec(formedSize), formedSize,
-                speedUpgrades, coolantUpgrades), coolantRemainderMilli);
+                CoolingLogic.defaultRateMbPerSec(formedSize), formedSize),
+                coolantRemainderMilli);
             cooled = CoolingLogic.canCool(coolantTank.getFluidAmount(), coolantPlan);
             if (cooled && state.outputTank.fill(new FluidStack(ThermalFluids.SCALDING.get(), coolantPlan.drainMb()),
                     IFluidHandler.FluidAction.SIMULATE) < coolantPlan.drainMb()) {
                 detail = ProcessingLogic.Detail.PAUSED_SCALDING; state.status = MachineStatus.BLOCKED; return false;
             }
+            String cid = coolantTank.getFluid().isEmpty() ? "" :
+                BuiltInRegistries.FLUID.getKey(coolantTank.getFluid().getFluid()).toString();
+            CoolingLogic.Kind kind = cooled
+                ? CoolingLogic.kindOf(cid) : CoolingLogic.Kind.NONE;
+            double drainFraction = cooled ? CoolingLogic.drainFraction(
+                coolantPlan.drainMb(), formedSize) : 0.0;
             if (overheatLatched) {
                 detail = ProcessingLogic.Detail.PAUSED_OVERHEAT; state.status = MachineStatus.PAUSED;
                 if (cooled) { coolantTank.drain(coolantPlan.drainMb(), IFluidHandler.FluidAction.EXECUTE);
                     state.outputTank.fill(new FluidStack(ThermalFluids.SCALDING.get(), coolantPlan.drainMb()), IFluidHandler.FluidAction.EXECUTE);
                     coolantRemainderMilli = coolantPlan.newRemainderMilli();
-                    state.temperature.set(CoolingLogic.tempAfterEmergencyTick(state.temperature.current())); markDirty(); }
+                    coolantAppliedThisTick = true;
+                    // Same removal model as idle cooling (no heat gen
+                    // while latched), not the old flat 2C/tick.
+                    state.temperature.set(CoolingLogic.tempAfterCoolingTick(
+                        state.temperature.current(), formedSize, kind,
+                        drainFraction)); markDirty(); }
                 else state.temperature.driftToAmbient(0.2);
                 return false;
             }
-            String cid = coolantTank.getFluid().isEmpty() ? "" :
-                BuiltInRegistries.FLUID.getKey(coolantTank.getFluid().getFluid()).toString();
             tempAfter = CoolingLogic.tempAfterRunningTick(state.temperature.current(),
-                formedSize, cooled ? CoolingLogic.kindOf(cid) : CoolingLogic.Kind.NONE, 1.0);
+                formedSize, kind, 1.0, drainFraction);
         }
         double remainingProgress = r.durationTicks() - progressTicks - progressRemainder;
         double advance = Math.min(remainingProgress,
             CoolingLogic.speedFactor(tempAfter)
-                * ProcessingLogic.speedMultiplier(formedSize, speedUpgrades));
+                * ProcessingLogic.speedMultiplier(formedSize));
         // Fixed steam total = requiredPressure (20..100 bar) * 100 mB;
         // this tick's share is proportional to its progress advance,
-        // so faster tiers/upgrades drain steam proportionally faster
+        // so faster tiers drain steam proportionally faster
         // and the total never drops.
         var steamPlan = ProcessingLogic.planSteam(steamBalanceMb,
             ProcessingLogic.steamShareMb(r.requiredPressure(), advance, r.durationTicks()),
@@ -582,7 +666,8 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         if (coolantPlan != null) {
             if (cooled) { coolantTank.drain(coolantPlan.drainMb(), IFluidHandler.FluidAction.EXECUTE);
                 state.outputTank.fill(new FluidStack(ThermalFluids.SCALDING.get(), coolantPlan.drainMb()), IFluidHandler.FluidAction.EXECUTE);
-                coolantRemainderMilli = coolantPlan.newRemainderMilli(); }
+                coolantRemainderMilli = coolantPlan.newRemainderMilli();
+                coolantAppliedThisTick = true; }
             state.temperature.set(tempAfter);
         }
         if (steamPlan.drainMb() > 0)
@@ -881,6 +966,11 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
             + state.energy.getEnergyStored() / 1000
             + state.inputTank.getFluidAmount() / 100
             + state.outputTank.getFluidAmount() / 100
+            // Coolant/steam levels drive the hologram storage effect;
+            // without these a coolant-only change while idle (temp
+            // already settled) never reached the client.
+            + coolantTank.getFluidAmount() / 100
+            + steamTank.getFluidAmount() / 100
             + (int) state.temperature.current()
             + (int) (state.pressure.current() * 10);
         boolean structural = important != lastImportantHash;
@@ -939,7 +1029,7 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
                     CoolingLogic.kindOf(BuiltInRegistries.FLUID.getKey(coolantTank.getFluid().getFluid()).toString()).code;
                 case 27 -> CoolingLogic.defaultRateMbPerSec(formedSize);
                 case 28 -> overheatLatched ? 1 : 0;
-                case 29 -> speedUpgrades*100+efficiencyUpgrades*10+coolantUpgrades;
+                case 29 -> 0; // reserved: was packed upgrade levels pre-1.0.6
                 case 30 -> level!=null&&level.hasNeighborSignal(worldPosition)?1:0;
                 case 31 -> (int) state.temperature.current() % 1000;
                 case 32 -> GuiEncoding.fluid(steamTank.getFluidAmount());
@@ -989,7 +1079,12 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         t.put("coolantTank", coolantTank.writeToNBT(p, new CompoundTag()));
         t.put("steamTank", steamTank.writeToNBT(p, new CompoundTag())); t.putDouble("steamBalanceMb", steamBalanceMb);
         t.putBoolean("overheatLatched", overheatLatched);
-        t.putInt("coolantRemainderMilli", coolantRemainderMilli); t.putInt("speedUpgrades",speedUpgrades);t.putInt("efficiencyUpgrades",efficiencyUpgrades);t.putInt("coolantUpgrades",coolantUpgrades);
+        t.putInt("coolantRemainderMilli", coolantRemainderMilli);
+        // Pending pre-1.0.6 upgrade refund only; the old installed-level
+        // keys are never written again, so they cannot be re-read.
+        if (legacyRefundSpeed>0) t.putInt("legacyRefundSpeed", legacyRefundSpeed);
+        if (legacyRefundEfficiency>0) t.putInt("legacyRefundEfficiency", legacyRefundEfficiency);
+        if (legacyRefundCoolant>0) t.putInt("legacyRefundCoolant", legacyRefundCoolant);
     }
     @Override protected void loadAdditional(CompoundTag t, HolderLookup.Provider p) {
         super.loadAdditional(t, p);
@@ -1023,7 +1118,19 @@ public class AcceleratorControllerBlockEntity extends AbstractMachineBlockEntity
         if (!Double.isFinite(steamBalanceMb)) steamBalanceMb = 0;
         syncSteamPressure();
         overheatLatched = t.getBoolean("overheatLatched");
-        coolantRemainderMilli = Math.max(0,Math.min(999,t.getInt("coolantRemainderMilli"))); speedUpgrades=Math.max(0,Math.min(3,t.getInt("speedUpgrades")));efficiencyUpgrades=Math.max(0,Math.min(3,t.getInt("efficiencyUpgrades")));coolantUpgrades=Math.max(0,Math.min(3,t.getInt("coolantUpgrades"))); progressTicks=Math.max(0,progressTicks);
+        coolantRemainderMilli = Math.max(0,Math.min(999,t.getInt("coolantRemainderMilli")));
+        // Pre-1.0.6 saves stored installed upgrade levels; convert them
+        // (plus any unpaid pending refund from an earlier 1.0.6 save)
+        // into a one-time material refund, paid on the first server
+        // tick. Clamped to the old max level 3 each; absent keys read
+        // as 0, so old saves load without crashing.
+        legacyRefundSpeed = Math.max(0,Math.min(3,t.getInt("speedUpgrades")))
+            + Math.max(0,Math.min(3,t.getInt("legacyRefundSpeed")));
+        legacyRefundEfficiency = Math.max(0,Math.min(3,t.getInt("efficiencyUpgrades")))
+            + Math.max(0,Math.min(3,t.getInt("legacyRefundEfficiency")));
+        legacyRefundCoolant = Math.max(0,Math.min(3,t.getInt("coolantUpgrades")))
+            + Math.max(0,Math.min(3,t.getInt("legacyRefundCoolant")));
+        progressTicks=Math.max(0,progressTicks);
         revalidateRequested = true;
     }
     @Override public CompoundTag getUpdateTag(HolderLookup.Provider p) {

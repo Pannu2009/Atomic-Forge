@@ -92,11 +92,53 @@ public class PipeBlock extends Block implements EntityBlock {
         return state;
     }
 
+    /**
+     * Recompute auto faces. Only an actual state change records a
+     * scoped network change; a neighbour event that changes nothing
+     * here (redstone, a machine filling up) invalidates nothing.
+     */
     private void refresh(BlockState state, Level level, BlockPos pos) {
         if (level.isClientSide) return;
         BlockState next = connect(level, pos, state);
-        if (next != state) level.setBlock(pos, next, Block.UPDATE_ALL);
-        PipeNetwork.changed();
+        if (next != state) {
+            level.setBlock(pos, next, Block.UPDATE_ALL);
+            PipeNetwork.changed(level, pos);
+        }
+        // One poll chain per pipe, however many neighbour events fire.
+        if (level instanceof net.minecraft.server.level.ServerLevel server
+                && needsPoll(level, pos, level.getBlockState(pos))
+                && !server.getBlockTicks().hasScheduledTick(pos, this))
+            level.scheduleTick(pos, this, POLL_TICKS);
+    }
+
+    /**
+     * A NONE face can become connectable without any neighbour event:
+     * a multiblock structure forms and its port gains a capability,
+     * or a chunk loads. OFF and EXTRACT are player choices and never
+     * auto-reconnect. Poll while a NONE face looks at a non-air,
+     * non-pipe block (or anything faces an unloaded chunk), so the
+     * pipe reconnects on its own when the capability appears.
+     */
+    private static final int POLL_TICKS = 40;
+
+    private boolean needsPoll(Level level, BlockPos pos, BlockState state) {
+        for (Direction d : Direction.values()) {
+            PipeSide side = state.getValue(SIDES.get(d));
+            if (side == PipeSide.OFF || side == PipeSide.EXTRACT) continue;
+            BlockPos next = pos.relative(d);
+            if (!level.isLoaded(next)) return true;
+            if (side == PipeSide.NONE) {
+                BlockState other = level.getBlockState(next);
+                if (!other.isAir() && !(other.getBlock() instanceof PipeBlock))
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    @Override public void tick(BlockState state, net.minecraft.server.level.ServerLevel level,
+            BlockPos pos, net.minecraft.util.RandomSource random) {
+        refresh(state, level, pos);
     }
 
     @Override public BlockState getStateForPlacement(BlockPlaceContext ctx) {
@@ -116,8 +158,8 @@ public class PipeBlock extends Block implements EntityBlock {
     @Override protected void onRemove(BlockState state, Level level, BlockPos pos,
             BlockState next, boolean moved) {
         if (!state.is(next.getBlock())) {
-            if (level.getBlockEntity(pos) instanceof PipeExtractorBlockEntity be) be.dropUpgrades();
-            PipeNetwork.changed();
+            if (level.getBlockEntity(pos) instanceof PipeExtractorBlockEntity be) be.dropContents();
+            PipeNetwork.changed(level, pos);
         }
         super.onRemove(state, level, pos, next, moved);
     }
@@ -179,11 +221,12 @@ public class PipeBlock extends Block implements EntityBlock {
             if (be.side(d).tier == tier) {
                 say(player, "That upgrade is already installed");
             } else {
-                be.eject(d, player);
-                be.side(d).tier = tier;
-                be.setChanged();
+                be.takeUpgrade(d, player);
+                boolean reset = be.side(d).setTier(tier);
+                be.sync();
                 if (!player.getAbilities().instabuild) stack.shrink(1);
-                say(player, "Installed " + tier.name().toLowerCase(java.util.Locale.ROOT) + " upgrade");
+                say(player, "Installed " + tier.name().toLowerCase(java.util.Locale.ROOT)
+                    + " upgrade" + (reset ? " (unsupported settings reset)" : ""));
             }
         } else {
             say(player, "Upgrades go on an extracting side (use the Pipe Wrench first)");
@@ -191,24 +234,23 @@ public class PipeBlock extends Block implements EntityBlock {
         return ItemInteractionResult.SUCCESS;
     }
 
-    /** Empty hand on an extracting side: redstone mode. Sneaking: take the upgrade out. */
+    /**
+     * Empty hand on an extracting side opens the tabbed settings GUI
+     * (redstone, distribution, filters). Sneaking takes the upgrade out.
+     */
     @Override protected InteractionResult useWithoutItem(BlockState state, Level level,
             BlockPos pos, Player player, BlockHitResult hit) {
         Direction d = clicked(pos, hit);
         if (state.getValue(SIDES.get(d)) != PipeSide.EXTRACT) return InteractionResult.PASS;
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof PipeExtractorBlockEntity be) {
-            var side = be.side(d);
             if (player.isShiftKeyDown()) {
-                say(player, side.tier == PipeTier.NONE ? "No upgrade installed" : "Upgrade removed");
-                be.eject(d, player);
-            } else if (!side.tier.redstoneControl()) {
-                say(player, "Redstone control needs a Basic upgrade or better");
+                boolean had = be.side(d).tier != PipeTier.NONE;
+                boolean reset = be.eject(d, player);
+                say(player, !had ? "No upgrade installed"
+                    : "Upgrade removed" + (reset ? " (settings reset)" : ""));
             } else {
-                var modes = PipeLogic.Redstone.values();
-                side.redstone = modes[(side.redstone.ordinal() + 1) % modes.length];
-                say(player, side.redstone.label);
+                be.openGui(player, d);
             }
-            be.setChanged();
         }
         return InteractionResult.SUCCESS;
     }
@@ -217,26 +259,41 @@ public class PipeBlock extends Block implements EntityBlock {
         if (level.getBlockEntity(pos) instanceof PipeExtractorBlockEntity be
                 && be.getBlockState().getValue(SIDES.get(d)) == PipeSide.EXTRACT) {
             var side = be.side(d);
-            if (!side.tier.distributionControl()) {
+            if (!side.tier.distributionControl()
+                    && side.distribution == PipeLogic.Distribution.ROUND_ROBIN) {
                 say(player, "Distribution modes need an Improved upgrade or better");
                 return;
             }
             var modes = PipeLogic.Distribution.values();
             side.distribution = modes[(side.distribution.ordinal() + 1) % modes.length];
-            be.setChanged();
+            be.sync();
             say(player, side.distribution.label);
         } else {
             say(player, "Sneak-click an extracting side to change distribution");
         }
     }
 
-    /** Machine face: link, extract, off. Pipe face: link, off. */
+    /**
+     * Machine face: link, extract, off. Pipe face: link, off.
+     *
+     * Pipe-to-pipe joints merge and split as one joint (both ends
+     * LINK or both OFF), with one exception: a neighbour face set to
+     * EXTRACT is never overwritten from this end. Overwriting it used
+     * to trap that side's upgrade and settings in a block entity with
+     * no extracting face left to reach them through. Wrench the
+     * extracting face itself instead.
+     */
     private void cycleSide(BlockState state, Level level, BlockPos pos, Direction d, Player player) {
         var property = SIDES.get(d);
         PipeSide current = state.getValue(property);
         BlockPos next = pos.relative(d);
         BlockState other = level.getBlockState(next);
         boolean pipe = other.getBlock() instanceof PipeBlock;
+        PipeSide otherSide = pipe ? other.getValue(SIDES.get(d.getOpposite())) : null;
+        if (pipe && otherSide == PipeSide.EXTRACT && current != PipeSide.EXTRACT) {
+            say(player, "The other pipe extracts on that face; wrench that face first");
+            return;
+        }
         PipeSide wanted = switch (current) {
             case LINK -> pipe ? PipeSide.OFF : PipeSide.EXTRACT;
             case EXTRACT -> PipeSide.OFF;
@@ -246,18 +303,30 @@ public class PipeBlock extends Block implements EntityBlock {
             say(player, "Nothing to connect to on that side");
             return;
         }
+        if (current == PipeSide.NONE && pipe
+                && !kind.joins(((PipeBlock) other.getBlock()).kind)) {
+            say(player, "Those pipes do not join (use a Universal Pipe)");
+            return;
+        }
         if (current == PipeSide.EXTRACT
-                && level.getBlockEntity(pos) instanceof PipeExtractorBlockEntity be)
-            be.eject(d, player);
-        BlockState updated = state.setValue(property, wanted);
-        level.setBlock(pos, updated, Block.UPDATE_ALL);
-        if (pipe) {
+                && level.getBlockEntity(pos) instanceof PipeExtractorBlockEntity be) {
+            boolean reset = be.eject(d, player);
+            if (reset) say(player, "Upgrade returned, settings reset");
+        }
+        level.setBlock(pos, state.setValue(property, wanted), Block.UPDATE_ALL);
+        PipeNetwork.changed(level, pos);
+        if (pipe && otherSide != PipeSide.EXTRACT) {
             // Keep both ends of a pipe-to-pipe joint in the same state.
+            // EXTRACT on the far end (both faces extracting) is left
+            // exactly as its owner set it.
             level.setBlock(next, other.setValue(SIDES.get(d.getOpposite()),
                 wanted == PipeSide.OFF ? PipeSide.OFF : PipeSide.LINK), Block.UPDATE_ALL);
+            PipeNetwork.changed(level, next);
         }
         refresh(level.getBlockState(pos), level, pos);
-        if (!extracts(level.getBlockState(pos))) level.removeBlockEntity(pos);
+        if (pipe) refresh(level.getBlockState(next), level, next);
+        retainOrRemove(level, pos);
+        if (pipe) retainOrRemove(level, next);
         say(player, switch (wanted) {
             case EXTRACT -> "Extracting";
             case OFF -> "Disconnected";
@@ -265,7 +334,20 @@ public class PipeBlock extends Block implements EntityBlock {
         });
     }
 
-    // ---- block entity, only while extracting ----
+    /**
+     * Drop the block entity only when it holds nothing: no upgrade,
+     * default settings, empty filter, nothing held. Otherwise it
+     * stays (without ticking) so settings survive and no upgrade is
+     * ever trapped unreachable.
+     */
+    private static void retainOrRemove(Level level, BlockPos pos) {
+        if (extracts(level.getBlockState(pos))) return;
+        if (level.getBlockEntity(pos) instanceof PipeExtractorBlockEntity be
+                && be.isEmpty())
+            level.removeBlockEntity(pos);
+    }
+
+    // ---- block entity: created while extracting, kept while it holds anything ----
 
     @Override public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return extracts(state) ? new PipeExtractorBlockEntity(pos, state) : null;

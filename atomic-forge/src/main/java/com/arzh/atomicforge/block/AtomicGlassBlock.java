@@ -12,7 +12,13 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 /** Light-grey connected glass required for accelerator chamber walls/roof.
  * Connection properties hide the frame edge shared with neighbouring
- * Atomic Glass, giving one continuous pane. */
+ * Atomic Glass, giving one continuous pane. The multipart blockstate
+ * gates each frame strip on the neighbour on the face it is drawn on
+ * (1.0.6 lane C: top/bottom strips were gated on south for every
+ * rotation, drawing internal strips between connected panes -- the
+ * slight line at an angle), and the edge models stagger their planes
+ * 0.04-0.08 model units off the base face so strips never z-fight
+ * the pane or each other at corners. */
 public class AtomicGlassBlock extends Block {
     public static final BooleanProperty NORTH = BooleanProperty.create("north");
     public static final BooleanProperty SOUTH = BooleanProperty.create("south");

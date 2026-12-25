@@ -3,7 +3,7 @@
   "textures": {
     "p": "atomicforge:block/pipe/universal",
     "particle": "atomicforge:block/pipe/universal",
-    "n": "atomicforge:block/pipe/nozzle"
+    "n": "atomicforge:block/pipe/universal_nozzle"
   },
   "elements": [
     {

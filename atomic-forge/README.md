@@ -11,8 +11,7 @@ Standalone NeoForge 1.21.1 technology mod. Particle accelerator transmutation, t
 - Experimental 7x7x5 (1 coil layer), Industrial 11x11x7 (2), Advanced 16x16x9 (3)
 - Frame floor/pillars/top ring, coil/port ring, Atomic Glass sides above coils + Atomic Glass roof (65/189/420 glass; totals 170/442/932), controller front centre, empty chamber, hologram core
 - Ports: energy, item in/out, fluid in/out (any non-corner coil cell)
-- Blueprint item: hologram preview, sneak-click air changes size. Patchouli Visualize also works.
-- Upgrades (max 3 each, right-click controller): Speed (+25% progress/level; FE/t, steam and coolant rates scale with speed, FE total +5%/level), Efficiency (-15% FE/level), Coolant (-20% coolant/level)
+- Build preview: Patchouli Visualize hologram from the guide book ring pages.
 - Tier speed: 11x11 runs recipes 1.5x, 16x16 2.5x (7x7 1x); FE/t, steam and coolant rates scale by the same factor, so faster tiers finish sooner at the same recipe totals, not cheaper.
 - Redstone signal on controller pauses processing (configurable).
 
@@ -27,10 +26,12 @@ Fixed pressure per recipe (bar): redstone/glowstone 20, prismarine 25, diamond f
 Fluids: Cold Water 4C, Ice Water -15C, Scalding Water 85C, Steam 100C. No mixing.
 Chiller: water->cold 100 FE/t 4s/1000mB; cold->ice 400 FE/t 10s.
 Ice Crusher: ice/packed/blue -> 24/48/64 crushed ice. Cooling Tank: 250 mB + 1 crushed per step (water->cold, cold->ice).
-Coolant: 7x7 50 mB/s cold/ice, 11x11 100 mB/s ice, 16x16 200 mB/s ice (rate scales with tier/speed-upgrade speed, total fixed); scalding out 1:1; overheat pauses safely.
+Coolant: 7x7 50 mB/s cold/ice, 11x11 100 mB/s ice, 16x16 200 mB/s ice (rate scales with tier speed, total fixed); scalding out 1:1; overheat pauses safely.
+Cooling (1.0.6 lane C): coolant consumption cools toward the coolant's own temperature (cold 4C, ice -15C), running or idle/paused (idle cooling starts above 30C, runs to coolant temperature, then stops; ambient drift cannot restart it). Dry heat climb 50/100/200 C/s by ring; net drop while running at nominal drain near target: cold -50/-100/-200 C/s, ice -80/-160/-320 C/s, plus 3%/s of the excess over coolant temperature (removal capped at 12x heat generation per tick, scaled by actual drain vs nominal, clamped 0.75-2.5x ). Full rates in CoolingLogic.
+Hologram: coolant level fills the orb (blue cold / cyan ice swirl + spirals), steam pressure drives white wisps + a pressure ring, temperature shifts the core cyan -> violet -> red. Client-side only, fixed quad cap.
 Machines push outputs to neighbours; buckets drain outputs / fill inputs.
 
-JEI transmutation pages show the exact steam total for one run (pressure bar x 100 mB, drained over the recipe) and the coolant for one run at the minimum ring, base rate, no coolant upgrades, full speed (a bigger ring drains coolant faster; coolant upgrades drain less). Patchouli guide has a Thermal & Steam section: boiler/steam/pressure, chiller/coolant loop, tier comparison.
+JEI transmutation pages show the exact steam total for one run (pressure bar x 100 mB, drained over the recipe) and the coolant for one run at the minimum ring, base rate, full speed (a bigger ring drains coolant faster). Patchouli guide has a Thermal & Steam section: boiler/steam/pressure, chiller/coolant loop, tier comparison.
 
 ## Almost Unified (optional, no dependency)
 Atomic Forge does not depend on Almost Unified. AU's generic unifier rewrites recipe `input`/`output` JSON, so the transmutation codec is lenient about it: unknown fields are ignored, an input carrying both `tag` and `item` uses the tag, `output`/`waste` accept `id` or `item`, and a missing `count` means 1. A recipe that is still malformed (unknown item/fluid, out-of-range numbers, tag-only output) loads disabled with a log warning instead of failing the datapack reload - check the log for "Ignoring invalid atomicforge:transmutation recipe" if a recipe is missing in game.
@@ -41,8 +42,8 @@ Server: enableNetheriteRecipe, enableCooling, redstonePauses. Common: debugLoggi
 
 See CHANGELOG.md, KNOWN-ISSUES.md, TESTING-REPORT.md.
 
-## Pipes (stage 1, original system)
+## Pipes (original system, stage 2 GUI/filters)
 Item, Fluid, Energy and Universal Pipe; Pipe Wrench; Basic/Improved/Advanced/Ultimate/Infinity Pipe Upgrades. Pull-only: configure an extracting side, machines cannot push into a pipe.
-Controls: wrench a side connected -> extract -> off (pipe-to-pipe on/off); sneak+wrench extracting side = distribution mode (Improved+); upgrade on extracting side installs (old returned); empty hand = redstone mode (Basic+); sneak+empty hands removes upgrade. Universal: one upgrade/settings per side for all types.
+Controls: wrench a side connected -> extract -> off (pipe-to-pipe on/off); sneak+wrench extracting side = distribution mode (Improved+); upgrade on extracting side installs (old returned); empty hand on extracting side = tabbed GUI (Settings/Items/Fluids, whitelist/blacklist ghost filters); sneak+empty hands removes upgrade. Universal: one upgrade/settings per side for all types.
 Default rates (config atomicforge-pipes-server.toml): none 4 items/500mB/512FE, 20t; Basic 8/1000/2048, 15t; Improved 16/4000/8192, 10t; Advanced 32/8000/32768, 5t; Ultimate 64/32000/131072, 2t; Infinity 256/256000/2000000, 1t.
-Not yet: gas (Mekanism) pipe, filters, tabbed GUI, destination configurator, copy settings. See PIPES.md.
+Not yet: gas (Mekanism) pipe, destination configurator, copy settings. See PIPES.md.

@@ -3,6 +3,7 @@ import com.arzh.atomicforge.blockentity.AcceleratorComponentBlockEntity;
 import com.arzh.atomicforge.blockentity.AcceleratorControllerBlockEntity;
 import com.arzh.atomicforge.machine.PortHandlers;
 import com.arzh.atomicforge.network.SelectRecipePayload;
+import com.arzh.atomicforge.pipe.PipeActionPayload;
 import com.arzh.atomicforge.recipe.RecipeCatalog;
 import com.arzh.atomicforge.registry.ModRegistries;
 import com.arzh.atomicforge.registry.Phase7Registries;
@@ -78,7 +79,9 @@ public class AtomicForge {
     }
     private void payloads(RegisterPayloadHandlersEvent e) {
         e.registrar("1").playToServer(SelectRecipePayload.TYPE,
-            SelectRecipePayload.STREAM_CODEC, SelectRecipePayload::handle);
+            SelectRecipePayload.STREAM_CODEC, SelectRecipePayload::handle)
+            .playToServer(PipeActionPayload.TYPE,
+                PipeActionPayload.STREAM_CODEC, PipeActionPayload::handle);
     }
     private void capabilities(RegisterCapabilitiesEvent e) { Phase7Registries.registerCapabilities(e);
         // Controller capabilities are direction-restricted exactly like the

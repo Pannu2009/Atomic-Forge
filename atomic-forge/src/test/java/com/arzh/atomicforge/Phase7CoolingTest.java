@@ -44,14 +44,75 @@ class Phase7CoolingTest {
         assertEquals(610.0, CoolingLogic.tempAfterRunningTick(
             600, 16, Kind.NONE, 1.0), 1e-9);
     }
-    @Test void cooledTickSettlesAtFloorNeverJumps() {
-        // Cold settles at 90C (below slow threshold), ice at 40C.
-        assertEquals(90.0, CoolingLogic.tempAfterRunningTick(
-            92, 11, Kind.COLD, 1.0), 1e-9);
-        assertEquals(90.0, CoolingLogic.tempAfterRunningTick(
-            90, 11, Kind.COLD, 1.0), 1e-9);
-        assertEquals(40.0, CoolingLogic.tempAfterRunningTick(
-            45, 16, Kind.ICE, 1.0), 1e-9);
+    @Test void cooledTickCoolsTowardCoolantTemp() {
+        // 1.0.6: coolant cools toward its own temperature (cold 4C,
+        // ice -15C), not the old 90/40C floor it used to warm up to.
+        // 7-ring cold at nominal drain, near target: net -2.5C/tick
+        // plus 0.15% of the excess.
+        assertEquals(20 + 2.5 - (5.0 + 0.0015 * 16),
+            CoolingLogic.tempAfterRunningTick(20, 7, Kind.COLD, 1.0), 1e-9);
+        // Ambient machine on cold water falls, never rises to 90C.
+        double t = 20;
+        for (int i = 0; i < 20; i++)
+            t = CoolingLogic.tempAfterRunningTick(t, 7, Kind.COLD, 1.0);
+        assertEquals(4.0, t, 1e-9);
+        // Ice settles at -15C; no overshoot below coolant temp.
+        assertEquals(-15.0, CoolingLogic.tempAfterRunningTick(
+            -10, 16, Kind.ICE, 1.0), 1e-9);
+        assertEquals(4.0, CoolingLogic.tempAfterRunningTick(
+            4, 11, Kind.COLD, 1.0), 1e-9);
+        // Below coolant temp, running heat warms back toward it only.
+        assertEquals(-10.0, CoolingLogic.tempAfterRunningTick(
+            -15, 16, Kind.COLD, 1.0), 1e-9);
+    }
+    @Test void idleCoolingDropsFullRemovalAndStops() {
+        // Idle 7-ring cold: gross removal 5C/tick + proportional.
+        assertEquals(100 - (5.0 + 0.0015 * 96),
+            CoolingLogic.tempAfterCoolingTick(100, 7, Kind.COLD, 1.0), 1e-9);
+        // Settles exactly at coolant temp, then wants no more drain.
+        double t = 500;
+        boolean active = false;
+        for (int i = 0; i < 400
+                && CoolingLogic.wantsIdleCooling(t, Kind.ICE, active); i++) {
+            active = true;
+            t = CoolingLogic.tempAfterCoolingTick(t, 11, Kind.ICE, 1.0);
+        }
+        assertEquals(-15.0, t, 1e-9);
+        assertFalse(CoolingLogic.wantsIdleCooling(t, Kind.ICE, true));
+        // Latch: ambient re-warm (20C) never restarts idle drain;
+        // only a genuinely hot machine (>30C) starts it.
+        assertFalse(CoolingLogic.wantsIdleCooling(20, Kind.COLD, false));
+        assertFalse(CoolingLogic.wantsIdleCooling(30, Kind.COLD, false));
+        assertTrue(CoolingLogic.wantsIdleCooling(30.1, Kind.COLD, false));
+        assertTrue(CoolingLogic.wantsIdleCooling(20, Kind.COLD, true));
+        assertFalse(CoolingLogic.wantsIdleCooling(500, Kind.NONE, true));
+    }
+    @Test void drainFractionScalesAndClamps() {
+        assertEquals(0.0, CoolingLogic.drainFraction(0, 7), 1e-9);
+        // Nominal 7-ring drain is 2.5 mB/tick; planTick alternates 2/3.
+        assertEquals(0.8, CoolingLogic.drainFraction(2, 7), 1e-9);
+        assertEquals(1.2, CoolingLogic.drainFraction(3, 7), 1e-9);
+        // Max coolant upgrades (40% drain) still cool: fraction floor.
+        assertEquals(0.75, CoolingLogic.drainFraction(1, 7), 1e-9);
+        double t = CoolingLogic.tempAfterRunningTick(100, 7, Kind.COLD,
+            1.0, CoolingLogic.drainFraction(1, 7));
+        assertTrue(t < 100, "fed machine must cool, got " + t);
+        // Tier/speed stacking is capped.
+        assertEquals(2.5, CoolingLogic.drainFraction(100, 7), 1e-9);
+    }
+    @Test void extremeTempRecoveryIsCappedNotInstant() {
+        // Removal capped at 12x heatGen: 7-ring cold from 100,000C
+        // drops 30C/tick gross, 27.5 net -- fast, no one-tick jump.
+        assertEquals(100000 + 2.5 - 30.0, CoolingLogic.tempAfterRunningTick(
+            100000, 7, Kind.COLD, 1.0), 1e-9);
+        // Monotonic, stable approach: never oscillates around target.
+        double t = 10000, prev = t;
+        for (int i = 0; i < 2000; i++) {
+            t = CoolingLogic.tempAfterRunningTick(t, 11, Kind.ICE, 1.0);
+            assertTrue(t <= prev && t >= -15.0, "t=" + t);
+            prev = t;
+        }
+        assertEquals(-15.0, t, 1e-9);
     }
     @Test void latchHysteresisNoFlicker() {
         assertFalse(CoolingLogic.updateLatch(false, 999, 1000, 850));
@@ -61,12 +122,20 @@ class Phase7CoolingTest {
         assertFalse(CoolingLogic.updateLatch(true, 850, 1000, 850));
         assertFalse(CoolingLogic.updateLatch(false, 900, 1000, 850));
     }
-    @Test void emergencyCoolingRate() {
-        // 1000 -> 850 at 2.0/tick = 75 ticks = 3.75 s.
-        double t = 1000;
-        for (int i = 0; i < 75; i++)
-            t = CoolingLogic.tempAfterEmergencyTick(t);
-        assertEquals(850.0, t, 1e-9);
+    @Test void emergencyCoolingUsesRemovalModel() {
+        // Overheat-latched cooling is the idle removal model (no heat
+        // gen), not the old flat 2C/tick: 16-ring ice at nominal
+        // drain removes 26C/tick + proportional, capped at 120.
+        assertEquals(100000 - 120.0, CoolingLogic.tempAfterCoolingTick(
+            100000, 16, Kind.ICE, 1.0), 1e-9);
+        // 100,000 -> below the 90,000 resume point in ~84 ticks.
+        double t = 100000;
+        int ticks = 0;
+        while (t > CoolingLogic.RESUME_C && ticks < 1000) {
+            t = CoolingLogic.tempAfterCoolingTick(t, 16, Kind.ICE, 1.0);
+            ticks++;
+        }
+        assertTrue(ticks < 100, "ticks=" + ticks);
     }
     @Test void partialCoolantIsDryTick() {
         var plan = CoolingLogic.planTick(200, 0); // needs 10 mB

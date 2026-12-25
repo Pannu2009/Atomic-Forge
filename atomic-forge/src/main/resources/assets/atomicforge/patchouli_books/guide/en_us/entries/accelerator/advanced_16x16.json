@@ -184,7 +184,7 @@
         }
       },
       "enable_visualize": true,
-      "text": "$(bold)F$() frame, $(bold)X$() coil $(italic)or any port$(), $(bold)G$() Atomic Glass, controller front facing you. Use $(bold)Visualize$() or the Accelerator Blueprint item."
+      "text": "$(bold)F$() frame, $(bold)X$() coil $(italic)or any port$(), $(bold)G$() Atomic Glass, controller front facing you. Use $(bold)Visualize$() to project the ring in-world."
     }
   ]
 }

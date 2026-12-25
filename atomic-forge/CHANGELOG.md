@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.6
+- Approved textures/models installed: diamond fragment, vanilla-style buckets, modelled chiller/boiler/heat generator/water pump (animated fronts), pipes/wrench/pipe upgrades (animated pipe pulse). No orange/arrows.
+- Accelerator Blueprint item removed (Patchouli Visualize remains). Machine Speed/Efficiency/Coolant upgrades removed; installed levels refunded as materials once on load/break. Pipe upgrades stay.
+### Hologram/glass/coolant
+- Coolant actually lowers temperature: cools toward coolant temperature (cold 4C / ice -15C) instead of warming to a 90/40C floor, works while idle/paused (latched: starts above 30C, stops at coolant temperature, ambient drift cannot restart it; scalding still 1:1, no free loop), removal scales with actual drain (clamped 0.75-2.5x nominal) plus a capped proportional term. Rates documented in CoolingLogic/README.
+- Hologram storage effect (client only, ~700 fixed quads max, detail off past 64 blocks): coolant fill/swirl/spirals scaled by tank level, steam wisps + pressure ring scaled by pressure, temperature-driven shell/core colour and intensity. All blends eased, phases from accumulated anim phase (no pop/reset). Coil pulse and GUI untouched.
+- Atomic Glass slight-line fix: top/bottom frame strips gated on the face they are drawn on (was always south, drawing internal strips between connected panes), edge-strip planes staggered 0.04-0.08 model units off the base face so strips no longer z-fight the pane or each other at corners. Connected look preserved.
+- Controller sync hash now includes coolant/steam levels so hologram storage changes reach clients while idle.
+- Runtime NOT TESTED by builder (no JDK in build VM; pure-logic rates verified by simulation, JSON validated).
+
+### Pipes
+- Tabbed pipe GUI (per extracting face: Settings / Items / Fluids) with basic 3x3 whitelist/blacklist item and fluid ghost filters, server-authoritative payloads. Empty hand on an extracting side now opens the GUI instead of cycling redstone.
+- Pipe audit fixes: scoped (footprint) network cache invalidation instead of global; NONE faces reconnect when a structure forms / capability appears / chunk loads; transactional item/fluid/energy transfers with persisted pending buffer on simulate/execute mismatch (no deletion); wrenching a joint no longer overwrites/traps a neighbour EXTRACT face or its upgrade, settings retained after last extract face removed; round-robin rotates after last served destination; redstone/distribution reset on downgrade instead of running fail-open. See PIPES.md. Runtime NOT TESTED by builder.
+
 ## 1.0.5
 - Original pipe system stage 1 (Claude, from scratch, Pipez-inspired functionality only, no Pipez code/assets): Item/Fluid/Energy/Universal pipes, Pipe Wrench (connected->extract->off), five upgrade tiers, redstone modes, four distribution modes, original textures/models/recipes, server config atomicforge-pipes-server.toml. Pull-only.
 - Orange removed from pipe textures (energy/nozzle/universal recoloured cyan).

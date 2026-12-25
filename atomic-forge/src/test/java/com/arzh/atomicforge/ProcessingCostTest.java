@@ -3,7 +3,8 @@ import com.arzh.atomicforge.machine.CoolingLogic;
 import com.arzh.atomicforge.machine.ProcessingLogic;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
-/** 1.0.4: steam trickle fix, speed-upgrade cost scaling, tier speed.
+/** Steam trickle fix and tier-speed cost scaling (machine upgrades
+ *  removed in 1.0.6; tier speed 11x11 1.5x / 16x16 2.5x preserved).
  *  Pure-logic tests; the controller applies these plans per tick. */
 class ProcessingCostTest {
 
@@ -12,12 +13,12 @@ class ProcessingCostTest {
      *  steam share is paid before progress moves. Returns
      *  {ticksRun, steamDrainedMb}. Tank is refilled to ample. */
     private static long[] runRecipe(double pressureBar, int durationTicks,
-            int formedSize, int speedUpgrades, double tempFactor) {
+            int formedSize, double tempFactor) {
         double balance = 0, progress = 0;
         long ticks = 0, drained = 0;
         while (progress < durationTicks - 1e-9) {
             double advance = Math.min(durationTicks - progress,
-                tempFactor * ProcessingLogic.speedMultiplier(formedSize, speedUpgrades));
+                tempFactor * ProcessingLogic.speedMultiplier(formedSize));
             var plan = ProcessingLogic.planSteam(balance,
                 ProcessingLogic.steamShareMb(pressureBar, advance, durationTicks),
                 Integer.MAX_VALUE);
@@ -32,13 +33,13 @@ class ProcessingCostTest {
         return new long[]{ticks, drained};
     }
 
-    @Test void tierAndUpgradeSpeed() {
+    @Test void tierSpeed() {
         assertEquals(1.0, ProcessingLogic.tierSpeed(7), 1e-9);
         assertEquals(1.5, ProcessingLogic.tierSpeed(11), 1e-9);
         assertEquals(2.5, ProcessingLogic.tierSpeed(16), 1e-9);
-        assertEquals(1.0, ProcessingLogic.upgradeSpeed(0), 1e-9);
-        assertEquals(1.75, ProcessingLogic.upgradeSpeed(3), 1e-9);
-        assertEquals(4.375, ProcessingLogic.speedMultiplier(16, 3), 1e-9);
+        assertEquals(1.0, ProcessingLogic.speedMultiplier(7), 1e-9);
+        assertEquals(1.5, ProcessingLogic.speedMultiplier(11), 1e-9);
+        assertEquals(2.5, ProcessingLogic.speedMultiplier(16), 1e-9);
     }
 
     @Test void steamTotalFixedAndClamped() {
@@ -86,22 +87,21 @@ class ProcessingCostTest {
     }
 
     @Test void fullRecipeSteamTotalExactAtEverySpeed() {
-        // Same recipe, every tier/upgrade combo: faster finish, but
-        // the drained steam is exactly the fixed total every time.
-        for (int size : new int[]{7, 11, 16})
-            for (int lvl = 0; lvl <= 3; lvl++) {
-                long[] r = runRecipe(35, 300, size, lvl, 1.0);
-                assertEquals(3500, r[1], size + "x lvl" + lvl);
-            }
+        // Same recipe at every tier: faster finish, but the drained
+        // steam is exactly the fixed total every time.
+        for (int size : new int[]{7, 11, 16}) {
+            long[] r = runRecipe(35, 300, size, 1.0);
+            assertEquals(3500, r[1], size + "x");
+        }
         // Durations the speed does not divide, and a hot slowdown:
         // total still exact (final tick share is capped, not rounded up).
-        assertEquals(7000, runRecipe(70, 333, 11, 2, 1.0)[1]);
-        assertEquals(10000, runRecipe(100, 1200, 16, 3, 1.0)[1]);
-        assertEquals(2000, runRecipe(20, 160, 7, 0, 0.4)[1]);
+        assertEquals(7000, runRecipe(70, 333, 11, 1.0)[1]);
+        assertEquals(10000, runRecipe(100, 1200, 16, 1.0)[1]);
+        assertEquals(2000, runRecipe(20, 160, 7, 0.4)[1]);
         // Tier speed actually shortens the run.
-        assertEquals(300, runRecipe(35, 300, 7, 0, 1.0)[0]);
-        assertEquals(200, runRecipe(35, 300, 11, 0, 1.0)[0]);
-        assertEquals(120, runRecipe(35, 300, 16, 0, 1.0)[0]);
+        assertEquals(300, runRecipe(35, 300, 7, 1.0)[0]);
+        assertEquals(200, runRecipe(35, 300, 11, 1.0)[0]);
+        assertEquals(120, runRecipe(35, 300, 16, 1.0)[0]);
     }
 
     @Test void steamRateScalesWithSpeed() {
@@ -110,43 +110,32 @@ class ProcessingCostTest {
             ProcessingLogic.steamShareMb(60, 1.5, 600), 1e-9);
         assertEquals(base * 2.5,
             ProcessingLogic.steamShareMb(60, 2.5, 600), 1e-9);
-        assertEquals(base * 4.375,
-            ProcessingLogic.steamShareMb(60, 4.375, 600), 1e-9);
+        assertEquals(base * 2.5,
+            ProcessingLogic.steamShareMb(60,
+                ProcessingLogic.speedMultiplier(16), 600), 1e-9);
     }
 
     @Test void energyRateScalesSoTotalNotDiscounted() {
-        // 300 FE/t, 200 ticks = 60,000 FE at 7x7 with no upgrades.
-        assertEquals(300, ProcessingLogic.energyPerTick(300, 7, 0, 0));
-        assertEquals(450, ProcessingLogic.energyPerTick(300, 11, 0, 0));
-        assertEquals(750, ProcessingLogic.energyPerTick(300, 16, 0, 0));
+        // 300 FE/t, 200 ticks = 60,000 FE at 7x7.
+        assertEquals(300, ProcessingLogic.energyPerTick(300, 7));
+        assertEquals(450, ProcessingLogic.energyPerTick(300, 11));
+        assertEquals(750, ProcessingLogic.energyPerTick(300, 16));
         long baseTotal = 300L * 200;
-        // Tier totals: same (within the final partial tick).
-        assertTrue(450L * runRecipe(30, 200, 11, 0, 1.0)[0] >= baseTotal);
-        assertEquals(baseTotal, 750L * runRecipe(30, 200, 16, 0, 1.0)[0]);
-        // Speed upgrades: rate scales with speed plus 5%/level, so the
-        // total is slightly higher, never lower.
-        int lvl3 = ProcessingLogic.energyPerTick(300, 7, 3, 0);
-        assertEquals(604, lvl3); // 300 * 1.75 * 1.15, rounded
-        long lvl3Total = (long) lvl3 * runRecipe(30, 200, 7, 3, 1.0)[0];
-        assertTrue(lvl3Total > baseTotal, lvl3Total + " > " + baseTotal);
-        assertTrue(lvl3Total < baseTotal * 1.25, "only slightly higher");
-        // Efficiency upgrades still discount, as designed.
-        assertEquals(165, ProcessingLogic.energyPerTick(300, 7, 0, 3));
+        // Tier totals: same (within the final partial tick), never
+        // discounted by running on a bigger ring.
+        assertTrue(450L * runRecipe(30, 200, 11, 1.0)[0] >= baseTotal);
+        assertEquals(baseTotal, 750L * runRecipe(30, 200, 16, 1.0)[0]);
     }
 
     @Test void coolantRateScalesSoTotalNotDiscounted() {
-        assertEquals(50, ProcessingLogic.coolantRateMbPerSec(50, 7, 0, 0));
-        assertEquals(150, ProcessingLogic.coolantRateMbPerSec(100, 11, 0, 0));
-        assertEquals(500, ProcessingLogic.coolantRateMbPerSec(200, 16, 0, 0));
-        assertEquals(88, ProcessingLogic.coolantRateMbPerSec(50, 7, 3, 0));
-        // Coolant upgrade discount still applies on top.
-        assertEquals(20, ProcessingLogic.coolantRateMbPerSec(50, 7, 0, 3));
-        assertEquals(0, ProcessingLogic.coolantRateMbPerSec(0, 16, 3, 0));
+        assertEquals(50, ProcessingLogic.coolantRateMbPerSec(50, 7));
+        assertEquals(150, ProcessingLogic.coolantRateMbPerSec(100, 11));
+        assertEquals(500, ProcessingLogic.coolantRateMbPerSec(200, 16));
+        assertEquals(0, ProcessingLogic.coolantRateMbPerSec(0, 16));
         // Totals over a 200-tick recipe, drained via the real tick plan:
         // 11x11 at 150 mB/s for 134 ticks >= 100 mB/s for 200 ticks.
         assertTrue(coolantTotal(150, 134) >= coolantTotal(100, 200));
         assertEquals(coolantTotal(200, 200), coolantTotal(500, 80));
-        assertTrue(coolantTotal(88, 115) >= coolantTotal(50, 200));
     }
 
     private static long coolantTotal(int rateMbPerSec, long ticks) {
