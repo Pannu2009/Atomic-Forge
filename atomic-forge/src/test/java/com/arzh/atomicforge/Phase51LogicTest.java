@@ -16,7 +16,7 @@ class Phase51LogicTest {
         assertFalse(ProcessingLogic.ringAllows(0, 7));
     }
     @Test void ringTooSmallStatus() {
-        assertEquals("Unavailable: Ring Too Small",
+        assertEquals("Unavailable: Ring Too Narrow",
             ProcessingLogic.Detail.RING_TOO_SMALL.label);
         assertEquals(ProcessingLogic.Detail.RING_TOO_SMALL,
             ProcessingLogic.Detail.byCode(

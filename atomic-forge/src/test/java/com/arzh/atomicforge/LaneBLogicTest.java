@@ -84,22 +84,20 @@ class LaneBLogicTest {
         }
     }
     @Test void structureBoundsExcludeOutside() {
-        // South-facing controller: ring extends north (dz <= 0).
-        assertTrue(StructureBounds.contains(0, 0, 0, 0));     // controller
-        assertTrue(StructureBounds.contains(0, 0, 7, -15));   // 16-tier roof
-        assertTrue(StructureBounds.contains(0, -8, -1, -15)); // floor corner
-        assertFalse(StructureBounds.contains(0, 0, 0, 1));    // behind it
-        assertFalse(StructureBounds.contains(0, 9, 0, -7));   // too wide
-        assertFalse(StructureBounds.contains(0, 0, 8, -7));   // above roof
-        assertFalse(StructureBounds.contains(0, 0, -2, -7));  // below floor
-        assertFalse(StructureBounds.contains(0, 0, 0, -16));  // too deep
-        // North-facing mirrors the footprint.
-        assertTrue(StructureBounds.contains(1, 0, 0, 15));
+        // Free-size union bounds: width up to 128, height up to 32.
+        assertTrue(StructureBounds.contains(0, 0, 0, 0));
+        assertTrue(StructureBounds.contains(0, 0, 31, -127));
+        assertTrue(StructureBounds.contains(0, -126, -31, -127));
+        assertFalse(StructureBounds.contains(0, 0, 0, 1));
+        assertFalse(StructureBounds.contains(0, 127, 0, -7));
+        assertFalse(StructureBounds.contains(0, 0, 32, -7));
+        assertFalse(StructureBounds.contains(0, 0, -32, -7));
+        assertFalse(StructureBounds.contains(0, 0, 0, -128));
+        assertTrue(StructureBounds.contains(1, 0, 0, 127));
         assertFalse(StructureBounds.contains(1, 0, 0, -1));
-        // East/west rotate it sideways.
-        assertTrue(StructureBounds.contains(2, -15, 0, 0));
+        assertTrue(StructureBounds.contains(2, -127, 0, 0));
         assertFalse(StructureBounds.contains(2, 1, 0, 0));
-        assertTrue(StructureBounds.contains(3, 15, 0, 0));
+        assertTrue(StructureBounds.contains(3, 127, 0, 0));
         assertFalse(StructureBounds.contains(3, -1, 0, 0));
         assertFalse(StructureBounds.contains(9, 0, 0, 0));
     }
