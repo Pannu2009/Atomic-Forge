@@ -16,7 +16,6 @@ import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.AddReloadListenerEvent;
-import net.neoforged.neoforge.event.RecipesUpdatedEvent;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
@@ -41,8 +40,8 @@ public class AtomicForge {
         NeoForge.EVENT_BUS.addListener(AtomicForge::addReloadListeners);
         NeoForge.EVENT_BUS.addListener(
             (TagsUpdatedEvent e) -> RecipeCatalog.invalidate());
-        NeoForge.EVENT_BUS.addListener(
-            (RecipesUpdatedEvent e) -> RecipeCatalog.invalidate());
+        // Client recipe sync swaps the RecipeManager instance, which
+        // is the cache key, so no client-only event hook is needed.
         // Glass/interior/component breaks and placements anywhere in
         // a possible accelerator footprint request revalidation, so
         // breaking glass or obstructing the chamber unforms and
