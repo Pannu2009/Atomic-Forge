@@ -62,8 +62,8 @@ class Phase7CoolingTest {
         assertEquals(4.0, CoolingLogic.tempAfterRunningTick(
             4, 11, Kind.COLD, 1.0), 1e-9);
         // Below coolant temp, running heat warms back toward it only.
-        assertEquals(-10.0, CoolingLogic.tempAfterRunningTick(
-            -15, 16, Kind.COLD, 1.0), 1e-9);
+        assertEquals(-5.0, CoolingLogic.tempAfterRunningTick(
+            -15, 16, Kind.COLD, 1.0), 1e-9); // 16-ring heat +10/tick, capped at coolant temp
     }
     @Test void idleCoolingDropsFullRemovalAndStops() {
         // Idle 7-ring cold: gross removal 5C/tick + proportional.
