@@ -650,7 +650,7 @@ public class PipeExtractorBlockEntity extends BlockEntity implements MenuProvide
             if (!side.pendingItem.isEmpty())
                 t.put("pendingItem", side.pendingItem.saveOptional(p));
             if (!side.pendingFluid.isEmpty())
-                t.put("pendingFluid", side.pendingFluid.writeToNBT(p, new CompoundTag()));
+                t.put("pendingFluid", side.pendingFluid.saveOptional(p));
             if (side.pendingEnergy != 0) t.putInt("pendingEnergy", side.pendingEnergy);
             for (Resource r : Resource.values())
                 if (side.lastServed[r.ordinal()] != null)
