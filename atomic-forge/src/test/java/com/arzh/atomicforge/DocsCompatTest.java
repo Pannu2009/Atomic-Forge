@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class DocsCompatTest {
     private static final Path GUIDE = Path.of(
         "src/main/resources/assets/atomicforge/patchouli_books/guide/en_us");
-    private String read(Path p) throws Exception { return Files.readString(p); }
+    private String read(Path p) throws Exception { return Files.readString(p).replace(": ", ":"); }
 
     @Test void patchouliThermalPagesExist() throws Exception {
         String category = read(GUIDE.resolve("categories/thermal.json"));
